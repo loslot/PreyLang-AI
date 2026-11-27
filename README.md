@@ -1,0 +1,118 @@
+# Cambodia Wildfire Risk & Early Warning Hub
+
+Full-stack environmental early-warning application that ingests NASA FIRMS wildfire hotspots filtered to Cambodia (`10.0°–14.8°N`, `102.3°–107.7°E`), enriches each grid cell with Open-Meteo fire-weather & soil moisture telemetry, overlays Open Development Cambodia (ODC) protected area polygons, scores risk via a scikit-learn ML pipeline, generates structured **Khmer (`ភាសាខ្មែរ`) & English** community alerts using Google's Gemini API, persists records in PostgreSQL, and visualizes everything on an interactive Next.js + Leaflet command dashboard.
+
+---
+
+## Architecture Overview
+
+```text
+cambodia-wildfire-hub/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # FastAPI app, lifespan DB init, /health
+│   │   ├── config.py            # Env-var configuration (pydantic-settings)
+│   │   ├── database.py          # SQLAlchemy 2.0 engine & session management
+│   │   ├── models.py            # wildfire_hotspots, weather_observations, ai_advisories
+│   │   ├── schemas.py           # Pydantic v2 request/response contracts
+│   │   ├── services/
+│   │   │   ├── firms_service.py     # Cambodia bounding-box filter & GeoJSON point-in-polygon
+│   │   │   ├── weather_service.py   # Open-Meteo async client + DB grid cache + offline fallback
+│   │   │   ├── ml_service.py        # Joblib ML pipeline loader + calibrated scorer fallback
+│   │   │   └── gemini_service.py    # Google GenAI SDK Khmer/English alert generator + fallback
+│   │   └── routers/
+│   │       ├── hotspots.py      # /api/v1/ingest/firms-csv, /api/v1/hotspots, /api/v1/advisories/generate/{id}
+│   │       ├── predict.py       # /api/v1/predict (What-If Simulator & live persistence)
+│   │       └── layers.py        # /api/v1/layers/protected-areas (GeoJSON FeatureCollection)
+│   ├── data/
+│   │   ├── sample_firms_cambodia.csv
+│   │   └── sample_protected_areas.geojson
+│   ├── models/
+│   │   └── train_model.py       # Trains & saves models/wildfire_risk_model.pkl
+│   └── tests/test_api.py
+├── frontend/
+│   └── src/
+│       ├── app/page.tsx         # KPI cards, filter bar, map, charts, simulator, feed
+│       ├── components/
+│       │   ├── WildfireMap.tsx      # Leaflet map + Protected Areas GeoJSON layer
+│       │   ├── HotspotDrawer.tsx    # Telemetry drawer + Regenerate Khmer Alert
+│       │   ├── RiskSimulator.tsx    # Live What-If Risk Simulator
+│       │   └── AnalyticsCharts.tsx  # Recharts risk & weather visualizations
+│       └── lib/api.ts
+└── docker-compose.yml
+```
+
+---
+
+## Quick Start with Docker Compose
+
+1. Optionally export your Gemini API key (if omitted, the app uses a structured Khmer/English template fallback so demos never crash):
+   ```bash
+   export GEMINI_API_KEY="your-gemini-api-key"
+   ```
+2. Start PostgreSQL, FastAPI, and Next.js:
+   ```bash
+   docker compose up --build
+   ```
+3. Open **http://localhost:3000** in your browser and click **Load Sample Cambodia FIRMS** to ingest the bundled NASA FIRMS CSV, fetch weather, run ML predictions, and generate Khmer advisories.
+
+---
+
+## Manual Local Setup (PostgreSQL + FastAPI + Next.js)
+
+### 1. PostgreSQL 15+
+Create the database:
+```bash
+createdb cambodia_wildfire
+# Or via psql:
+# psql -U postgres -c "CREATE DATABASE cambodia_wildfire;"
+```
+
+### 2. Backend (FastAPI + ML Pipeline)
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env
+# Edit .env and set DATABASE_URL and (optionally) GEMINI_API_KEY
+
+# Optional: train and save models/wildfire_risk_model.pkl
+python -m models.train_model
+
+# Run FastAPI server
+uvicorn app.main:app --reload --port 8000
+```
+API docs will be available at **http://localhost:8000/docs** and health status at **http://localhost:8000/health**.
+
+### 3. Frontend (Next.js App Router)
+```bash
+cd frontend
+npm install
+cp .env.local.example .env.local
+npm run dev
+```
+Open **http://localhost:3000**.
+
+---
+
+## Key API Endpoints
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Service, database, ML model, and Gemini configuration status |
+| `POST` | `/api/v1/ingest/firms-csv` | Upload CSV (`file`) or pass `?use_sample=true` to filter Cambodia hotspots, enrich weather, run ML scoring, and store in PostgreSQL |
+| `GET` | `/api/v1/hotspots` | Query hotspots with `risk_level`, `start_date`, `end_date`, `protected_area` filters + KPI summaries |
+| `POST` | `/api/v1/predict` | Score custom weather/fire telemetry via ML model and generate Khmer/English advisory |
+| `POST` | `/api/v1/advisories/generate/{hotspot_id}` | Generate & persist a fresh Gemini Khmer advisory for a hotspot |
+| `GET` | `/api/v1/layers/protected-areas` | Return Cambodia Protected Areas GeoJSON FeatureCollection |
+
+---
+
+## Running Backend Tests
+
+```bash
+cd backend
+pytest -v
+```
