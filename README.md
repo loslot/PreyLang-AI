@@ -26,9 +26,11 @@ cambodia-wildfire-hub/
 │   │       └── layers.py        # /api/v1/layers/protected-areas (GeoJSON FeatureCollection)
 │   ├── data/
 │   │   ├── sample_firms_cambodia.csv
-│   │   └── sample_protected_areas.geojson
+│   │   └── protected_areas.geojson
 │   ├── models/
-│   │   └── train_model.py       # Trains & saves models/wildfire_risk_model.pkl
+│   │   ├── wildfire_risk_model.pkl  # Trained model (never trained or overwritten by the app)
+│   │   ├── metrics.json             # Model type, features, test results
+│   │   └── requirements_model.txt   # Exact library versions the model needs
 │   └── tests/test_api.py
 ├── frontend/
 │   └── src/
@@ -73,18 +75,21 @@ createdb cambodia_wildfire
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 cp .env.example .env
 # Edit .env and set DATABASE_URL and (optionally) GEMINI_API_KEY
 
-# Optional: train and save models/wildfire_risk_model.pkl
-python -m models.train_model
+# The model is NOT trained here. Put the trained artifact in backend/models/:
+#   wildfire_risk_model.pkl, metrics.json, requirements_model.txt (exact pinned versions)
+# The API refuses to score if the .pkl does not match metrics.json or the pinned versions.
+# Set ADMIN_API_KEY in .env: import / alert endpoints need the X-Admin-Key header.
+# Database migrations (Alembic) run automatically at startup.
 
 # Run FastAPI server
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8002
 ```
-API docs will be available at **http://localhost:8000/docs** and health status at **http://localhost:8000/health**.
+API docs will be available at **http://localhost:8002/docs** and health status at **http://localhost:8002/health**.
 
 ### 3. Frontend (Next.js App Router)
 ```bash

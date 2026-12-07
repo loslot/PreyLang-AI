@@ -11,6 +11,34 @@ import {
 } from "react-leaflet";
 import type { PathOptions } from "leaflet";
 import type { Hotspot, ProtectedAreasGeoJSON, RiskLevel } from "@/lib/api";
+import { SCORE_MEANING, formatScore, scoreStatusLabel } from "@/lib/scoreLabels";
+
+const UNSCORED_COLOR = "#94a3b8";
+
+/** Build popup content with DOM text nodes only: GeoJSON text is never parsed as HTML. */
+function protectedAreaPopup(props: Record<string, unknown>): HTMLElement {
+  const asText = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+  const root = document.createElement("div");
+  root.style.cssText = "font-size:12px;line-height:1.4;color:#0f172a;";
+  const title = document.createElement("strong");
+  title.textContent = asText(props.name) || "Protected area";
+  root.appendChild(title);
+  const lines = [
+    asText(props.categor_en ?? props.category),
+    asText(props.province),
+    props.size_ha ? `${asText(props.size_ha)} ha` : "",
+  ].filter(Boolean);
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = line;
+    root.appendChild(div);
+  }
+  const src = document.createElement("div");
+  src.style.cssText = "color:#64748b;margin-top:2px;";
+  src.textContent = "Source: Open Development Cambodia";
+  root.appendChild(src);
+  return root;
+}
 
 interface WildfireMapProps {
   hotspots: Hotspot[];
@@ -70,21 +98,17 @@ export default function WildfireMap({
             data={protectedAreas as unknown as GeoJSON.GeoJsonObject}
             style={areaStyle}
             onEachFeature={(feature, layer) => {
-              const props = feature.properties || {};
-              const html = `
-                <div style="font-size:12px;line-height:1.4;color:#0f172a;">
-                  <strong>${props.name || "Protected Area"}</strong><br/>
-                  ${props.name_kh ? `<span>${props.name_kh}</span><br/>` : ""}
-                  <span>${props.designation || ""} • ${props.provinces || ""}</span>
-                </div>
-              `;
-              layer.bindPopup(html);
+              layer.bindPopup(() => protectedAreaPopup(feature.properties || {}));
             }}
           />
         )}
 
         {hotspots.map((spot) => {
-          const color = RISK_COLORS[spot.risk_level] || RISK_COLORS.MEDIUM;
+          const color = spot.risk_level ? RISK_COLORS[spot.risk_level] : UNSCORED_COLOR;
+          const score = formatScore(spot);
+          const riskText = spot.risk_level
+            ? `${spot.risk_level} (${score})`
+            : scoreStatusLabel(spot.score_status).en;
           const isSelected = spot.id === selectedHotspotId;
           const baseRadius = Math.min(Math.max(6, Math.sqrt(spot.frp) * 1.45), 18);
 
@@ -106,7 +130,7 @@ export default function WildfireMap({
               <Tooltip direction="top" offset={[0, -6]}>
                 <div className="text-xs font-medium text-slate-900">
                   <div>
-                    {spot.risk_level} ({Math.round(spot.risk_score * 100)}%) • FRP {spot.frp.toFixed(1)} MW
+                    {riskText} • FRP {spot.frp.toFixed(1)} MW
                   </div>
                   <div className="text-slate-600">
                     {spot.protected_area_name || `${spot.latitude.toFixed(2)}°N, ${spot.longitude.toFixed(2)}°E`}
@@ -116,10 +140,11 @@ export default function WildfireMap({
               <Popup>
                 <div className="min-w-[190px] text-xs text-slate-900 space-y-1">
                   <div className="font-bold text-sm">
-                    {spot.risk_level} Risk ({Math.round(spot.risk_score * 100)}%)
+                    {riskText}
                   </div>
+                  <div className="text-slate-600">{SCORE_MEANING.en}</div>
                   <div>
-                    <strong>Area:</strong> {spot.protected_area_name || "Unprotected Grid"}
+                    <strong>Area:</strong> {spot.protected_area_name || "Outside protected areas"}
                   </div>
                   <div>
                     <strong>FRP:</strong> {spot.frp.toFixed(1)} MW • <strong>TI4:</strong> {spot.bright_ti4.toFixed(1)} K
@@ -136,7 +161,7 @@ export default function WildfireMap({
 
       {/* Map Legend */}
       <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] rounded-lg border border-slate-700/80 bg-slate-950/90 px-3 py-2 text-xs backdrop-blur-md">
-        <div className="mb-1.5 font-semibold text-slate-200">ML Wildfire Risk</div>
+        <div className="mb-1.5 font-semibold text-slate-200">Chance of NASA fire detection tomorrow</div>
         <div className="flex flex-wrap items-center gap-3 text-slate-300">
           {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as RiskLevel[]).map((level) => (
             <span key={level} className="inline-flex items-center gap-1.5">
@@ -147,6 +172,10 @@ export default function WildfireMap({
               {level}
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: UNSCORED_COLOR }} />
+            No score
+          </span>
           {showProtectedAreas && (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm border border-emerald-400 bg-emerald-500/30" />

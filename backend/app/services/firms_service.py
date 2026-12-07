@@ -1,167 +1,291 @@
+"""NASA FIRMS CSV parsing and Cambodia geography (border + ODC protected areas).
+
+Rules:
+- Only real VIIRS columns are accepted. Missing or invalid values are never filled in;
+  such rows are skipped and counted as invalid.
+- A point is "in Cambodia" only if it falls inside the real border polygon. The bounding
+  box is used only as a fast pre-filter. If the border file is missing, the bbox is used
+  and /health reports it so the gap is visible.
+"""
+
 import io
 import json
+import logging
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import pandas as pd
+from shapely import STRtree
+from shapely.geometry import Point, shape
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
+from shapely.prepared import prep
 
-from app.config import get_settings
+from app.config import BASE_DIR, get_settings
+
+logger = logging.getLogger(__name__)
+
+REQUIRED_FIRMS_COLUMNS = (
+    "latitude",
+    "longitude",
+    "bright_ti4",
+    "bright_ti5",
+    "frp",
+    "acq_date",
+    "acq_time",
+)
 
 
 def snap_to_grid(value: float, step: float = 0.25) -> float:
-    """Snap latitude or longitude to a 0.25-degree grid cell for weather caching."""
+    """Snap latitude or longitude to the 0.25-degree grid used by the model."""
     return round(round(value / step) * step, 4)
 
 
-def is_within_cambodia(lat: float, lon: float) -> bool:
-    """Return True if coordinates fall inside the Cambodia bounding box."""
-    settings = get_settings()
-    return (
-        settings.cambodia_min_lat <= lat <= settings.cambodia_max_lat
-        and settings.cambodia_min_lon <= lon <= settings.cambodia_max_lon
-    )
+def _resolve(path_str: str) -> Path:
+    path = Path(path_str)
+    return path if path.is_absolute() else BASE_DIR / path
+
+
+def _read_geojson(path: Path) -> Dict[str, Any]:
+    with path.open("r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if data.get("type") != "FeatureCollection":
+        raise ValueError(f"{path.name} is not a GeoJSON FeatureCollection")
+    return data
+
+
+# ---------------------------------------------------------------------------
+# Cambodia border
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Border:
+    mode: str  # "polygon" or "bbox"
+    detail: str
+    prepared: Any = None
 
 
 @lru_cache(maxsize=1)
-def load_protected_areas() -> Dict[str, Any]:
-    """Load Cambodia protected areas GeoJSON FeatureCollection from disk."""
+def _load_border() -> _Border:
     settings = get_settings()
-    path = Path(settings.protected_areas_path)
-    if not path.is_absolute():
-        path = Path(__file__).resolve().parent.parent.parent / path
+    path = _resolve(settings.cambodia_border_path)
     if not path.exists():
-        return {"type": "FeatureCollection", "features": []}
-    with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+        logger.warning("Cambodia border file %s missing: falling back to bounding box", path)
+        return _Border(mode="bbox", detail=f"border file missing ({path.name}); using bounding box")
+    try:
+        data = _read_geojson(path)
+        geom = unary_union([shape(f["geometry"]) for f in data["features"] if f.get("geometry")])
+        if geom.is_empty:
+            raise ValueError("border geometry is empty")
+        return _Border(mode="polygon", detail=path.name, prepared=prep(geom))
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Could not load Cambodia border %s: %s", path, exc)
+        return _Border(mode="bbox", detail=f"border file invalid ({exc}); using bounding box")
 
 
-def _point_in_ring(lon: float, lat: float, ring: List[List[float]]) -> bool:
-    """Ray-casting point-in-polygon check for a single linear ring."""
-    inside = False
-    n = len(ring)
-    if n < 3:
+def border_filter_status() -> Dict[str, str]:
+    border = _load_border()
+    return {"mode": border.mode, "detail": border.detail}
+
+
+def _in_bbox(lat: float, lon: float) -> bool:
+    s = get_settings()
+    return s.cambodia_min_lat <= lat <= s.cambodia_max_lat and s.cambodia_min_lon <= lon <= s.cambodia_max_lon
+
+
+def is_within_cambodia(lat: float, lon: float) -> bool:
+    """True if the point is inside Cambodia's border (bbox pre-filter, then polygon)."""
+    if not _in_bbox(lat, lon):
         return False
-    j = n - 1
-    for i in range(n):
-        xi, yi = ring[i][0], ring[i][1]
-        xj, yj = ring[j][0], ring[j][1]
-        intersects = ((yi > lat) != (yj > lat)) and (
-            lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi
-        )
-        if intersects:
-            inside = not inside
-        j = i
-    return inside
+    border = _load_border()
+    if border.mode != "polygon":
+        return True
+    return bool(border.prepared.covers(Point(lon, lat)))
 
 
-def _point_in_polygon(lon: float, lat: float, coordinates: List[List[List[float]]]) -> bool:
-    """Check outer ring and subtract holes for a GeoJSON Polygon."""
-    if not coordinates or not _point_in_ring(lon, lat, coordinates[0]):
-        return False
-    for hole in coordinates[1:]:
-        if _point_in_ring(lon, lat, hole):
-            return False
-    return True
+# ---------------------------------------------------------------------------
+# Protected areas (Open Development Cambodia)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _ProtectedAreas:
+    geojson: Dict[str, Any]
+    geometries: List[BaseGeometry] = field(default_factory=list)
+    names: List[str] = field(default_factory=list)
+    tree: Optional[STRtree] = None
+
+
+@lru_cache(maxsize=1)
+def _load_protected_area_index() -> _ProtectedAreas:
+    settings = get_settings()
+    path = _resolve(settings.protected_areas_path)
+    if not path.exists():
+        logger.error("Protected areas file %s missing", path)
+        return _ProtectedAreas(geojson={"type": "FeatureCollection", "features": []})
+
+    data = _read_geojson(path)
+    geometries: List[BaseGeometry] = []
+    names: List[str] = []
+    for feature in data["features"]:
+        name = (feature.get("properties") or {}).get("name")
+        geom_json = feature.get("geometry")
+        if not name or not geom_json:
+            continue
+        geom = shape(geom_json)
+        if not geom.is_valid:
+            geom = geom.buffer(0)
+        geometries.append(geom)
+        names.append(str(name))
+    tree = STRtree(geometries) if geometries else None
+    return _ProtectedAreas(geojson=data, geometries=geometries, names=names, tree=tree)
+
+
+def load_protected_areas() -> Dict[str, Any]:
+    """Return the ODC protected areas GeoJSON FeatureCollection."""
+    return _load_protected_area_index().geojson
 
 
 def find_protected_area(lat: float, lon: float) -> Optional[str]:
-    """Return the name of the Cambodia protected area containing (lat, lon), if any."""
-    geojson = load_protected_areas()
-    for feature in geojson.get("features", []):
-        geom = feature.get("geometry") or {}
-        geom_type = geom.get("type")
-        coords = geom.get("coordinates") or []
-        name = (feature.get("properties") or {}).get("name")
-        if not name:
-            continue
-        if geom_type == "Polygon" and _point_in_polygon(lon, lat, coords):
-            return str(name)
-        if geom_type == "MultiPolygon":
-            for poly_coords in coords:
-                if _point_in_polygon(lon, lat, poly_coords):
-                    return str(name)
-    return None
+    """Name of the protected area that contains (lat, lon), or None."""
+    index = _load_protected_area_index()
+    if index.tree is None:
+        return None
+    point = Point(lon, lat)
+    candidates = sorted(int(i) for i in index.tree.query(point, predicate="covered_by"))
+    if not candidates:
+        return None
+    # Overlapping areas: pick the smallest (most specific) polygon deterministically.
+    best = min(candidates, key=lambda i: (index.geometries[i].area, i))
+    return index.names[best]
 
 
-def _parse_date(raw: Any) -> date:
-    if isinstance(raw, date):
-        return raw
+# ---------------------------------------------------------------------------
+# FIRMS CSV parsing
+# ---------------------------------------------------------------------------
+
+
+def _parse_date(raw: Any) -> Optional[date]:
     text = str(raw).strip()
-    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y"):
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d"):
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:
             continue
-    return date.today()
+    return None
 
 
-def _normalize_confidence(raw: Any) -> str:
+def _parse_time(raw: Any) -> Optional[str]:
+    text = str(raw).strip().split(".")[0]
+    if not text.isdigit() or len(text) > 4:
+        return None
+    text = text.zfill(4)
+    hh, mm = int(text[:2]), int(text[2:])
+    if hh > 23 or mm > 59:
+        return None
+    return text
+
+
+def _normalize_confidence(raw: Any) -> Optional[str]:
+    if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+        return None
     val = str(raw).strip().lower()
-    if val in {"h", "high"}:
-        return "high"
-    if val in {"l", "low"}:
-        return "low"
-    if val in {"n", "nominal", "medium"}:
-        return "nominal"
+    mapping = {"h": "high", "high": "high", "n": "nominal", "nominal": "nominal", "l": "low", "low": "low"}
+    return mapping.get(val)
+
+
+def _float(raw: Any) -> Optional[float]:
     try:
-        numeric = float(val)
-        if numeric >= 80:
-            return "high"
-        if numeric >= 40:
-            return "nominal"
-        return "low"
-    except ValueError:
-        return val or "nominal"
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return None if pd.isna(val) else val
 
 
-def parse_firms_csv(csv_bytes: bytes) -> Tuple[List[Dict[str, Any]], int]:
-    """Parse NASA FIRMS CSV bytes and filter rows to Cambodia's bounding box."""
-    df = pd.read_csv(io.BytesIO(csv_bytes))
+@dataclass
+class ParsedFirms:
+    records: List[Dict[str, Any]]
+    total_rows: int
+    invalid_rows: int
+    outside_cambodia_rows: int
+
+
+def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedFirms:
+    """Parse a NASA FIRMS VIIRS CSV and keep valid detections inside Cambodia."""
+    try:
+        df = pd.read_csv(io.BytesIO(csv_bytes), dtype=str, keep_default_na=True)
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"Could not read CSV: {exc}") from exc
+
     df.columns = [str(c).strip().lower() for c in df.columns]
-    total_rows = len(df)
-
-    if "latitude" not in df.columns or "longitude" not in df.columns:
-        raise ValueError("CSV must contain 'latitude' and 'longitude' columns.")
+    missing = [c for c in REQUIRED_FIRMS_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(
+            "CSV is not a NASA FIRMS VIIRS file. Missing columns: " + ", ".join(missing)
+        )
+    if max_rows is not None and len(df) > max_rows:
+        raise ValueError(f"CSV has {len(df)} rows; the limit is {max_rows}.")
 
     records: List[Dict[str, Any]] = []
-    for _, row in df.iterrows():
-        try:
-            lat = float(row["latitude"])
-            lon = float(row["longitude"])
-        except (TypeError, ValueError):
+    invalid = 0
+    outside = 0
+    for row in df.to_dict(orient="records"):
+        lat = _float(row.get("latitude"))
+        lon = _float(row.get("longitude"))
+        ti4 = _float(row.get("bright_ti4"))
+        ti5 = _float(row.get("bright_ti5"))
+        frp = _float(row.get("frp"))
+        acq_date = _parse_date(row.get("acq_date"))
+        acq_time = _parse_time(row.get("acq_time"))
+
+        if (
+            lat is None or lon is None or ti4 is None or ti5 is None or frp is None
+            or acq_date is None or acq_time is None
+            or not (-90 <= lat <= 90 and -180 <= lon <= 180)
+            or not (150 <= ti4 <= 500 and 150 <= ti5 <= 500)
+            or frp < 0
+        ):
+            invalid += 1
             continue
 
         if not is_within_cambodia(lat, lon):
+            outside += 1
             continue
 
-        bright_ti4 = float(row.get("bright_ti4", row.get("brightness", 330.0)) or 330.0)
-        bright_ti5 = float(row.get("bright_ti5", row.get("bright_t31", 298.0)) or 298.0)
-        frp = float(row.get("frp", 15.0) or 15.0)
-        acq_date = _parse_date(row.get("acq_date", date.today().isoformat()))
-        acq_time_raw = str(row.get("acq_time", "1200")).split(".")[0].strip()
-        acq_time = acq_time_raw.zfill(4)[:16]
-        confidence = _normalize_confidence(row.get("confidence", "nominal"))
-        daynight = str(row.get("daynight", "D")).strip().upper()[:1] or "D"
-        if daynight not in {"D", "N"}:
-            daynight = "D"
+        daynight_raw = str(row.get("daynight") or "").strip().upper()[:1]
+        satellite = str(row.get("satellite") or "").strip()[:16]
 
         records.append(
             {
                 "acq_date": acq_date,
                 "acq_time": acq_time,
-                "latitude": round(lat, 6),
-                "longitude": round(lon, 6),
+                "latitude": round(lat, 5),
+                "longitude": round(lon, 5),
                 "lat_grid": snap_to_grid(lat),
                 "lon_grid": snap_to_grid(lon),
-                "bright_ti4": round(bright_ti4, 2),
-                "bright_ti5": round(bright_ti5, 2),
-                "frp": round(max(0.0, frp), 2),
-                "confidence": confidence,
-                "daynight": daynight,
+                "bright_ti4": round(ti4, 2),
+                "bright_ti5": round(ti5, 2),
+                "frp": round(frp, 2),
+                "confidence": _normalize_confidence(row.get("confidence")) or "unknown",
+                "daynight": daynight_raw if daynight_raw in {"D", "N"} else "U",
+                "satellite": satellite,
                 "protected_area_name": find_protected_area(lat, lon),
             }
         )
 
-    return records, total_rows
+    return ParsedFirms(
+        records=records,
+        total_rows=len(df),
+        invalid_rows=invalid,
+        outside_cambodia_rows=outside,
+    )
+
+
+def cache_clear() -> None:
+    """Reset cached geography (used by tests)."""
+    _load_border.cache_clear()
+    _load_protected_area_index.cache_clear()

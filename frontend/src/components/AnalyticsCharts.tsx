@@ -33,14 +33,21 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
     fill: RISK_CHART_COLORS[level],
   }));
 
+  // Only detections with a real score and real weather; nothing is filled with zeros.
   const weatherTrendData = hotspots
+    .filter(
+      (h) =>
+        h.risk_score !== null &&
+        h.weather?.temp_max_c != null &&
+        h.weather?.wind_speed_kmh != null
+    )
     .slice(0, 12)
     .reverse()
     .map((h) => ({
       label: `#${h.id}`,
-      riskPct: Math.round(h.risk_score * 100),
-      tempC: h.weather ? Number(h.weather.temp_max_c.toFixed(1)) : 0,
-      windKmh: h.weather ? Number(h.weather.wind_speed_kmh.toFixed(1)) : 0,
+      riskPct: Math.round((h.risk_score as number) * 100),
+      tempC: Number((h.weather!.temp_max_c as number).toFixed(1)),
+      windKmh: Number((h.weather!.wind_speed_kmh as number).toFixed(1)),
     }));
 
   return (
@@ -48,7 +55,7 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
         <h3 className="text-sm font-semibold text-white">Risk Level Distribution</h3>
         <p className="mb-3 text-xs text-slate-400">
-          ML classification breakdown across filtered Cambodia hotspots
+          Detections with a model score, by level
         </p>
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -64,7 +71,7 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
                   fontSize: "12px",
                 }}
               />
-              <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+              <Bar isAnimationActive={false} dataKey="count" radius={[6, 6, 0, 0]}>
                 {distributionData.map((entry) => (
                   <Cell key={entry.level} fill={entry.fill} />
                 ))}
@@ -75,9 +82,9 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
       </div>
 
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-        <h3 className="text-sm font-semibold text-white">Weather Telemetry vs. ML Risk (%)</h3>
+        <h3 className="text-sm font-semibold text-white">Model score and weather, recent scored detections</h3>
         <p className="mb-3 text-xs text-slate-400">
-          Max temperature (°C), wind speed (km/h), and predicted risk probability
+          Score = chance that NASA detects fire in the same 0.25° area tomorrow. Weather is shown for context only.
         </p>
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -93,8 +100,8 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
                   fontSize: "12px",
                 }}
               />
-              <Bar dataKey="riskPct" name="Risk (%)" fill="#f97316" radius={[4, 4, 0, 0]} />
-              <Line
+              <Bar isAnimationActive={false} dataKey="riskPct" name="Score (%)" fill="#f97316" radius={[4, 4, 0, 0]} />
+              <Line isAnimationActive={false}
                 type="monotone"
                 dataKey="tempC"
                 name="Temp (°C)"
@@ -102,7 +109,7 @@ export default function AnalyticsCharts({ hotspots, riskCounts }: AnalyticsChart
                 strokeWidth={2}
                 dot={{ r: 3 }}
               />
-              <Line
+              <Line isAnimationActive={false}
                 type="monotone"
                 dataKey="windKmh"
                 name="Wind (km/h)"

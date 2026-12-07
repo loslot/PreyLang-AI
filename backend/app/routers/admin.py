@@ -1,0 +1,207 @@
+"""Admin endpoints. Every route requires the X-Admin-Key header."""
+
+from datetime import datetime, timezone
+from typing import Dict, List, Literal, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from sqlalchemy.orm import Session, selectinload
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import Alert, FieldReport, ImportRun, Incident, WildfireHotspot
+from app.routers.incidents import _weather_for, report_out
+from app.schemas import AlertOut, FieldReportOut, ImportRunOut
+from app.security import LIMIT_ADMIN, LIMIT_IMPORT, limiter, require_admin
+from app.services import alert_service
+from app.services.import_service import run_import, run_live_import, run_replay_import
+from app.services.incident_service import rebuild_incidents
+from app.services.report_service import photo_path
+from app.services.scoring_service import real_detections, score_cells
+
+router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+
+def _import_summary(result) -> Dict[str, object]:
+    return {
+        "run_id": result.run_id,
+        "source": result.source,
+        "rows_read": result.parsed.total_rows,
+        "cambodia_rows": len(result.parsed.records),
+        "outside_cambodia_rows": result.parsed.outside_cambodia_rows,
+        "invalid_rows": result.parsed.invalid_rows,
+        "inserted": result.inserted,
+        "duplicates_updated": result.updated,
+        "score_status_counts": dict(result.status_counts),
+        "weather_cells_ok": result.weather_cells_ok,
+        "weather_cells_missing": result.weather_cells_missing,
+        "incidents": result.incidents,
+        "dates": [d.isoformat() for d in result.dates],
+        "message": result.message,
+    }
+
+
+@router.get("/check")
+def check_key() -> Dict[str, bool]:
+    """Returns ok if the admin key is valid."""
+    return {"ok": True}
+
+
+@router.post("/import/live")
+@limiter.limit(LIMIT_IMPORT)
+async def import_live(request: Request, db: Session = Depends(get_db)) -> Dict[str, object]:
+    """Download the NASA FIRMS 7-day VIIRS file now (same as the 3-hour schedule)."""
+    try:
+        return _import_summary(await run_live_import(db, trigger="admin"))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Live import failed: {exc}") from exc
+
+
+@router.post("/import/replay")
+@limiter.limit(LIMIT_IMPORT)
+async def import_replay(request: Request, db: Session = Depends(get_db)) -> Dict[str, object]:
+    """Load the bundled real NASA snapshot (works offline using the bundled weather snapshot)."""
+    try:
+        return _import_summary(await run_replay_import(db))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/import/csv")
+@limiter.limit(LIMIT_IMPORT)
+async def import_csv(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)) -> Dict[str, object]:
+    """Upload a NASA FIRMS VIIRS CSV."""
+    settings = get_settings()
+    name = file.filename or "upload.csv"
+    if not name.lower().endswith(".csv"):
+        raise HTTPException(status_code=415, detail="Only .csv files are accepted.")
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"File larger than {settings.max_upload_mb} MB.")
+    try:
+        result = await run_import(db, content, f"upload: {name[:200]}", "upload")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.commit()
+    return _import_summary(result)
+
+
+@router.get("/import/runs", response_model=List[ImportRunOut])
+def import_runs(limit: int = Query(default=20, ge=1, le=200), db: Session = Depends(get_db)) -> List[ImportRunOut]:
+    return [ImportRunOut.model_validate(r) for r in db.query(ImportRun).order_by(ImportRun.id.desc()).limit(limit)]
+
+
+@router.post("/rescore")
+@limiter.limit(LIMIT_IMPORT)
+async def rescore_all(request: Request, db: Session = Depends(get_db)) -> Dict[str, object]:
+    """Re-score every stored detection with the current model and rebuild incidents."""
+    keys = {
+        (d, la, lo)
+        for d, la, lo in real_detections(db)
+        .with_entities(WildfireHotspot.acq_date, WildfireHotspot.lat_grid, WildfireHotspot.lon_grid)
+        .distinct()
+    }
+    counts, _ = await score_cells(db, keys, allow_fetch=False)
+    rebuild_incidents(db, {k[0] for k in keys})
+    db.commit()
+    return {"cells": len(keys), "score_status_counts": dict(counts)}
+
+
+# --------------------------------------------------------------------------- alerts
+
+
+@router.get("/alerts", response_model=List[AlertOut])
+def list_alerts(
+    status: Optional[Literal["draft", "approved", "sent", "failed", "discarded"]] = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> List[AlertOut]:
+    q = db.query(Alert)
+    if status:
+        q = q.filter(Alert.status == status)
+    return [AlertOut.model_validate(a) for a in q.order_by(Alert.id.desc()).limit(limit)]
+
+
+@router.post("/incidents/{incident_id}/alerts", response_model=AlertOut, status_code=201)
+@limiter.limit(LIMIT_ADMIN)
+async def draft_alert(request: Request, incident_id: int, db: Session = Depends(get_db)) -> AlertOut:
+    """Create an alert draft for preview. Nothing is sent."""
+    inc = db.query(Incident).options(selectinload(Incident.alerts)).filter(Incident.id == incident_id).first()
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    alert = await alert_service.create_draft(inc, _weather_for(db, inc))
+    db.add(alert)
+    db.commit()
+    db.refresh(alert)
+    return AlertOut.model_validate(alert)
+
+
+def _get_alert(db: Session, alert_id: int) -> Alert:
+    alert = db.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+    return alert
+
+
+@router.post("/alerts/{alert_id}/approve", response_model=AlertOut)
+def approve_alert(alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+    alert = _get_alert(db, alert_id)
+    if alert.status not in ("draft", "failed"):
+        raise HTTPException(status_code=409, detail=f"Alert is {alert.status}; only drafts can be approved.")
+    alert.status = "approved"
+    alert.approved_at = datetime.now(timezone.utc)
+    db.commit()
+    return AlertOut.model_validate(alert)
+
+
+@router.post("/alerts/{alert_id}/send", response_model=AlertOut)
+@limiter.limit(LIMIT_ADMIN)
+async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+    """Send an approved alert to the Telegram group."""
+    alert = _get_alert(db, alert_id)
+    if alert.status != "approved":
+        raise HTTPException(status_code=409, detail="Approve the alert before sending it.")
+    try:
+        alert.telegram_message_id = await alert_service.send_telegram(alert.message_text)
+        alert.status = "sent"
+        alert.sent_at = datetime.now(timezone.utc)
+        alert.error = None
+    except Exception as exc:  # noqa: BLE001
+        alert.status = "failed"
+        alert.error = str(exc)[:500]
+    db.commit()
+    if alert.status == "failed":
+        raise HTTPException(status_code=502, detail=alert.error)
+    return AlertOut.model_validate(alert)
+
+
+@router.post("/alerts/{alert_id}/discard", response_model=AlertOut)
+def discard_alert(alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+    alert = _get_alert(db, alert_id)
+    if alert.status == "sent":
+        raise HTTPException(status_code=409, detail="A sent alert cannot be discarded.")
+    alert.status = "discarded"
+    db.commit()
+    return AlertOut.model_validate(alert)
+
+
+# --------------------------------------------------------------------------- field reports
+
+
+@router.get("/reports", response_model=List[FieldReportOut])
+def list_reports(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db)) -> List[FieldReportOut]:
+    return [report_out(r) for r in db.query(FieldReport).order_by(FieldReport.id.desc()).limit(limit)]
+
+
+@router.delete("/reports/{report_id}", status_code=204)
+def delete_report(report_id: int, db: Session = Depends(get_db)) -> None:
+    report = db.get(FieldReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    if report.photo_filename:
+        try:
+            photo_path(report.photo_filename).unlink()
+        except FileNotFoundError:
+            pass
+    db.delete(report)
+    db.commit()

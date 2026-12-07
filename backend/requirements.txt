@@ -1,15 +1,18 @@
+# Model runtime: versions are pinned in models/requirements_model.txt and must
+# match the environment the saved model was trained in. Do not change them here.
+-r models/requirements_model.txt
+
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 sqlalchemy>=2.0.35
+alembic>=1.14.0
 psycopg[binary]>=3.2.3
 pydantic>=2.9.0
 pydantic-settings>=2.6.0
 python-multipart>=0.0.12
 httpx>=0.27.2
 pandas>=2.2.3
-numpy>=2.1.0
-scikit-learn>=1.5.2
-xgboost>=2.1.2
-joblib>=1.4.2
+shapely>=2.0.6
+slowapi>=0.1.9
+pillow>=11.0
 google-genai>=1.0.0
-pytest>=8.3.0

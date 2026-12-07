@@ -11,7 +11,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     """Application configuration loaded from environment variables."""
 
-    app_name: str = "Cambodia Wildfire Risk & Early Warning Hub"
+    app_name: str = "PreyLang-AI"
     app_version: str = "1.0.0"
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/cambodia_wildfire"
@@ -22,12 +22,51 @@ class Settings(BaseSettings):
     open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
 
     model_path: str = str(BASE_DIR / "models" / "wildfire_risk_model.pkl")
-    protected_areas_path: str = str(BASE_DIR / "data" / "sample_protected_areas.geojson")
-    sample_firms_csv_path: str = str(BASE_DIR / "data" / "sample_firms_cambodia.csv")
-
+    metrics_path: str = str(BASE_DIR / "models" / "metrics.json")
+    requirements_model_path: str = str(BASE_DIR / "models" / "requirements_model.txt")
+    protected_areas_path: str = str(BASE_DIR / "data" / "protected_areas.geojson")
+    cambodia_border_path: str = str(BASE_DIR / "data" / "cambodia_border.geojson")
+    
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
-    # Cambodia bounding box
+    # Admin endpoints (import, alert generation/sending, deletes) require this key in the
+    # X-Admin-Key header. If it is empty, admin endpoints are disabled (503).
+    admin_api_key: str = ""
+
+    # Live NASA FIRMS import (public 7-day South-East Asia VIIRS files, no key needed)
+    firms_url_template: str = (
+        "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{folder}/csv/{name}_SouthEast_Asia_7d.csv"
+    )
+    firms_primary_source: str = "SUOMI_VIIRS_C2"  # S-NPP, the satellite the model was trained on
+    # Used only when the primary file has no Cambodia detections; always logged and shown in the UI.
+    firms_fallback_source: str = "J1_VIIRS_C2"  # NOAA-20. Empty string disables the fallback.
+    live_import_enabled: bool = True
+    live_import_interval_hours: float = 3.0
+
+    # Incidents: detections from the same day closer than this are one fire event
+    incident_link_km: float = 1.5
+
+    # Telegram (alerts are only sent after an admin approves them)
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Field reports
+    upload_dir: str = str(BASE_DIR / "uploads")
+    max_photo_mb: int = 8
+
+    # Replay / offline demo (real NASA snapshot bundled in the repo)
+    replay_csv_path: str = str(BASE_DIR / "data" / "replay" / "firms_noaa20_viirs_cambodia_2026-11-30_to_2026-12-07.csv")
+    weather_snapshot_path: str = str(BASE_DIR / "data" / "replay" / "weather_snapshot.json")
+
+    # Public URL of the web app, used for links in Telegram messages
+    public_web_url: str = "http://localhost:3000"
+
+    # Abuse protection
+    rate_limit_enabled: bool = True
+    max_upload_mb: int = 25
+    max_csv_rows: int = 200_000
+
+    # Cambodia bounding box: only a fast pre-filter. The real border polygon decides.
     cambodia_min_lat: float = 10.0
     cambodia_max_lat: float = 14.8
     cambodia_min_lon: float = 102.3

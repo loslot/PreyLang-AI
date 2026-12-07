@@ -16,14 +16,19 @@ import {
 import AnalyticsCharts from "@/components/AnalyticsCharts";
 import HotspotDrawer from "@/components/HotspotDrawer";
 import RiskSimulator from "@/components/RiskSimulator";
+import { SCORE_MEANING, fmt, formatScore, scoreStatusLabel } from "@/lib/scoreLabels";
 import {
+  ApiError,
   fetchHealth,
+  getAdminKey,
+  setAdminKey,
   fetchHotspots,
   fetchProtectedAreas,
   ingestFirmsCsv,
   ingestSampleFirms,
   regenerateAdvisory,
   type HealthResponse,
+  type IngestSummaryResponse,
   type Hotspot,
   type ProtectedAreasGeoJSON,
   type RiskLevel,
@@ -57,6 +62,8 @@ export default function DashboardPage() {
   const [avgTemp, setAvgTemp] = useState<number | null>(null);
   const [avgWind, setAvgWind] = useState<number | null>(null);
   const [activeAlerts, setActiveAlerts] = useState(0);
+  const [unscoredCount, setUnscoredCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
 
   const [protectedAreas, setProtectedAreas] = useState<ProtectedAreasGeoJSON | null>(null);
   const [showProtectedAreas, setShowProtectedAreas] = useState(true);
@@ -98,6 +105,8 @@ export default function DashboardPage() {
       setAvgTemp(hotspotRes.avg_temp_max_c);
       setAvgWind(hotspotRes.avg_wind_speed_kmh);
       setActiveAlerts(hotspotRes.active_alerts_count);
+      setUnscoredCount(hotspotRes.unscored_count);
+      setTotalCount(hotspotRes.total);
       setProtectedAreas(layersRes);
       if (healthRes) setHealth(healthRes);
 
@@ -120,18 +129,45 @@ export default function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
+  /** Ask for the admin key once per browser tab. Returns false if the user cancels. */
+  function ensureAdminKey(): boolean {
+    if (getAdminKey()) return true;
+    const key = window.prompt("Admin key (X-Admin-Key) for import and alert actions:");
+    if (!key) return false;
+    setAdminKey(key.trim());
+    return true;
+  }
+
+  function adminError(err: unknown, fallback: string): string {
+    if (err instanceof ApiError && err.status === 401) {
+      setAdminKey(null);
+      return "Admin key missing or wrong. Try again to enter it.";
+    }
+    return err instanceof Error ? err.message : fallback;
+  }
+
+  function importSummary(summary: IngestSummaryResponse): string {
+    const scored = summary.score_status_counts.ok ?? 0;
+    return (
+      `${summary.source}: ${summary.inserted} new and ${summary.duplicates_updated} already stored ` +
+      `detections in Cambodia (${summary.outside_cambodia_rows} outside, ${summary.invalid_rows} invalid rows skipped). ` +
+      `${scored} scored, ${summary.cambodia_rows_matched - scored} without a score` +
+      (summary.weather_unavailable_cells ? `, weather unavailable for ${summary.weather_unavailable_cells} areas` : "") +
+      `. ${summary.advisories_generated} alert drafts created.`
+    );
+  }
+
   async function handleLoadSample() {
+    if (!ensureAdminKey()) return;
     setIngesting(true);
     setErrorMessage(null);
     setBannerMessage(null);
     try {
       const summary = await ingestSampleFirms();
-      setBannerMessage(
-        `Ingested ${summary.cambodia_rows_matched} Cambodia hotspots (filtered out ${summary.filtered_out_rows} out-of-bounds rows), enriched ${summary.weather_grid_cells_used} Open-Meteo grid cells, and generated ${summary.advisories_generated} Khmer alerts.`
-      );
+      setBannerMessage(importSummary(summary));
       await loadDashboard();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Sample ingestion failed.");
+      setErrorMessage(adminError(err, "Sample import failed."));
     } finally {
       setIngesting(false);
     }
@@ -140,17 +176,19 @@ export default function DashboardPage() {
   async function handleCsvUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!ensureAdminKey()) {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     setIngesting(true);
     setErrorMessage(null);
     setBannerMessage(null);
     try {
       const summary = await ingestFirmsCsv(file);
-      setBannerMessage(
-        `Uploaded ${summary.source}: ${summary.cambodia_rows_matched}/${summary.total_rows_read} rows inside Cambodia bounding box.`
-      );
+      setBannerMessage(importSummary(summary));
       await loadDashboard();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "CSV upload failed.");
+      setErrorMessage(adminError(err, "CSV upload failed."));
     } finally {
       setIngesting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -158,6 +196,7 @@ export default function DashboardPage() {
   }
 
   async function handleRegenerateAdvisory(hotspotId: number) {
+    if (!ensureAdminKey()) return;
     setRegenerating(true);
     setErrorMessage(null);
     try {
@@ -170,7 +209,7 @@ export default function DashboardPage() {
       );
       await loadDashboard();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to regenerate Khmer alert.");
+      setErrorMessage(adminError(err, "Could not create the alert draft."));
     } finally {
       setRegenerating(false);
     }
@@ -229,7 +268,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5 text-amber-400" />
-              Upload FIRMS CSV
+              Upload FIRMS CSV (admin)
             </button>
 
             <button
@@ -242,13 +281,24 @@ export default function DashboardPage() {
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
-              Load Sample Cambodia FIRMS
+              Import sample (admin)
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        {health && !health.ml_model_loaded && (
+          <div role="alert" className="rounded-xl border border-slate-500/50 bg-slate-800/60 px-4 py-3 text-xs text-slate-100">
+            <strong>Model unavailable: no scores are shown.</strong> {health.model_detail}
+          </div>
+        )}
+        {health && !health.border_filter.startsWith("polygon") && (
+          <div role="alert" className="rounded-xl border border-slate-500/50 bg-slate-800/60 px-4 py-3 text-xs text-slate-100">
+            <strong>Cambodia border file missing:</strong> detections are filtered with a rough box,
+            so some points near the border may be in Thailand, Laos or Vietnam.
+          </div>
+        )}
         {bannerMessage && (
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
             {bannerMessage}
@@ -264,18 +314,18 @@ export default function DashboardPage() {
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Total Cambodia Hotspots</span>
+              <span>NASA detections in Cambodia</span>
               <Flame className="h-4 w-4 text-amber-400" />
             </div>
-            <div className="mt-2 text-2xl font-bold text-white">{hotspots.length}</div>
+            <div className="mt-2 text-2xl font-bold text-white">{totalCount}</div>
             <div className="mt-1 text-xs text-slate-400">
-              Filtered to 10.0°–14.8°N, 102.3°–107.7°E
+              {unscoredCount > 0 ? `${unscoredCount} without a model score` : "All have a model score"}
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>High / Critical Risk</span>
+              <span title={SCORE_MEANING.en}>High / Critical score</span>
               <AlertOctagon className="h-4 w-4 text-red-400" />
             </div>
             <div className="mt-2 text-2xl font-bold text-red-400">{highCriticalCount}</div>
@@ -299,12 +349,12 @@ export default function DashboardPage() {
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Active Khmer Alerts</span>
+              <span>Khmer alert drafts</span>
               <BellRing className="h-4 w-4 text-emerald-400" />
             </div>
             <div className="mt-2 text-2xl font-bold text-emerald-400">{activeAlerts}</div>
             <div className="mt-1 text-xs text-slate-400">
-              Click any hotspot to inspect or regenerate
+              Alert drafts (not sent)
             </div>
           </div>
         </section>
@@ -332,7 +382,7 @@ export default function DashboardPage() {
               <select
                 value={protectedAreaFilter}
                 onChange={(e) => setProtectedAreaFilter(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-amber-500 focus:outline-none"
+                className="w-full max-w-[calc(100vw-5rem)] truncate sm:max-w-xs rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-amber-500 focus:outline-none"
               >
                 <option value="">All Cambodia Zones</option>
                 {protectedAreaNames.map((name) => (
@@ -396,15 +446,14 @@ export default function DashboardPage() {
           {hotspots.length === 0 && !loadingData && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
               <span>
-                No hotspots match the current filter (or database is fresh). Load the bundled
-                Cambodia NASA FIRMS sample dataset to populate the map immediately.
+                No data for this filter. An admin can import the bundled NASA FIRMS sample file.
               </span>
               <button
                 onClick={handleLoadSample}
                 disabled={ingesting}
                 className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-amber-400"
               >
-                Populate Sample Hotspots
+                Import sample (admin)
               </button>
             </div>
           )}
@@ -422,7 +471,7 @@ export default function DashboardPage() {
         <AnalyticsCharts hotspots={hotspots} riskCounts={riskCounts} />
 
         {/* What-If Risk Simulator */}
-        <RiskSimulator onSimulatedSaved={loadDashboard} />
+        <RiskSimulator />
 
         {/* Recent Hotspots Table */}
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
@@ -433,7 +482,11 @@ export default function DashboardPage() {
                 Click any row to open the Khmer early-warning advisory drawer
               </p>
             </div>
-            <span className="text-xs text-slate-400">{hotspots.length} records</span>
+            <span className="text-xs text-slate-400">
+              {totalCount > hotspots.length
+                ? `Showing newest ${hotspots.length} of ${totalCount}`
+                : `${totalCount} records`}
+            </span>
           </div>
 
           <div className="overflow-x-auto">
@@ -444,7 +497,7 @@ export default function DashboardPage() {
                   <th className="px-4 py-2.5">Protected Area / Location</th>
                   <th className="px-4 py-2.5">FRP (MW)</th>
                   <th className="px-4 py-2.5">Weather</th>
-                  <th className="px-4 py-2.5">Risk</th>
+                  <th className="px-4 py-2.5" title={SCORE_MEANING.en}>Score</th>
                   <th className="px-4 py-2.5">Khmer Alert</th>
                 </tr>
               </thead>
@@ -460,7 +513,7 @@ export default function DashboardPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-white">
-                        {spot.protected_area_name || "Cambodia Rural Grid"}
+                        {spot.protected_area_name || "Outside protected areas"}
                       </div>
                       <div className="text-[11px] text-slate-400">
                         {spot.latitude.toFixed(3)}°N, {spot.longitude.toFixed(3)}°E
@@ -471,20 +524,26 @@ export default function DashboardPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-300">
                       {spot.weather
-                        ? `${spot.weather.temp_max_c.toFixed(1)}°C • ${spot.weather.wind_speed_kmh.toFixed(0)} km/h`
-                        : "—"}
+                        ? `${fmt(spot.weather.temp_max_c, 1, "°C")} • ${fmt(spot.weather.wind_speed_kmh, 0, " km/h")}`
+                        : "Unavailable"}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                          RISK_PILL_STYLES[spot.risk_level]
-                        }`}
-                      >
-                        {spot.risk_level} ({Math.round(spot.risk_score * 100)}%)
-                      </span>
+                      {spot.risk_level ? (
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            RISK_PILL_STYLES[spot.risk_level]
+                          }`}
+                        >
+                          {spot.risk_level} ({formatScore(spot)})
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[11px] text-slate-300">
+                          {scoreStatusLabel(spot.score_status).en}
+                        </span>
+                      )}
                     </td>
                     <td className="max-w-xs truncate px-4 py-3 text-slate-300">
-                      {spot.latest_advisory?.alert_khmer || "Click to generate"}
+                      {spot.latest_advisory?.alert_khmer || "—"}
                     </td>
                   </tr>
                 ))}

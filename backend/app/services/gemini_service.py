@@ -33,9 +33,10 @@ def _fallback_advisory(
     temp_max_c: float,
     wind_speed_kmh: float,
     soil_moisture: float,
+    precip_mm: float,
     protected_area_name: Optional[str],
 ) -> Dict[str, object]:
-    """Deterministic Khmer & English advisory when GEMINI_API_KEY is missing or rate-limited."""
+    """Labelled template advisory used when Gemini is not configured or fails."""
     area_en = protected_area_name or f"Cambodia Rural Grid ({latitude:.2f}°N, {longitude:.2f}°E)"
     area_kh = (
         f"តំបន់ការពារ {protected_area_name}"
@@ -45,40 +46,42 @@ def _fallback_advisory(
     risk_kh = _RISK_KHMER.get(risk_level, risk_level)
     pct = round(risk_score * 100)
 
+    # Score meaning: chance that NASA detects fire in the same 0.25° cell tomorrow.
+    # Weather is reported as context only, never as a cause. Khmer wording: needs native review.
     alert_khmer = (
-        f"សេចក្តីជូនដំណឹងអគ្គិភ័យព្រៃឈើ [{risk_kh}]៖ ប្រព័ន្ធបានរកឃើញចំណុចក្តៅនៅ {area_kh} "
-        f"ដែលមានប្រូបាប៊ីលីតេហានិភ័យ {pct}% (ថាមពលកំដៅ FRP {frp:.1f} MW)។ "
-        f"សីតុណ្ហភាពអតិបរមា {temp_max_c:.1f}°C ខ្យល់បក់ល្បឿន {wind_speed_kmh:.1f} km/h "
-        f"និងសំណើមដីទាប {soil_moisture:.2f} អាចបង្កឱ្យភ្លើងរាលដាលលឿន។"
+        f"ការជូនដំណឹងចំណុចក្តៅ [{risk_kh}]៖ ផ្កាយរណប NASA បានរកឃើញចំណុចក្តៅនៅ {area_kh} "
+        f"(ថាមពលកំដៅ FRP {frp:.1f} MW)។ "
+        f"PreyLang-AI ប៉ាន់ស្មានថា ឱកាសដែល NASA រកឃើញភ្លើងក្នុងក្រឡា 0.25° ដដែលនៅថ្ងៃស្អែក គឺ {pct}%។ "
+        f"អាកាសធាតុថ្ងៃនោះ៖ សីតុណ្ហភាពអតិបរមា {temp_max_c:.1f}°C ខ្យល់ {wind_speed_kmh:.1f} km/h "
+        f"ទឹកភ្លៀង {precip_mm:.1f} mm។"
     )
 
     alert_english = (
-        f"[{risk_level} WILDFIRE ALERT] Active thermal anomaly detected in {area_en} "
-        f"with ML risk probability {pct}% (FRP: {frp:.1f} MW). "
-        f"High heat ({temp_max_c:.1f}°C), wind speed ({wind_speed_kmh:.1f} km/h), and dry soil "
-        f"({soil_moisture:.2f} m³/m³) elevate rapid fire spread risk."
+        f"[{risk_level}] NASA satellites detected a hotspot in {area_en} (FRP {frp:.1f} MW). "
+        f"PreyLang-AI estimates a {pct}% chance that NASA detects fire in the same 0.25° cell tomorrow. "
+        f"Weather that day: max {temp_max_c:.1f}°C, wind {wind_speed_kmh:.1f} km/h, rain {precip_mm:.1f} mm."
     )
 
+    # Safe actions only: trained rangers check; community members never fight fire.
     if risk_level in {"HIGH", "CRITICAL"}:
         actions_khmer = [
-            f"បញ្ជូនក្រុមឧទ្យានុរក្ស និងអ្នកពន្លត់អគ្គិភ័យសហគមន៍ទៅត្រួតពិនិត្យបន្ទាន់នៅ {area_kh}។",
-            "បង្កើតខ្សែការពារភ្លើង (Firebreak) នៅទិសដៅខ្យល់បក់ ដើម្បីទប់ស្កាត់ការរាលដាលចូលព្រៃក្រាស់។",
-            "ផ្អាកការដុតកាកសំណល់កសិកម្ម ឬដុតព្រៃ និងជូនដំណឹងដល់អាជ្ញាធរមូលដ្ឋានជាបន្ទាន់។",
-            "តាមដានទិន្នន័យផ្កាយរណប NASA FIRMS និងអាកាសធាតុរៀងរាល់ ៣ ម៉ោងម្តង។",
+            f"ឧទ្យានុរក្សដែលបានបណ្តុះបណ្តាល ត្រួតពិនិត្យទីតាំងនេះ ហើយរាយការណ៍ទៅអ្នកគ្រប់គ្រង{area_kh}។",
+            "ប្រជាពលរដ្ឋ៖ កុំព្យាយាមពន្លត់ភ្លើងដោយខ្លួនឯង។ សូមចាកចេញពីផ្សែង និងភ្លើង។",
+            "ផ្អាកការដុតកាកសំណល់កសិកម្មនៅជិតព្រៃ។",
+            "ប្រសិនបើឃើញភ្លើង ឬផ្សែង សូមរាយការណ៍ទៅឧទ្យានុរក្ស ឬអាជ្ញាធរមូលដ្ឋានភ្លាមៗ។",
         ]
     else:
         actions_khmer = [
-            f"បន្តតាមដានស្ថានភាពចំណុចក្តៅ និងល្បឿនខ្យល់នៅ {area_kh} ជាប្រចាំ។",
-            "ណែនាំប្រជាពលរដ្ឋក្នុងសហគមន៍ឱ្យមានការប្រុងប្រយ័ត្នខ្ពស់ចំពោះការប្រើប្រាស់ភ្លើងនៅជិតព្រៃ។",
-            "ត្រៀមឧបករណ៍ពន្លត់អគ្គិភ័យបឋម និងទឹកបម្រុងនៅទីស្នាក់ការឧទ្យានុរក្ស។",
-            "រាយការណ៍ភ្លាមៗទៅអាជ្ញាធរព្រៃឈើ ប្រសិនបើសង្កេតឃើញផ្សែង ឬភ្លើងរាលដាលបន្ថែម។",
+            f"បន្តតាមដានទិន្នន័យចំណុចក្តៅនៅ {area_kh}។",
+            "ផ្អាកការដុតកាកសំណល់កសិកម្មនៅជិតព្រៃ។",
+            "ប្រសិនបើឃើញភ្លើង ឬផ្សែង សូមរាយការណ៍ទៅឧទ្យានុរក្ស ឬអាជ្ញាធរមូលដ្ឋានភ្លាមៗ។",
         ]
 
     return {
         "alert_khmer": alert_khmer,
         "alert_english": alert_english,
         "recommended_actions_khmer": actions_khmer,
-        "model_used": "fallback-template-v1",
+        "model_used": "template-v2",
     }
 
 
@@ -134,18 +137,19 @@ async def generate_khmer_advisory(
             temp_max_c=temp_max_c,
             wind_speed_kmh=wind_speed_kmh,
             soil_moisture=soil_moisture,
+            precip_mm=precip_mm,
             protected_area_name=protected_area_name,
         )
 
     area_label = protected_area_name or "Unprotected / Rural Cambodian Landscape"
     prompt = f"""
-You are a Cambodian environmental & wildfire early-warning specialist.
+You write early-warning messages for PreyLang-AI, a Cambodian forest-fire monitoring tool.
 Generate a concise, accurate, actionable wildfire advisory in BOTH natural Khmer (ភាសាខ្មែរ) and English.
 
 Telemetry:
 - Coordinates: {latitude:.4f}°N, {longitude:.4f}°E
 - Protected Area: {area_label}
-- ML Wildfire Risk Score: {risk_score:.2f} ({risk_level})
+- Model score: {risk_score:.2f} ({risk_level}). Meaning: the chance that NASA satellites detect fire in the same 0.25-degree grid cell tomorrow. It is NOT the chance of a wildfire.
 - Fire Radiative Power (FRP): {frp:.1f} MW
 - Max Temperature: {temp_max_c:.1f} °C
 - Max Wind Speed: {wind_speed_kmh:.1f} km/h (direction {wind_direction_deg:.0f}°)
@@ -153,9 +157,12 @@ Telemetry:
 - Soil Moisture (0-7cm): {soil_moisture:.3f} m³/m³
 
 Requirements:
-1. alert_khmer: 2-3 clear sentences in Khmer summarizing severity, location/protected area, and spread conditions.
-2. alert_english: 2-3 clear sentences in English matching the Khmer summary.
-3. recommended_actions_khmer: Exactly 4 concise, practical action items in Khmer for forest rangers and local communities.
+1. alert_khmer: 2-3 clear sentences in Khmer: what NASA detected, where, and the model score with its exact meaning above.
+2. alert_english: 2-3 clear sentences in English matching the Khmer text.
+3. recommended_actions_khmer: Exactly 4 short, safe actions in Khmer. Trained rangers check and report.
+   Community members must NEVER be told to fight or put out a fire; tell them to stay away from smoke and fire and report it.
+4. Use the numbers and place names exactly as given. Do not add numbers, places, or causes.
+   Do not say weather causes fire; present weather only as conditions that day.
 """.strip()
 
     try:
@@ -170,5 +177,6 @@ Requirements:
             temp_max_c=temp_max_c,
             wind_speed_kmh=wind_speed_kmh,
             soil_moisture=soil_moisture,
+            precip_mm=precip_mm,
             protected_area_name=protected_area_name,
         )

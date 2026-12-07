@@ -1,9 +1,9 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.config import get_settings
+from app.config import BASE_DIR, get_settings
 
 
 class Base(DeclarativeBase):
@@ -24,10 +24,23 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, clas
 
 
 def init_db() -> None:
-    """Create database tables if they do not yet exist."""
-    from app import models  # noqa: F401
+    """Bring the database schema to the latest Alembic revision.
 
-    Base.metadata.create_all(bind=engine)
+    A database created by the old create_all() prototype (tables but no alembic_version)
+    is stamped at the baseline revision first, then upgraded.
+    """
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config(str(BASE_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BASE_DIR / "migrations"))
+
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        tables = set(inspect(conn).get_table_names())
+        if "wildfire_hotspots" in tables and "alembic_version" not in tables:
+            command.stamp(cfg, "0001_baseline")
+        command.upgrade(cfg, "head")
 
 
 def get_db() -> Generator[Session, None, None]:
