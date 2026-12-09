@@ -40,7 +40,135 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
 - **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
   admin) in `backend/.env`. In `/admin` → *Telegram alerts*: draft → approve → send. Nothing is sent automatically.
 - **Model:** `backend/models/preylangai_model.pkl` (XGBoost, trained on NOAA-20 VIIRS seasons 2021–2024, tested on 2025).
-  Live imports use NOAA-20 first and fall back to S-NPP.
+  Live imports use NOAA-20 only; rows from other satellites are skipped.
+
+---
+
+## Set Up and Run on Windows
+
+Tested steps for Windows 10/11 with **PowerShell**. Run every block from the folder named in it.
+
+### 1. Install the tools (once)
+
+| Tool | Version | Notes |
+| :--- | :--- | :--- |
+| [Git for Windows](https://git-scm.com/download/win) | latest | |
+| [Python](https://www.python.org/downloads/windows/) | **3.12** | Tick **"Add python.exe to PATH"**. The model needs Python 3.11 or newer; 3.12 matches the Docker image. |
+| [Node.js](https://nodejs.org/) | **22 LTS** | Includes `npm`. |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | latest | Uses WSL 2. Start it before step 3. Only needed for the database. |
+
+Check them in a new PowerShell window:
+```powershell
+git --version
+py -3.12 --version
+node --version
+docker --version
+```
+
+PowerShell blocks virtual-environment scripts by default. Allow them for your user (once):
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+### 2. Get the code
+```powershell
+git clone https://github.com/loslot/PreyLang-AI.git
+cd PreyLang-AI
+git checkout redesign-accounts
+```
+The trained model (`backend\models\preylangai_model.pkl`) and map data (`backend\data\`) are already in the repository.
+
+### 3. Start the database (PostgreSQL in Docker)
+From the repository root, with Docker Desktop running:
+```powershell
+docker compose up -d postgres
+```
+It listens on `localhost:5434` (user `postgres`, password `postgres`, database `cambodia_wildfire`), which matches `backend\.env.example`.
+
+> **Without Docker:** install [PostgreSQL 16 for Windows](https://www.postgresql.org/download/windows/), create a database named
+> `cambodia_wildfire`, and change `DATABASE_URL` in `backend\.env` to your port and password, e.g.
+> `postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/cambodia_wildfire`.
+
+### 4. Backend (FastAPI), first time
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+```
+Open `backend\.env` in an editor if you want Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_PUBLIC_URL`) or Gemini (`GEMINI_API_KEY`). Everything else works with the defaults. Never commit `.env`.
+
+Database tables are created automatically (Alembic migrations) when the API starts.
+
+### 5. Create your admin account (once)
+With the virtual environment active, in `backend`:
+```powershell
+python -m scripts.create_admin
+```
+It asks for your email, name and password (10+ characters; typing is hidden). There is no default admin.
+
+### 6. Frontend (Next.js), first time
+In a new PowerShell window, from the repository root:
+```powershell
+cd frontend
+npm install
+```
+No frontend `.env` is needed for local use: the frontend forwards `/api/*` to `http://localhost:8002` by default.
+To point it elsewhere, set `API_PROXY_TARGET` in `frontend\.env.local` before `npm run dev` / `npm run build`.
+
+### 7. Run it (every day)
+Use two PowerShell windows (and keep Docker Desktop running).
+
+**Window 1, backend** (http://localhost:8002):
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --port 8002
+```
+
+**Window 2, frontend** (http://localhost:3000):
+```powershell
+cd frontend
+npm run dev
+```
+
+Open **http://localhost:3000**:
+- `/` landing page and `/map` live map (no login)
+- `/login`: admins go to `/admin`, users to `/dashboard`
+- `/register`: create a normal user account
+- API docs: http://localhost:8002/docs
+
+If the map is empty, log in as admin and open **System → Download latest NASA data** (or **Load replay data** when offline).
+
+### 8. Useful commands
+```powershell
+# Reset link for a user who forgot their password (printed, not emailed; valid 30 minutes)
+cd backend; .\.venv\Scripts\Activate.ps1
+python -m scripts.reset_link someone@example.org
+
+# Backend tests
+pytest -q
+
+# Frontend lint and production build
+cd ..\frontend
+npm run lint
+npm run build
+npm run start
+
+# Stop the database (data is kept in a Docker volume)
+docker compose stop postgres
+```
+
+### Windows troubleshooting
+- **`Activate.ps1 cannot be loaded`**: run the `Set-ExecutionPolicy` command from step 1, then open a new window.
+- **`py` not found**: reinstall Python with "Add to PATH", or use `python` instead of `py -3.12`.
+- **`pip install` fails building numpy/xgboost**: you are probably on Python 3.13+ or 32-bit Python. Install 64-bit Python 3.12 and recreate `.venv` (`Remove-Item -Recurse .venv`).
+- **Port already in use** (`8002`, `3000` or `5434`): find the process with `netstat -ano | findstr :8002`, then stop it with `taskkill /PID <pid> /F`.
+- **`docker compose` cannot connect**: start Docker Desktop and wait until it says *Engine running*.
+- **Login works but you are sent back to `/login`**: always use the same address (`http://localhost:3000`). The session cookie for `localhost` is not sent to `127.0.0.1`, and the other way round.
+- **`create_admin` says it needs an interactive terminal**: run it directly in PowerShell or Windows Terminal, not through a pipe or an IDE "Run" button.
 
 ---
 
@@ -123,7 +251,7 @@ cp .env.example .env
 #   preylangai_model.pkl, metrics.json, requirements_model.txt (exact pinned versions)
 # (source: docs/preylangai_output.zip; protected_areas.geojson from the same zip goes in backend/data/)
 # The API refuses to score if the .pkl does not match metrics.json or the pinned versions.
-# Set ADMIN_API_KEY in .env: import / alert endpoints need the X-Admin-Key header.
+# Admin endpoints need an admin login: create one with `python -m scripts.create_admin`.
 # Database migrations (Alembic) run automatically at startup.
 
 # Run FastAPI server
@@ -135,8 +263,7 @@ API docs will be available at **http://localhost:8002/docs** and health status a
 ```bash
 cd frontend
 npm install
-cp .env.local.example .env.local
-npm run dev
+npm run dev   # no .env needed; set API_PROXY_TARGET only if FastAPI is not on localhost:8002
 ```
 Open **http://localhost:3000**.
 
