@@ -21,7 +21,22 @@ export interface CellMapProps {
   /** Shown only on this device; never sent anywhere. */
   here?: { lat: number; lon: number } | null;
   className?: string;
+  /**
+   * Landing intro: Earth in space flies to Cambodia while fire cells light up in detection order.
+   * 4 s, once per browser session, skippable, never with reduced motion.
+   */
+  intro?: boolean;
+  /** Index into cells of the selected cell, or null. */
+  selected?: number | null;
+  onSelect?: (i: number | null) => void;
+  /** Space kept clear when fitting Cambodia (e.g. under a text overlay). */
+  fitPadding?: maplibregl.PaddingOptions | number;
 }
+
+const INTRO_MS = 4000;
+const SKIP = { km: "រំលង", en: "Skip intro" };
+const INTRO_KEY = "preylang_intro_seen";
+const CELL_LAYERS = ["cells-glow", "cells-fill", "cells-line"] as const;
 
 function cellsGeoJSON(cells: FireCell[]): GeoJSON.FeatureCollection {
   return {
@@ -51,14 +66,30 @@ function centersGeoJSON(cells: FireCell[]): GeoJSON.FeatureCollection {
   };
 }
 
-export default function CellMap({ cells, followed = [], interactive = true, here = null, className = "" }: CellMapProps) {
-  const { t, lang } = usePrefs();
+export default function CellMap({ cells, followed = [], interactive = true, here = null, className = "", intro = false, selected = null, onSelect, fitPadding = 20 }: CellMapProps) {
+  const { t, lang, reduceMotion } = usePrefs();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const labels = useRef<HTMLSpanElement[]>([]);
   const hereMarker = useRef<maplibregl.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [webgl, setWebgl] = useState(true);
+  const [flying, setFlying] = useState(false);
+  const stopIntro = useRef<() => void>(() => undefined);
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
+  // Decided once, before the map exists, so a later prefs change cannot restart it.
+  const playIntro = useRef<boolean | null>(null);
+  if (playIntro.current === null && typeof window !== "undefined") {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(INTRO_KEY) === "1";
+    } catch {
+      /* storage blocked: treat as seen */
+      seen = true;
+    }
+    playIntro.current = intro && !seen && !reduceMotion;
+  }
 
   useEffect(() => {
     if (!box.current) return;
@@ -93,13 +124,20 @@ export default function CellMap({ cells, followed = [], interactive = true, here
       },
       { id: "cells-fill", type: "fill", source: "cells", paint: { "fill-color": RISK_COLOR, "fill-opacity": 0.5 } },
       { id: "cells-line", type: "line", source: "cells", paint: { "line-color": RISK_COLOR, "line-width": 1.2 } },
+      {
+        id: "cells-selected",
+        type: "line",
+        source: "cells",
+        filter: ["==", ["get", "i"], -1],
+        paint: { "line-color": "#EAF6F0", "line-width": 3 },
+      },
     ];
+    const globe = playIntro.current === true;
     const map = new maplibregl.Map({
       container: box.current,
       style,
-      bounds: CAMBODIA_BOUNDS,
-      fitBoundsOptions: { padding: 20 },
-      minZoom: 4.5,
+      ...(globe ? { center: [96, 8] as [number, number], zoom: 1.1 } : { bounds: CAMBODIA_BOUNDS, fitBoundsOptions: { padding: fitPadding } }),
+      minZoom: globe ? 0 : 4.5,
       maxZoom: 11, // cells are 0.25°: zooming further would only suggest precision we do not have
       attributionControl: { compact: true },
       interactive,
@@ -122,16 +160,31 @@ export default function CellMap({ cells, followed = [], interactive = true, here
     const tier = () => box.current && (box.current.dataset.zoomTier = map.getZoom() >= 7 ? "2" : "1");
     tier();
     map.on("zoomend", tier);
+    if (globe) {
+      box.current.dataset.intro = "1";
+      map.on("style.load", () => map.setProjection({ type: "globe" }));
+    }
     map.on("load", () => {
       // Start with the attribution folded to its (i) button so it does not cover the map.
       box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
       setReady(true);
     });
+    map.on("click", "cells-fill", (e) => {
+      const i = e.features?.[0]?.properties?.i;
+      if (typeof i === "number") selectRef.current?.(i);
+    });
+    map.on("click", (e) => {
+      if (!map.queryRenderedFeatures(e.point, { layers: ["cells-fill"] }).length) selectRef.current?.(null);
+    });
+    map.on("mouseenter", "cells-fill", () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", "cells-fill", () => (map.getCanvas().style.cursor = ""));
     mapRef.current = map;
     return () => {
       map.remove();
       mapRef.current = null;
     };
+    // fitPadding is read once when the map is created; changing it later must not rebuild the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interactive]);
 
   useEffect(() => {
@@ -151,6 +204,70 @@ export default function CellMap({ cells, followed = [], interactive = true, here
     (map.getSource("cells") as GeoJSONSource).setData(cellsGeoJSON(cells));
     (map.getSource("centers") as GeoJSONSource).setData(centersGeoJSON(cells));
   }, [cells, ready]);
+
+  // Globe intro: runs once when the map and the (already loaded) cells are ready.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || playIntro.current !== true) return;
+    playIntro.current = false;
+    try {
+      sessionStorage.setItem(INTRO_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    const n = cells.length;
+    const show = (k: number) => CELL_LAYERS.forEach((id) => map.setFilter(id, ["<", ["get", "i"], k]));
+    show(0);
+    setFlying(true);
+    const cam = map.cameraForBounds(CAMBODIA_BOUNDS, { padding: fitPadding });
+    let raf = 0;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      map.stop();
+      if (cam) map.jumpTo(cam);
+      CELL_LAYERS.forEach((id) => map.setFilter(id, null));
+      map.setMinZoom(4.5);
+      if (box.current) delete box.current.dataset.intro;
+      setFlying(false);
+    };
+    stopIntro.current = finish;
+    if (cam) map.flyTo({ ...cam, duration: INTRO_MS, curve: 1.3, essential: true });
+    const start = performance.now();
+    // Cells are sorted by first detection time; reveal them in that order during the last 70%.
+    const tick = (now: number) => {
+      const p = (now - start) / INTRO_MS;
+      show(Math.floor(n * Math.min(1, Math.max(0, (p - 0.3) / 0.7))));
+      if (p >= 1) finish();
+      else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && finish();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      finish();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  // Selected cell: outline it, dim the others, fly to it (1200 ms, instant with reduced motion).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const on = selected !== null && selected >= 0 && selected < cells.length;
+    map.setFilter("cells-selected", ["==", ["get", "i"], on ? selected : -1]);
+    const dim = (base: number) => (on ? ["case", ["==", ["get", "i"], selected], base, base * 0.35] : base) as maplibregl.ExpressionSpecification | number;
+    map.setPaintProperty("cells-fill", "fill-opacity", dim(0.5));
+    map.setPaintProperty("cells-glow", "circle-opacity", dim(0.35));
+    if (on) {
+      const c = cells[selected];
+      map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), 8), duration: reduceMotion ? 0 : 1200, essential: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -181,7 +298,16 @@ export default function CellMap({ cells, followed = [], interactive = true, here
   // MapLibre sets position: relative on its container, so size an outer box instead.
   return (
     <div className={className}>
-      <div ref={box} className="h-full w-full" role="region" aria-label={t(S.map)} />
+      <div ref={box} className="h-full w-full bg-night" role="region" aria-label={t(S.map)} />
+      {flying && (
+        <button
+          type="button"
+          onClick={() => stopIntro.current()}
+          className="surface absolute bottom-4 right-4 z-10 min-h-11 rounded-md border border-line bg-night/85 px-4 text-sm text-mist"
+        >
+          {t(SKIP)}
+        </button>
+      )}
     </div>
   );
 }

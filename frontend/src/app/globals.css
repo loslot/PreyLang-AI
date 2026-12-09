@@ -233,3 +233,16 @@ html[data-reduce-motion="true"] *::after {
   border: 3px solid var(--color-night);
   box-shadow: 0 0 0 2px var(--color-mist);
 }
+
+/* Globe intro: no place labels while Earth is far away. */
+[data-intro="1"] .map-label { visibility: hidden !important; }
+
+/* Ticker: transform only; pauses on hover and focus. */
+@keyframes ticker-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ticker-track { animation: ticker-move 60s linear infinite; }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+[data-reduce-motion="true"] .ticker-track { animation: none; }
+
+/* Bottom sheet: transform only. */
+.sheet { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+[data-reduce-motion="true"] .sheet { transition: none; }

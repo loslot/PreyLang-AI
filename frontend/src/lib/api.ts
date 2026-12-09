@@ -634,3 +634,26 @@ export const fetchMyOverview = () => get<MyOverview>("/api/v1/me/overview");
 export const fetchMyAreas = () => get<{ followed: string[]; available: string[] }>("/api/v1/me/areas");
 export const saveMyAreas = (areas: string[]) => send<{ followed: string[] }>("PUT", "/api/v1/me/areas", { areas });
 export const markSeen = () => send<void>("POST", "/api/v1/me/seen");
+
+// --------------------------------------------------------------------------- ranger (secret link)
+
+export interface RangerIncident {
+  incident_date: string;
+  local_time: string | null;
+  latitude: number;
+  longitude: number;
+  radius_km: number | null;
+  detection_count: number;
+  max_frp: number | null;
+  max_score: number | null;
+  risk_level: RiskLevel | null;
+  protected_area_name: string | null;
+  status: string;
+  wind_speed_kmh: number | null;
+  wind_toward_deg: number | null;
+  reports_count: number;
+}
+
+export const fetchRanger = (token: string) => get<RangerIncident>(`/api/v1/ranger/${encodeURIComponent(token)}`);
+export const sendRangerReport = (token: string, form: FormData) =>
+  send<FieldReport>("POST", `/api/v1/ranger/${encodeURIComponent(token)}/reports`, form);
