@@ -154,7 +154,7 @@ export default function RiskSimulator() {
                 step={1}
                 value={windSpeedKmh}
                 onChange={(e) => setWindSpeedKmh(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#A8E6A1]"
+                className="mt-1.5 w-full accent-[#5EEAD4]"
               />
             </div>
 
@@ -186,7 +186,7 @@ export default function RiskSimulator() {
                 step={5}
                 value={maxFrp}
                 onChange={(e) => setMaxFrp(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#A8E6A1]"
+                className="mt-1.5 w-full accent-[#5EEAD4]"
               />
             </div>
 
@@ -218,7 +218,7 @@ export default function RiskSimulator() {
                 step={1}
                 value={fireCount}
                 onChange={(e) => setFireCount(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#A8E6A1]"
+                className="mt-1.5 w-full accent-[#5EEAD4]"
               />
             </div>
           </div>
@@ -235,7 +235,7 @@ export default function RiskSimulator() {
               step={1}
               value={brightTi4}
               onChange={(e) => setBrightTi4(Number(e.target.value))}
-              className="mt-1.5 w-full accent-[#A8E6A1]"
+              className="mt-1.5 w-full accent-[#5EEAD4]"
             />
           </div>
 

@@ -1,15 +1,17 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-/* "A living forest at night" design tokens. Risk colours are used ONLY for risk. */
+/* "Mission control for a living forest". Risk colours are used ONLY for risk.
+   night = background, canopy = surface, raised = raised surface, line = hairlines,
+   mist = text, moss = muted text, signal = action. */
 @theme {
-  --color-night: #06110d;
-  --color-canopy: #0d211a;
-  --color-raised: #143026;
-  --color-line: #24473a;
-  --color-mist: #eaf3ec;
-  --color-moss: #9db5a6;
-  --color-signal: #a8e6a1;
+  --color-night: #050b0a;
+  --color-canopy: #0c1715;
+  --color-raised: #13231f;
+  --color-line: #21403a;
+  --color-mist: #eaf6f0;
+  --color-moss: #94aea4;
+  --color-signal: #5eead4;
 
   --color-risk-low: #7fb7a3;
   --color-risk-medium: #f2c14e;
@@ -39,9 +41,35 @@ body {
   letter-spacing: 0;
 }
 
-/* Khmer script needs extra room above and below; never add letter-spacing. */
+/* Khmer script needs extra room above and below; never add letter-spacing or uppercase. */
 :lang(km) {
   line-height: 1.75;
+}
+:lang(km) .label-caps {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+/* Small instrument labels (English only gets caps). */
+.label-caps {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-moss);
+}
+
+/* Thin instrument grid behind panels: lines, not gradients. */
+.grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(33 64 58 / 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(33 64 58 / 0.35) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .font-mono {
@@ -107,7 +135,7 @@ html[data-reduce-motion="true"] *::after {
   background: var(--color-night);
 }
 .maplibregl-ctrl-attrib {
-  background: rgb(6 17 13 / 0.85) !important;
+  background: rgb(5 11 10 / 0.85) !important;
   color: var(--color-moss);
   font-size: 11px;
 }

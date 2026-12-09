@@ -9,9 +9,9 @@ export function Logo({ className = "" }: { className?: string }) {
   // A leaf inside a ring: forest + signal. Never fire colours.
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <circle cx="16" cy="16" r="14" fill="none" stroke="#A8E6A1" strokeWidth="2" />
-      <path d="M16 25c0-6 0-9 5-14-6 1-10 5-10 10 0 2 2 4 5 4z" fill="#A8E6A1" />
-      <path d="M16 25V15" stroke="#06110D" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="#5EEAD4" strokeWidth="2" />
+      <path d="M16 25c0-6 0-9 5-14-6 1-10 5-10 10 0 2 2 4 5 4z" fill="#5EEAD4" />
+      <path d="M16 25V15" stroke="#050B0A" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

@@ -6,10 +6,10 @@ import { EASE } from "@/lib/prefs";
 
 /** Neutral forest shades for the four parts of the priority formula (never risk colours). */
 export const PART_COLORS: Record<string, string> = {
-  model_score: "#EAF3EC",
-  protected_area: "#A8E6A1",
-  fire_power: "#9DB5A6",
-  detections: "#4F7A66",
+  model_score: "#EAF6F0",
+  protected_area: "#5EEAD4",
+  fire_power: "#94AEA4",
+  detections: "#3E7268",
 };
 
 const ORDER = ["model_score", "protected_area", "fire_power", "detections"] as const;

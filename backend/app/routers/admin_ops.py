@@ -114,7 +114,7 @@ def activity(limit: int = Query(default=30, ge=1, le=200), db: Session = Depends
     for e in db.query(AuditEvent).order_by(AuditEvent.at.desc()).limit(limit):
         items.append({"at": e.at, "kind": e.kind, "incident_id": e.incident_id, "detail": e.detail,
                       "actor": names.get(e.actor_id) if e.actor_id else None})
-    for r in db.query(ImportRun).order_by(ImportRun.id.desc()).limit(limit):
+    for r in db.query(ImportRun).order_by(ImportRun.id.desc()).limit(3):  # imports are routine: newest 3 only
         items.append({"at": r.finished_at or r.started_at, "kind": f"import_{r.status}", "incident_id": None,
                       "detail": f"{r.source} · new {r.inserted} · updated {r.updated}" if r.status == "ok"
                       else (r.message or r.source), "actor": None})

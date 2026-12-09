@@ -17,7 +17,7 @@ export const RISK: Record<RiskLevel | "NONE", RiskStyle> = {
   HIGH: { color: "#F58A3C", label: { km: "ខ្ពស់", en: "High" }, Icon: TriangleAlert },
   MEDIUM: { color: "#F2C14E", label: { km: "មធ្យម", en: "Medium" }, Icon: CircleAlert },
   LOW: { color: "#7FB7A3", label: { km: "ទាប", en: "Low" }, Icon: CircleDot },
-  NONE: { color: "#9DB5A6", label: { km: "គ្មានពិន្ទុ", en: "No score" }, Icon: CircleDashed },
+  NONE: { color: "#94AEA4", label: { km: "គ្មានពិន្ទុ", en: "No score" }, Icon: CircleDashed },
 };
 
 export function riskStyle(level: RiskLevel | null | undefined): RiskStyle {

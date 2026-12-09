@@ -50,9 +50,9 @@ const T = {
 };
 
 const STATUS_LABEL: Record<AlertStatus, { km: string; en: string; color: string }> = {
-  draft: { km: "សេចក្តីព្រាង", en: "Draft", color: "#9DB5A6" },
+  draft: { km: "សេចក្តីព្រាង", en: "Draft", color: "#94AEA4" },
   approved: { km: "បានអនុម័ត", en: "Approved", color: "#F2C14E" },
-  sent: { km: "បានផ្ញើ", en: "Sent", color: "#A8E6A1" },
+  sent: { km: "បានផ្ញើ", en: "Sent", color: "#5EEAD4" },
   failed: { km: "បរាជ័យ", en: "Failed", color: "#FF5147" },
   discarded: { km: "បានបោះបង់", en: "Discarded", color: "#5F7D6E" },
 };
@@ -105,7 +105,7 @@ export default function AlertsPanel() {
   const spin = (key: string) => busy === key && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />;
 
   return (
-    <section className="mt-10 border-t border-line pt-6">
+    <section className="pt-6">
       <h2 className="text-xl font-semibold text-mist">{t(T.title)}</h2>
       <p className="mt-1 text-sm text-moss">{t(T.howItWorks)}</p>
       {telegramReady === false && (

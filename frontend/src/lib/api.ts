@@ -183,8 +183,9 @@ export interface ProtectedAreasGeoJSON {
   features: ProtectedAreaFeature[];
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8002";
+// Same origin: Next.js proxies /api/* to FastAPI (see next.config.ts), so the HttpOnly session
+// cookie is sent automatically. Never store tokens or keys in the browser.
+const API_BASE = "";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -199,6 +200,7 @@ async function handleJson<T>(res: Response): Promise<T> {
     try {
       const parsed = JSON.parse(text);
       if (typeof parsed?.detail === "string") message = parsed.detail;
+      else if (Array.isArray(parsed?.detail) && parsed.detail[0]?.msg) message = String(parsed.detail[0].msg).replace(/^Value error, /, "");
       else if (parsed?.detail) message = JSON.stringify(parsed.detail);
       else if (typeof parsed?.error === "string") message = parsed.error;
     } catch {
@@ -206,46 +208,47 @@ async function handleJson<T>(res: Response): Promise<T> {
     }
     throw new ApiError(message || `Request failed with status ${res.status}`, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
-// Admin key: kept only for this browser tab (sessionStorage), sent as X-Admin-Key.
-const ADMIN_KEY_STORAGE = "preylang_admin_key";
-
-export function getAdminKey(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.sessionStorage.getItem(ADMIN_KEY_STORAGE);
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function setAdminKey(key: string | null): void {
-  if (typeof window === "undefined") return;
-  if (key) window.sessionStorage.setItem(ADMIN_KEY_STORAGE, key);
-  else window.sessionStorage.removeItem(ADMIN_KEY_STORAGE);
-}
-
-function adminHeaders(): HeadersInit {
-  const key = getAdminKey();
-  return key ? { "X-Admin-Key": key } : {};
+/** Double-submit CSRF: the server set pl_csrf; we echo it in a header on every change. */
+async function csrfHeader(): Promise<Record<string, string>> {
+  let token = readCookie("pl_csrf");
+  if (!token) {
+    await fetch(`${API_BASE}/api/v1/auth/csrf`, { cache: "no-store", credentials: "same-origin" });
+    token = readCookie("pl_csrf");
+  }
+  return token ? { "X-CSRF-Token": token } : {};
 }
 
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal });
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal, credentials: "same-origin" });
   return handleJson<T>(res);
 }
 
-async function adminPost<T>(path: string, body?: BodyInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, { method: "POST", headers: adminHeaders(), body });
-  return handleJson<T>(res);
-}
-
-export async function runRiskPrediction(payload: PredictRequest): Promise<PredictResponse> {
-  const res = await fetch(`${API_BASE}/api/v1/predict`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers: Record<string, string> = { ...(await csrfHeader()) };
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
-  return handleJson<PredictResponse>(res);
+  return handleJson<T>(res);
 }
+
+const adminPost = <T,>(path: string, body?: unknown) => send<T>("POST", path, body);
+
+export const runRiskPrediction = (payload: PredictRequest) => send<PredictResponse>("POST", "/api/v1/predict", payload);
 
 // --------------------------------------------------------------------------- incidents
 
@@ -289,8 +292,16 @@ export interface Incident {
   explanation: ScoreExplanation | null;
   alert_status: string | null;
   reports_count: number;
+  reports_unreviewed: number;
   latest_report_kind: string | null;
+  status: IncidentStatus;
+  team_id: number | null;
+  team_name: string | null;
+  assigned_at: string | null;
+  closed_at: string | null;
 }
+
+export type IncidentStatus = "new" | "assigned" | "alerted" | "reviewing" | "closed";
 
 export interface IncidentListResponse {
   date: string | null;
@@ -386,14 +397,6 @@ export interface ImportSummary {
   message: string | null;
 }
 
-export async function adminCheckKey(key: string): Promise<boolean> {
-  const res = await fetch(`${API_BASE}/api/v1/admin/check`, { headers: { "X-Admin-Key": key }, cache: "no-store" });
-  if (res.ok) return true;
-  if (res.status === 401) return false;
-  await handleJson(res);
-  return false;
-}
-
 export const importLive = () => adminPost<ImportSummary>("/api/v1/admin/import/live");
 export const importReplay = () => adminPost<ImportSummary>("/api/v1/admin/import/replay");
 export const rescoreAll = () =>
@@ -405,13 +408,7 @@ export function importCsv(file: File): Promise<ImportSummary> {
   return adminPost<ImportSummary>("/api/v1/admin/import/csv", form);
 }
 
-export async function fetchImportRuns(): Promise<ImportRun[]> {
-  const res = await fetch(`${API_BASE}/api/v1/admin/import/runs?limit=20`, {
-    headers: adminHeaders(),
-    cache: "no-store",
-  });
-  return handleJson<ImportRun[]>(res);
-}
+export const fetchImportRuns = () => get<ImportRun[]>("/api/v1/admin/import/runs?limit=20");
 
 // --------------------------------------------------------------------------- alerts (Telegram)
 
@@ -434,15 +431,204 @@ export interface Alert {
   sent_at: string | null;
 }
 
-export async function fetchAlerts(limit = 30): Promise<Alert[]> {
-  const res = await fetch(`${API_BASE}/api/v1/admin/alerts?limit=${limit}`, {
-    headers: adminHeaders(),
-    cache: "no-store",
-  });
-  return handleJson<Alert[]>(res);
-}
+export const fetchAlerts = (limit = 30) => get<Alert[]>(`/api/v1/admin/alerts?limit=${limit}`);
 
 export const draftAlert = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/incidents/${incidentId}/alerts`);
 export const approveAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/approve`);
 export const sendAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/send`);
 export const discardAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/discard`);
+
+// --------------------------------------------------------------------------- accounts
+
+export type Role = "MANAGER" | "USER";
+
+export interface Me {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  /** "Admin" for MANAGER, "User" for USER. */
+  role_label: string;
+  language: "km" | "en";
+  onboarded: boolean;
+  home: "/admin" | "/dashboard";
+}
+
+export const fetchMe = () => get<Me>("/api/v1/auth/me");
+export const login = (email: string, password: string) => send<Me>("POST", "/api/v1/auth/login", { email, password });
+export const register = (name: string, email: string, password: string, language: "km" | "en") =>
+  send<Me>("POST", "/api/v1/auth/register", { name, email, password, language });
+export const logout = () => send<void>("POST", "/api/v1/auth/logout");
+export const updateProfile = (p: Partial<Pick<Me, "name" | "language" | "onboarded">>) =>
+  send<Me>("PATCH", "/api/v1/auth/me", p);
+export const changePassword = (current_password: string, new_password: string) =>
+  send<void>("POST", "/api/v1/auth/change-password", { current_password, new_password });
+export const deleteAccount = (password: string) => send<void>("POST", "/api/v1/auth/delete-account", { password });
+export const resetPassword = (token: string, new_password: string) =>
+  send<void>("POST", "/api/v1/auth/reset-password", { token, new_password });
+
+// --------------------------------------------------------------------------- admin dashboard
+
+export interface DayPoint {
+  date: string;
+  /** null = no NASA data that day (not zero). */
+  fires: number | null;
+  detections: number | null;
+  high_critical: number | null;
+}
+
+export interface AdminOverview {
+  latest_date: string | null;
+  latest_detection_utc?: string | null;
+  last_import_finished_at: string | null;
+  reports_to_review: number;
+  fires_today: number | null;
+  detections_today: number | null;
+  high_critical_today: number | null;
+  waiting_for_team: number | null;
+  fires_per_day: DayPoint[];
+  fires_by_area: { area: string | null; fires: number }[];
+  incidents_by_status: { status: IncidentStatus; count: number }[];
+}
+
+export interface ActivityItem {
+  at: string;
+  kind: string;
+  incident_id: number | null;
+  detail: string | null;
+  actor: string | null;
+}
+
+export interface Team {
+  id: number;
+  name: string;
+  base_area: string | null;
+  contact: string | null;
+  active: boolean;
+  open_incidents: number;
+}
+
+export interface UserRow {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  role_label: string;
+  is_blocked: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  followed_areas: number;
+}
+
+export const fetchAdminOverview = (days = 7) => get<AdminOverview>(`/api/v1/admin/overview?days=${days}`);
+export const fetchActivity = (limit = 30) => get<ActivityItem[]>(`/api/v1/admin/activity?limit=${limit}`);
+export const fetchTeams = () => get<Team[]>("/api/v1/admin/teams");
+export const createTeam = (t: Omit<Team, "id" | "open_incidents">) => send<Team>("POST", "/api/v1/admin/teams", t);
+export const updateTeam = (id: number, t: Omit<Team, "id" | "open_incidents">) =>
+  send<Team>("PUT", `/api/v1/admin/teams/${id}`, t);
+export const assignTeam = (incidentId: number, teamId: number) =>
+  send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/assign`, { team_id: teamId });
+export const setIncidentStatus = (incidentId: number, status: IncidentStatus, note?: string) =>
+  send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/status`, { status, note });
+export const fetchUsers = (q = "", offset = 0) =>
+  get<{ total: number; items: UserRow[] }>(`/api/v1/admin/users?limit=50&offset=${offset}&q=${encodeURIComponent(q)}`);
+export const blockUser = (id: number, blocked: boolean) =>
+  send<{ id: number; is_blocked: boolean }>("POST", `/api/v1/admin/users/${id}/${blocked ? "block" : "unblock"}`);
+export const fetchIncidentDetail = (id: number) => get<IncidentDetail>(`/api/v1/incidents/${id}`);
+export const fetchReports = (unreviewed = false) =>
+  get<FieldReport[]>(`/api/v1/admin/reports?limit=200${unreviewed ? "&unreviewed=true" : ""}`);
+export const reviewReport = (id: number) => send<FieldReport>("POST", `/api/v1/admin/reports/${id}/review`);
+export const fetchAreaSummary = (date?: string | null) =>
+  get<AreaSummary>(`/api/v1/areas/summary${date ? `?date=${date}` : ""}`);
+
+export function exportIncidentsUrl(f: { date_from?: string; date_to?: string; status?: string; risk_level?: string; protected_area?: string }) {
+  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
+  return `/api/v1/admin/export/incidents.xlsx${q.size ? `?${q}` : ""}`;
+}
+
+export interface FieldReport {
+  id: number;
+  incident_id: number | null;
+  kind: "fire" | "farm_burning" | "false_alarm" | "put_out";
+  note: string | null;
+  reporter: string | null;
+  has_photo: boolean;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface IncidentDetail extends Incident {
+  detections: { id: number; latitude: number; longitude: number; acq_time: string; frp: number; satellite: string; confidence: string; risk_score: number | null; score_status: string }[];
+  alerts: Alert[];
+  reports: FieldReport[];
+}
+
+export interface AreaSummary {
+  as_of: string;
+  days: string[];
+  past_years_with_data: number[];
+  areas: { name: string; category: string | null; province: string | null; incidents_today: number; incidents_7d: number; trend_7d: number[]; past_years: { year: number; incidents_same_dates: number | null }[] }[];
+}
+
+// --------------------------------------------------------------------------- public (0.25° cells only)
+
+export interface Freshness {
+  latest_date: string | null;
+  latest_detection_utc: string | null;
+  last_import_finished_at: string | null;
+  stale: boolean;
+  model_loaded: boolean;
+  score_meaning: string;
+}
+
+export interface FireCell {
+  lat: number;
+  lon: number;
+  detections: number;
+  first_time_utc: string;
+  last_time_utc: string;
+  score: number | null;
+  risk_level: RiskLevel | null;
+  areas: string[];
+}
+
+export interface PublicOverview extends Freshness {
+  cells_today: number | null;
+  detections_today: number | null;
+  fires_today: number | null;
+  risk_cells: Record<string, number> | null;
+  detections_7d: number | null;
+}
+
+export interface TickerItem {
+  date: string;
+  time_utc: string;
+  lat: number;
+  lon: number;
+  area: string | null;
+  detections: number;
+  risk_level: RiskLevel | null;
+}
+
+export const fetchPublicOverview = () => get<PublicOverview>("/api/v1/public/overview");
+export const fetchPublicCells = (date?: string | null) =>
+  get<Freshness & { date: string | null; cells: FireCell[] }>(`/api/v1/public/cells${date ? `?date=${date}` : ""}`);
+export const fetchPublicDays = (days = 7) =>
+  get<{ date: string; detections: number | null; cells: number | null }[]>(`/api/v1/public/days?days=${days}`);
+export const fetchTicker = () => get<TickerItem[]>("/api/v1/public/ticker");
+
+// --------------------------------------------------------------------------- user dashboard
+
+export interface MyOverview extends Freshness {
+  followed: string[];
+  previous_visit: string | null;
+  status: "no_data" | "fires_detected" | "no_fires_detected";
+  areas: { name: string; fires_today: number | null; trend_7d: (number | null)[] }[];
+  days: string[];
+  new_since_last_visit: number | null;
+}
+
+export const fetchMyOverview = () => get<MyOverview>("/api/v1/me/overview");
+export const fetchMyAreas = () => get<{ followed: string[]; available: string[] }>("/api/v1/me/areas");
+export const saveMyAreas = (areas: string[]) => send<{ followed: string[] }>("PUT", "/api/v1/me/areas", { areas });
+export const markSeen = () => send<void>("POST", "/api/v1/me/seen");

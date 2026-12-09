@@ -17,7 +17,13 @@ const SATELLITE_ATTRIBUTION =
 
 /** Satellite basemap (Esri World Imagery) with a light "hybrid" overlay of roads and boundaries. */
 const BASEMAP_LAYERS: maplibregl.LayerSpecification[] = [
-  { id: "bm-satellite", type: "raster", source: "sat", paint: { "raster-fade-duration": 200 } },
+  // Imagery dimmed and desaturated so only real fires carry colour.
+  {
+    id: "bm-satellite",
+    type: "raster",
+    source: "sat",
+    paint: { "raster-fade-duration": 200, "raster-brightness-max": 0.62, "raster-saturation": -0.45, "raster-contrast": 0.05 },
+  },
   {
     id: "bm-roads",
     type: "line",
@@ -77,8 +83,18 @@ const RISK_COLOR: maplibregl.ExpressionSpecification = [
   "HIGH", "#F58A3C",
   "MEDIUM", "#F2C14E",
   "LOW", "#7FB7A3",
-  "#9DB5A6",
+  "#94AEA4",
 ];
+
+/** Thin instrument grid: a line every 0.5° over the region. */
+function graticule(): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  for (let lon = 100; lon <= 110; lon += 0.5)
+    features.push({ type: "Feature", properties: { major: lon % 1 === 0 }, geometry: { type: "LineString", coordinates: [[lon, 7], [lon, 17]] } });
+  for (let lat = 7; lat <= 17; lat += 0.5)
+    features.push({ type: "Feature", properties: { major: lat % 1 === 0 }, geometry: { type: "LineString", coordinates: [[100, lat], [110, lat]] } });
+  return { type: "FeatureCollection", features };
+}
 
 const STYLE: StyleSpecification = {
   version: 8,
@@ -103,16 +119,23 @@ const STYLE: StyleSpecification = {
       attribution: "Protected areas: Open Development Cambodia",
     },
     incidents: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+    grid: { type: "geojson", data: graticule() },
   },
   layers: [
-    { id: "bg", type: "background", paint: { "background-color": "#0A1813" } },
+    { id: "bg", type: "background", paint: { "background-color": "#07100E" } },
     ...BASEMAP_LAYERS,
-    { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": "#A8E6A1", "fill-opacity": 0.08 } },
+    {
+      id: "grid-lines",
+      type: "line",
+      source: "grid",
+      paint: { "line-color": "#5EEAD4", "line-opacity": ["case", ["get", "major"], 0.14, 0.06], "line-width": 0.6 },
+    },
+    { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": "#5EEAD4", "fill-opacity": 0.05 } },
     {
       id: "areas-line",
       type: "line",
       source: "areas",
-      paint: { "line-color": "#A8E6A1", "line-opacity": 0.75, "line-width": 1.1 },
+      paint: { "line-color": "#5EEAD4", "line-opacity": 0.55, "line-width": 0.9 },
     },
     {
       id: "border-line",
@@ -135,13 +158,26 @@ const STYLE: StyleSpecification = {
       },
     },
     {
+      // Quiet glow, only under real detections.
+      id: "incidents-glow",
+      type: "circle",
+      source: "incidents",
+      paint: {
+        "circle-color": RISK_COLOR,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 12, 10, 26],
+        "circle-blur": 1,
+        "circle-opacity": 0.35,
+        "circle-opacity-transition": { duration: 280 },
+      },
+    },
+    {
       id: "incidents",
       type: "circle",
       source: "incidents",
       paint: {
         "circle-color": RISK_COLOR,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["case", ["<=", ["get", "rank"], 5], 6, 4], 10, ["case", ["<=", ["get", "rank"], 5], 11, 8]],
-        "circle-stroke-color": "#FFFFFF",
+        "circle-stroke-color": "#050B0A",
         "circle-stroke-width": 1.5,
         "circle-opacity": 0.95,
         "circle-stroke-opacity": 0.95,
@@ -157,8 +193,22 @@ const STYLE: StyleSpecification = {
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 11, 10, 18],
         "circle-color": "rgba(0,0,0,0)",
-        "circle-stroke-color": "#A8E6A1",
-        "circle-stroke-width": 2.5,
+        "circle-stroke-color": "#5EEAD4",
+        "circle-stroke-width": 1.5,
+      },
+    },
+    {
+      // Small radar ring that sweeps outward from the selected fire.
+      id: "incident-radar",
+      type: "circle",
+      source: "incidents",
+      filter: ["==", ["get", "id"], -1],
+      paint: {
+        "circle-radius": 12,
+        "circle-color": "rgba(0,0,0,0)",
+        "circle-stroke-color": "#5EEAD4",
+        "circle-stroke-width": 1,
+        "circle-stroke-opacity": 0,
       },
     },
   ],
@@ -372,7 +422,9 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     const dim: maplibregl.ExpressionSpecification = ["case", ["==", ["get", "id"], sel], 1, 0.25];
     map.setPaintProperty("incidents", "circle-opacity", selectedId === null ? 0.95 : dim);
     map.setPaintProperty("incidents", "circle-stroke-opacity", selectedId === null ? 0.95 : dim);
+    map.setPaintProperty("incidents-glow", "circle-opacity", selectedId === null ? 0.35 : ["case", ["==", ["get", "id"], sel], 0.45, 0.06]);
     map.setFilter("incident-selected", ["==", ["get", "id"], sel]);
+    map.setFilter("incident-radar", ["==", ["get", "id"], sel]);
     markers.current.forEach((m, id) => {
       const el = m.getElement().firstElementChild as HTMLElement;
       el.dataset.dim = String(selectedId !== null && id !== selectedId);
@@ -396,6 +448,30 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [padding.left, padding.right, padding.bottom, ready]);
 
+  // Radar ring on the selected fire (stops when nothing is selected or motion is reduced).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    if (reduceMotion || selectedId === null) {
+      map.setPaintProperty("incident-radar", "circle-stroke-opacity", reduceMotion && selectedId !== null ? 0.6 : 0);
+      map.setPaintProperty("incident-radar", "circle-radius", 22);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const period = 2400;
+    const tick = (now: number) => {
+      if (!document.hidden) {
+        const p = ((now - start) % period) / period;
+        map.setPaintProperty("incident-radar", "circle-radius", 12 + p * 30);
+        map.setPaintProperty("incident-radar", "circle-stroke-opacity", 0.8 * (1 - p));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [selectedId, reduceMotion, ready]);
+
   // CRITICAL fires pulse (the only pulsing thing). Paused when hidden or reduced motion.
   useEffect(() => {
     const map = mapRef.current;
@@ -406,7 +482,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     }
     let raf = 0;
     let start = performance.now();
-    const period = 2000;
+    const period = 3200; // slow
     const tick = (now: number) => {
       const p = ((now - start) % period) / period;
       map.setPaintProperty("critical-pulse", "circle-radius", 7 + p * 14);

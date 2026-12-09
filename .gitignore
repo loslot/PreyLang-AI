@@ -24,6 +24,7 @@ htmlcov/
 # ---------- Node / Next.js (frontend) ----------
 node_modules/
 .next/
+.next-build/
 out/
 build/
 dist/

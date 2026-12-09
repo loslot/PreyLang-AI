@@ -7,8 +7,10 @@ RUN npm install
 
 COPY . .
 
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# Where the Next.js server proxies /api/* (the browser never calls FastAPI directly).
+# Rewrites are fixed at build time, so this must be a build argument.
+ARG API_PROXY_TARGET=http://backend:8000
+ENV API_PROXY_TARGET=$API_PROXY_TARGET
 
 RUN npm run build
 

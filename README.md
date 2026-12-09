@@ -27,7 +27,14 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
 
 - **Map:** satellite basemap (Esri World Imagery, roads/boundaries from OpenFreeMap). Place names follow the
   language switch (ខ្មែរ / EN) in the top bar.
-- **Admin:** http://localhost:3000/admin, unlock with `ADMIN_API_KEY` from `backend/.env`.
+- **Accounts:** http://localhost:3000/login. Admins go to `/admin`, users to `/dashboard`.
+  - Create your admin (asks for email + password, nothing is stored in Git):
+    `cd backend && source .venv/bin/activate && python -m scripts.create_admin`
+  - Users register themselves at `/register` (always role USER).
+  - Forgot password (no email service): `python -m scripts.reset_link someone@example.org`
+    prints a one-time link valid 30 minutes. Send it privately; nothing is emailed.
+  - The frontend proxies `/api/*` to FastAPI (`API_PROXY_TARGET`, default `http://localhost:8002`,
+    fixed at build time), so the HttpOnly session cookie stays same-origin.
 - **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
   admin) in `backend/.env`. In `/admin` → *Telegram alerts*: draft → approve → send. Nothing is sent automatically.
 - **Model:** `backend/models/preylangai_model.pkl` (XGBoost, trained on NOAA-20 VIIRS seasons 2021–2024, tested on 2025).

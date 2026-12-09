@@ -30,9 +30,15 @@ interface Props {
   ranked: boolean;
   mobile: boolean;
   onClose: () => void;
+  /** Admin workflow controls, shown under the score. */
+  actions?: React.ReactNode;
+  className?: string;
 }
 
-export function IncidentPanel({ incident: i, ranked, mobile, onClose }: Props) {
+const DEFAULT_PLACE =
+  "absolute inset-x-0 bottom-0 top-[34vh] z-20 md:inset-x-auto md:right-0 md:top-0 md:bottom-[92px] md:w-[400px]";
+
+export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, className = DEFAULT_PLACE }: Props) {
   const { t } = usePrefs();
   const [copied, setCopied] = useState(false);
   const coords = `${i.latitude.toFixed(5)}, ${i.longitude.toFixed(5)}`;
@@ -61,7 +67,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose }: Props) {
       animate={mobile ? { y: 0 } : { x: 0, opacity: 1 }}
       exit={mobile ? { y: "100%" } : { x: 32, opacity: 0 }}
       transition={{ duration: DUR.panel, ease: EASE }}
-      className="absolute inset-x-0 bottom-0 top-[34vh] z-20 flex flex-col border-t border-line bg-canopy md:inset-x-auto md:right-0 md:top-0 md:bottom-[92px] md:w-[400px] md:border-l md:border-t-0"
+      className={`${className} flex flex-col border-t border-line bg-canopy md:border-l md:border-t-0`}
     >
       <header className="flex items-start gap-3 border-b border-line px-4 py-3">
         {ranked && (
@@ -98,6 +104,8 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose }: Props) {
           </p>
           <p className="mt-1 text-sm text-moss">{t(SCORE_MEANING)}</p>
         </section>
+
+        {actions}
 
         {/* Why ranked here: the priority formula, part by part */}
         {ranked && i.priority && (
