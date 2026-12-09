@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -150,8 +150,20 @@ class Incident(Base):
     priority_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     priority_rank: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     priority_parts: Mapped[Optional[dict]] = mapped_column(JSON_VARIANT, nullable=True)
+    # Workflow: new -> assigned -> alerted -> reviewing -> closed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="new", server_default="new", index=True)
+    team_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    assigned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    close_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Secret for the ranger page link sent in Telegram (/r/<token>). Never shown publicly.
+    ranger_token: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    team: Mapped[Optional["Team"]] = relationship("Team")
 
     alerts: Mapped[List["Alert"]] = relationship(
         "Alert", back_populates="incident", order_by="desc(Alert.created_at)"
@@ -202,5 +214,105 @@ class FieldReport(Base):
     reporter: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     photo_filename: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
     incident: Mapped[Optional["Incident"]] = relationship("Incident", back_populates="reports")
+
+
+# --------------------------------------------------------------------------- accounts
+
+ROLE_MANAGER = "MANAGER"  # shown as "Admin" in the interface
+ROLE_USER = "USER"
+ROLES = (ROLE_MANAGER, ROLE_USER)
+
+
+class User(Base):
+    """An account. Admins (MANAGER) are created only by scripts/create_admin.py."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True, index=True)  # lower-case
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)  # Argon2id
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default=ROLE_USER, server_default=ROLE_USER)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="km", server_default="km")
+    is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    onboarded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Previous visit, for "new since your last visit" on the user dashboard.
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    followed_areas: Mapped[List["FollowedArea"]] = relationship(
+        "FollowedArea", cascade="all, delete-orphan", order_by="FollowedArea.area_name"
+    )
+
+
+class UserSession(Base):
+    """A login session. Only the SHA-256 of the cookie token is stored."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    user: Mapped["User"] = relationship("User")
+
+
+class PasswordReset(Base):
+    """One-time reset link made by scripts/reset_link.py (no email service)."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FollowedArea(Base):
+    __tablename__ = "followed_areas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    area_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "area_name", name="uq_follow_user_area"),)
+
+
+class Team(Base):
+    """A ranger / patrol team. Admin-only data."""
+
+    __tablename__ = "teams"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    base_area: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    contact: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AuditEvent(Base):
+    """Admin actions and workflow steps, shown as live activity."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
+    actor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    incident_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    detail: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)

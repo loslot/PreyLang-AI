@@ -106,17 +106,11 @@ def test_xgboost_explanation_sums_to_model_output(tmp_dir, monkeypatch):
 # --------------------------------------------------------------------------- import
 
 
-def test_admin_key_required_for_import(client):
-    assert client.post("/api/v1/ingest/firms-csv?use_sample=true").status_code == 401
-    bad = {"X-Admin-Key": "wrong"}
-    assert client.post("/api/v1/ingest/firms-csv?use_sample=true", headers=bad).status_code == 401
-    assert client.post("/api/v1/advisories/generate/1").status_code == 401
-
-
-def test_admin_disabled_without_server_key(client, monkeypatch):
-    monkeypatch.setattr(get_settings(), "admin_api_key", "")
-    resp = client.post("/api/v1/ingest/firms-csv?use_sample=true", headers=ADMIN)
-    assert resp.status_code == 503
+def test_login_required_for_import(anon):
+    assert anon.post("/api/v1/ingest/firms-csv?use_sample=true").status_code == 401
+    bad = {"X-Admin-Key": "anything"}  # the old browser key is gone
+    assert anon.post("/api/v1/ingest/firms-csv?use_sample=true", headers=bad).status_code == 401
+    assert anon.post("/api/v1/advisories/generate/1").status_code == 401
 
 
 def test_import_sample_scores_and_explains(client, scored):

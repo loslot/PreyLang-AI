@@ -4,7 +4,7 @@ import math
 import pytest
 from PIL import Image
 
-from conftest import ADMIN
+from conftest import ADMIN, new_client, post_report
 from conftest import SAMPLE_WEATHER
 
 from app.services import alert_service, import_service
@@ -75,7 +75,7 @@ def test_reimport_keeps_incident_ids_and_reports(client, scored):
     _import(client)
     first = client.get(f"/api/v1/incidents?date={DAY}").json()["items"]
     target = first[0]["id"]
-    r = client.post(f"/api/v1/incidents/{target}/reports", data={"kind": "fire", "note": "smoke seen"})
+    r = post_report(client, target, {"kind": "fire", "note": "smoke seen"})
     assert r.status_code == 201, r.text
     _import(client)
     again = client.get(f"/api/v1/incidents?date={DAY}").json()["items"]
@@ -106,7 +106,7 @@ def test_incidents_work_without_model(client, tmp_dir, monkeypatch):
 def test_alert_needs_approval_before_sending(client, scored, telegram_outbox):
     _import(client)
     inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
-    assert client.post(f"/api/v1/admin/incidents/{inc['id']}/alerts").status_code == 401
+    assert new_client().post(f"/api/v1/admin/incidents/{inc['id']}/alerts").status_code == 401
 
     draft = client.post(f"/api/v1/admin/incidents/{inc['id']}/alerts", headers=ADMIN).json()
     assert draft["status"] == "draft" and telegram_outbox == []
@@ -170,20 +170,22 @@ def test_field_report_photo_has_no_gps(client):
     _import(client)
     inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
     files = {"photo": ("p.jpg", _jpeg_with_gps(), "image/jpeg")}
-    r = client.post(f"/api/v1/incidents/{inc['id']}/reports", data={"kind": "farm_burning"}, files=files)
+    r = post_report(new_client(), inc["id"], {"kind": "farm_burning"}, files)  # ranger: no login
     assert r.status_code == 201, r.text
+    assert new_client().get(f"/api/v1/reports/{r.json()['id']}/photo").status_code == 401
     photo = client.get(f"/api/v1/reports/{r.json()['id']}/photo")
     assert photo.status_code == 200
     out = Image.open(io.BytesIO(photo.content))
     assert out.format == "JPEG" and len(out.getexif()) == 0 and not out.info.get("exif")
 
     bad = {"photo": ("x.jpg", b"not an image", "image/jpeg")}
-    assert client.post(f"/api/v1/incidents/{inc['id']}/reports", data={"kind": "fire"}, files=bad).status_code == 415
-    assert client.post(f"/api/v1/incidents/{inc['id']}/reports", data={"kind": "arson"}).status_code == 422
-    assert client.post("/api/v1/incidents/999999/reports", data={"kind": "fire"}).status_code == 404
+    assert post_report(client, inc["id"], {"kind": "fire"}, bad).status_code == 415
+    assert post_report(client, inc["id"], {"kind": "arson"}).status_code == 422
+    assert client.post("/api/v1/ranger/not-a-real-token/reports", data={"kind": "fire"}).status_code == 404
+    assert client.post(f"/api/v1/incidents/{inc['id']}/reports", data={"kind": "fire"}).status_code in (404, 405)
 
     rid = r.json()["id"]
-    assert client.delete(f"/api/v1/admin/reports/{rid}").status_code == 401
+    assert new_client().delete(f"/api/v1/admin/reports/{rid}").status_code == 401
     assert client.delete(f"/api/v1/admin/reports/{rid}", headers=ADMIN).status_code == 204
 
 
@@ -210,20 +212,31 @@ def test_status_reports_freshness(client):
     assert runs[0]["status"] == "ok" and runs[0]["inserted"] > 0
 
 
-def test_live_import_falls_back_and_says_so(client, monkeypatch, tmp_dir):
-    fixture = (import_service.BASE_DIR / ".." / "backend" / "tests" / "fixtures" / "firms_test.csv").resolve()
+def test_live_import_uses_noaa20_only(client, monkeypatch):
+    fixture = (import_service.BASE_DIR / "tests" / "fixtures" / "firms_test.csv").resolve()
     header_only = fixture.read_text().splitlines()[0].encode() + b"\n"
     calls = []
 
     async def fake_download(name):
         calls.append(name)
-        return header_only if name == "J1_VIIRS_C2" else fixture.read_bytes()
+        return header_only
 
     monkeypatch.setattr(import_service, "_download", fake_download)
     r = client.post("/api/v1/admin/import/live", headers=ADMIN)
     assert r.status_code == 200, r.text
-    assert calls == ["J1_VIIRS_C2", "SUOMI_VIIRS_C2"]
-    assert "used S-NPP" in r.json()["message"] and "S-NPP" in r.json()["source"]
+    assert calls == ["J1_VIIRS_C2"]  # never another satellite
+    assert "NOAA-20" in r.json()["source"] and r.json()["inserted"] == 0
+
+
+def test_other_satellites_are_skipped(client):
+    from conftest import FIRMS_HEADER
+    rows = FIRMS_HEADER + (
+        "13.2,105.4,340,300,0.4,0.4,2026-03-14,0635,N,VIIRS,n,2,10,D\n"
+        "13.3,105.5,340,300,0.4,0.4,2026-03-14,0636,N20,VIIRS,n,2,10,D\n"
+    )
+    r = client.post("/api/v1/admin/import/csv", files={"file": ("f.csv", rows.encode(), "text/csv")})
+    assert r.status_code == 200, r.text
+    assert r.json()["inserted"] == 1 and "other satellites skipped" in r.json()["message"]
 
 
 def test_live_import_failure_is_logged(client, monkeypatch):
@@ -257,7 +270,7 @@ def test_end_to_end_demo_flow(client, scored, telegram_outbox):
     sent = client.post(f"/api/v1/admin/alerts/{draft['id']}/send", headers=ADMIN).json()
     assert sent["status"] == "sent" and len(telegram_outbox) == 1
 
-    rep = client.post(f"/api/v1/incidents/{top['id']}/reports", data={"kind": "false_alarm"})
+    rep = post_report(client, top["id"], {"kind": "false_alarm"})
     assert rep.status_code == 201
     after = client.get(f"/api/v1/incidents/{top['id']}").json()
     assert after["alert_status"] == "sent" and after["latest_report_kind"] == "false_alarm"

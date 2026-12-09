@@ -1,0 +1,403 @@
+"""Admin dashboard data: overview numbers, charts, live activity, teams, users, incident workflow, Excel export.
+
+Every route requires a logged-in Admin (DB role MANAGER). Visitor -> 401, User -> 403.
+All numbers are counted from stored real NASA detections; days without data are null, never 0.
+"""
+
+import io
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Dict, List, Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, selectinload
+
+from app.database import get_db
+from app.models import (
+    AuditEvent,
+    FieldReport,
+    ImportRun,
+    Incident,
+    Team,
+    User,
+    WildfireHotspot,
+)
+from app.routers.incidents import incident_out
+from app.schemas import IncidentOut
+from app.security import end_all_sessions, require_admin, role_label
+from app.services.area_service import latest_data_date
+from app.services.audit import log_event
+
+router = APIRouter(prefix="/api/v1/admin", tags=["admin dashboard"], dependencies=[Depends(require_admin)])
+
+INCIDENT_STATUSES = ("new", "assigned", "alerted", "reviewing", "closed")
+
+
+def _days(end: date, n: int) -> List[date]:
+    return [end - timedelta(days=n - 1 - i) for i in range(n)]
+
+
+# --------------------------------------------------------------------------- overview
+
+
+@router.get("/overview")
+def overview(days: int = Query(default=7, ge=1, le=60), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Top line numbers and chart data for the admin overview."""
+    latest = latest_data_date(db)
+    last_ok = db.query(ImportRun).filter(ImportRun.status == "ok").order_by(ImportRun.id.desc()).first()
+    reports_to_review = db.query(func.count(FieldReport.id)).filter(FieldReport.reviewed_at.is_(None)).scalar() or 0
+    out: Dict[str, Any] = {
+        "latest_date": latest,
+        "last_import_finished_at": last_ok.finished_at if last_ok else None,
+        "reports_to_review": int(reports_to_review),
+        "fires_today": None,
+        "detections_today": None,
+        "high_critical_today": None,
+        "waiting_for_team": None,
+        "fires_per_day": [],
+        "fires_by_area": [],
+        "incidents_by_status": [],
+    }
+    if latest is None:
+        return out
+
+    latest_time = (db.query(func.max(WildfireHotspot.acq_time))
+                   .filter(WildfireHotspot.acq_date == latest, WildfireHotspot.confidence != "simulated").scalar())
+    out["latest_detection_utc"] = f"{latest.isoformat()} {latest_time[:2]}:{latest_time[2:]} UTC" if latest_time else None
+    today = db.query(Incident).filter(Incident.incident_date == latest)
+    out["fires_today"] = today.count()
+    out["detections_today"] = int(
+        db.query(func.count(WildfireHotspot.id))
+        .filter(WildfireHotspot.acq_date == latest, WildfireHotspot.confidence != "simulated").scalar() or 0
+    )
+    out["high_critical_today"] = today.filter(Incident.risk_level.in_(("HIGH", "CRITICAL"))).count()
+    out["waiting_for_team"] = today.filter(Incident.status == "new").count()
+
+    window = _days(latest, days)
+    start = window[0]
+    inc_by_day = dict(db.query(Incident.incident_date, func.count(Incident.id))
+                      .filter(Incident.incident_date >= start).group_by(Incident.incident_date).all())
+    det_by_day = dict(db.query(WildfireHotspot.acq_date, func.count(WildfireHotspot.id))
+                      .filter(WildfireHotspot.acq_date >= start, WildfireHotspot.confidence != "simulated")
+                      .group_by(WildfireHotspot.acq_date).all())
+    hc_by_day = dict(db.query(Incident.incident_date, func.count(Incident.id))
+                     .filter(Incident.incident_date >= start, Incident.risk_level.in_(("HIGH", "CRITICAL")))
+                     .group_by(Incident.incident_date).all())
+    # A day with no stored detections at all is "no data" (null), not zero fires.
+    out["fires_per_day"] = [
+        {"date": d,
+         "fires": int(inc_by_day.get(d, 0)) if d in det_by_day else None,
+         "detections": int(det_by_day[d]) if d in det_by_day else None,
+         "high_critical": int(hc_by_day.get(d, 0)) if d in det_by_day else None}
+        for d in window
+    ]
+    by_area = (db.query(Incident.protected_area_name, func.count(Incident.id))
+               .filter(Incident.incident_date >= start).group_by(Incident.protected_area_name)
+               .order_by(func.count(Incident.id).desc()).all())
+    out["fires_by_area"] = [{"area": a, "fires": int(n)} for a, n in by_area]
+    by_status = dict(db.query(Incident.status, func.count(Incident.id))
+                     .filter(Incident.incident_date >= start).group_by(Incident.status).all())
+    out["incidents_by_status"] = [{"status": s, "count": int(by_status.get(s, 0))} for s in INCIDENT_STATUSES]
+    return out
+
+
+# --------------------------------------------------------------------------- live activity
+
+
+@router.get("/activity")
+def activity(limit: int = Query(default=30, ge=1, le=200), db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
+    """Recent events: imports, field reports, alerts and admin actions, newest first."""
+    items: List[Dict[str, Any]] = []
+    names = dict(db.query(User.id, User.name).all())
+    for e in db.query(AuditEvent).order_by(AuditEvent.at.desc()).limit(limit):
+        items.append({"at": e.at, "kind": e.kind, "incident_id": e.incident_id, "detail": e.detail,
+                      "actor": names.get(e.actor_id) if e.actor_id else None})
+    for r in db.query(ImportRun).order_by(ImportRun.id.desc()).limit(limit):
+        items.append({"at": r.finished_at or r.started_at, "kind": f"import_{r.status}", "incident_id": None,
+                      "detail": f"{r.source} · new {r.inserted} · updated {r.updated}" if r.status == "ok"
+                      else (r.message or r.source), "actor": None})
+    for f in db.query(FieldReport).order_by(FieldReport.id.desc()).limit(limit):
+        items.append({"at": f.created_at, "kind": "report_received", "incident_id": f.incident_id,
+                      "detail": f.kind, "actor": f.reporter})
+    def _key(x: Dict[str, Any]) -> datetime:
+        at = x["at"]
+        return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    items.sort(key=_key, reverse=True)
+    return items[:limit]
+
+
+# --------------------------------------------------------------------------- teams
+
+
+class TeamIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str = Field(min_length=1, max_length=100)
+    base_area: Optional[str] = Field(default=None, max_length=255)
+    contact: Optional[str] = Field(default=None, max_length=255)
+    active: bool = True
+
+
+class TeamOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    base_area: Optional[str] = None
+    contact: Optional[str] = None
+    active: bool
+    open_incidents: int = 0
+
+
+@router.get("/teams", response_model=List[TeamOut])
+def list_teams(db: Session = Depends(get_db)) -> List[TeamOut]:
+    open_counts = dict(db.query(Incident.team_id, func.count(Incident.id))
+                       .filter(Incident.team_id.isnot(None), Incident.status != "closed")
+                       .group_by(Incident.team_id).all())
+    return [TeamOut.model_validate(t).model_copy(update={"open_incidents": int(open_counts.get(t.id, 0))})
+            for t in db.query(Team).order_by(Team.active.desc(), Team.name)]
+
+
+@router.post("/teams", response_model=TeamOut, status_code=201)
+def create_team(body: TeamIn, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> TeamOut:
+    name = " ".join(body.name.split())
+    if db.query(Team.id).filter(func.lower(Team.name) == name.lower()).first():
+        raise HTTPException(status_code=409, detail="A team with this name exists.")
+    team = Team(name=name, base_area=body.base_area, contact=body.contact, active=body.active)
+    db.add(team)
+    db.flush()
+    log_event(db, actor, "team_created", detail=name)
+    db.commit()
+    return TeamOut.model_validate(team)
+
+
+@router.put("/teams/{team_id}", response_model=TeamOut)
+def update_team(team_id: int, body: TeamIn, db: Session = Depends(get_db),
+                actor: User = Depends(require_admin)) -> TeamOut:
+    team = db.get(Team, team_id)
+    if team is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    team.name = " ".join(body.name.split())
+    team.base_area, team.contact, team.active = body.base_area, body.contact, body.active
+    log_event(db, actor, "team_updated", detail=team.name)
+    db.commit()
+    return TeamOut.model_validate(team)
+
+
+# --------------------------------------------------------------------------- incident workflow
+
+
+class AssignIn(BaseModel):
+    team_id: int
+
+
+class StatusIn(BaseModel):
+    status: Literal["new", "assigned", "alerted", "reviewing", "closed"]
+    note: Optional[str] = Field(default=None, max_length=1000)
+
+
+def _incident(db: Session, incident_id: int) -> Incident:
+    inc = (db.query(Incident).options(selectinload(Incident.alerts), selectinload(Incident.reports))
+           .filter(Incident.id == incident_id).first())
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return inc
+
+
+@router.post("/incidents/{incident_id}/assign", response_model=IncidentOut)
+def assign_team(incident_id: int, body: AssignIn, db: Session = Depends(get_db),
+                actor: User = Depends(require_admin)) -> IncidentOut:
+    inc = _incident(db, incident_id)
+    team = db.get(Team, body.team_id)
+    if team is None or not team.active:
+        raise HTTPException(status_code=404, detail="Team not found or not active.")
+    if inc.status == "closed":
+        raise HTTPException(status_code=409, detail="This incident is closed. Reopen it first.")
+    inc.team_id = team.id
+    inc.assigned_at = datetime.now(timezone.utc)
+    if inc.status == "new":
+        inc.status = "assigned"
+    log_event(db, actor, "team_assigned", inc.id, team.name)
+    db.commit()
+    return incident_out(db, inc)
+
+
+@router.post("/incidents/{incident_id}/status", response_model=IncidentOut)
+def set_status(incident_id: int, body: StatusIn, db: Session = Depends(get_db),
+               actor: User = Depends(require_admin)) -> IncidentOut:
+    inc = _incident(db, incident_id)
+    if body.status == "assigned" and inc.team_id is None:
+        raise HTTPException(status_code=409, detail="Assign a team first.")
+    if body.status == "closed" and any(r.reviewed_at is None for r in inc.reports):
+        raise HTTPException(status_code=409, detail="Review the field reports before closing.")
+    inc.status = body.status
+    if body.status == "closed":
+        inc.closed_at = datetime.now(timezone.utc)
+        inc.close_note = (body.note or "").strip() or None
+    else:
+        inc.closed_at = None
+    log_event(db, actor, f"incident_{body.status}", inc.id, body.note)
+    db.commit()
+    return incident_out(db, inc)
+
+
+# --------------------------------------------------------------------------- users
+
+
+class UserRow(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    role_label: str
+    is_blocked: bool
+    created_at: datetime
+    last_login_at: Optional[datetime] = None
+    followed_areas: int
+
+
+class UserPage(BaseModel):
+    total: int
+    items: List[UserRow]
+
+
+@router.get("/users", response_model=UserPage)
+def list_users(
+    q: Optional[str] = Query(default=None, max_length=100),
+    role: Optional[Literal["MANAGER", "USER"]] = None,
+    blocked: Optional[bool] = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> UserPage:
+    """Search users by name or email. Password hashes are never returned."""
+    query = db.query(User)
+    if q:
+        esc = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(or_(func.lower(User.name).like(f"%{esc}%", escape="\\"),
+                                 User.email.like(f"%{esc}%", escape="\\")))
+    if role:
+        query = query.filter(User.role == role)
+    if blocked is not None:
+        query = query.filter(User.is_blocked.is_(blocked))
+    total = query.count()
+    rows = query.options(selectinload(User.followed_areas)).order_by(User.created_at.desc()).offset(offset).limit(limit).all()
+    return UserPage(total=total, items=[
+        UserRow(id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
+                is_blocked=u.is_blocked, created_at=u.created_at, last_login_at=u.last_login_at,
+                followed_areas=len(u.followed_areas))
+        for u in rows
+    ])
+
+
+def _set_blocked(db: Session, actor: User, user_id: int, blocked: bool) -> Dict[str, Any]:
+    if user_id == actor.id:
+        raise HTTPException(status_code=400, detail="You cannot block yourself.")
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    user.is_blocked = blocked
+    if blocked:
+        end_all_sessions(db, user.id)
+    log_event(db, actor, "user_blocked" if blocked else "user_unblocked", detail=f"{role_label(user.role)} {user.id}")
+    db.commit()
+    return {"id": user.id, "is_blocked": user.is_blocked}
+
+
+@router.post("/users/{user_id}/block")
+def block_user(user_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> Dict[str, Any]:
+    return _set_blocked(db, actor, user_id, True)
+
+
+@router.post("/users/{user_id}/unblock")
+def unblock_user(user_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> Dict[str, Any]:
+    return _set_blocked(db, actor, user_id, False)
+
+
+# --------------------------------------------------------------------------- Excel export
+
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n", "|", "%")
+
+
+def safe_cell(value: Any) -> Any:
+    """Neutralise spreadsheet formula injection: text starting with = + - @ etc. gets a leading '."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
+
+EXPORT_COLUMNS = ["Rank", "Date", "Local time", "Protected area", "Risk", "Score (chance of fire tomorrow, %)",
+                  "Priority (0-100)", "Detections", "Max FRP (MW)", "Latitude", "Longitude", "Status", "Team",
+                  "Alert", "Reports", "Satellite"]
+
+
+@router.get("/export/incidents.xlsx")
+def export_incidents(
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    status: Optional[str] = Query(default=None, max_length=16),
+    risk_level: Optional[Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "NONE"]] = None,
+    protected_area: Optional[str] = Query(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_admin),
+) -> StreamingResponse:
+    """The filtered incident list as an Excel file. Text cells are protected against formula injection."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    latest = latest_data_date(db)
+    q = db.query(Incident).options(selectinload(Incident.alerts), selectinload(Incident.reports),
+                                   selectinload(Incident.team))
+    if date_from:
+        q = q.filter(Incident.incident_date >= date_from)
+    if date_to:
+        q = q.filter(Incident.incident_date <= date_to)
+    if not date_from and not date_to and latest:
+        q = q.filter(Incident.incident_date == latest)
+    if status:
+        q = q.filter(Incident.status == status)
+    if risk_level == "NONE":
+        q = q.filter(Incident.risk_level.is_(None))
+    elif risk_level:
+        q = q.filter(Incident.risk_level == risk_level)
+    if protected_area:
+        q = q.filter(Incident.protected_area_name == protected_area)
+    rows = q.order_by(Incident.incident_date.desc(), Incident.priority_rank.asc()).limit(20000).all()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Incidents"
+    ws.append(EXPORT_COLUMNS)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    for inc in rows:
+        o = incident_out(db, inc)
+        ws.append([safe_cell(v) for v in [
+            o.priority_rank if o.max_score is not None else None,
+            o.incident_date.isoformat(), o.local_time, o.protected_area_name or "Outside protected areas",
+            o.risk_level or "No score", round(o.max_score * 100, 1) if o.max_score is not None else None,
+            round(o.priority_score, 1), o.detection_count, round(o.max_frp, 1), o.latitude, o.longitude,
+            o.status, o.team_name or "", o.alert_status or "", o.reports_count, o.satellites,
+        ]])
+    meta = wb.create_sheet("About")
+    for line in [
+        ["Source", "NASA FIRMS VIIRS NOAA-20, Open-Meteo, Open Development Cambodia"],
+        ["Score", "Chance that NASA detects fire in the same 0.25° cell tomorrow (model output)"],
+        ["Exported (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")],
+        ["Rows", len(rows)],
+    ]:
+        meta.append([safe_cell(v) for v in line])
+    log_event(db, actor, "export", detail=f"{len(rows)} incidents")
+    db.commit()
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="preylang-incidents-{stamp}.xlsx"'},
+    )
+
+
+

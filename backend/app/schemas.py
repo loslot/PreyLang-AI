@@ -215,6 +215,7 @@ class FieldReportOut(BaseModel):
     reporter: Optional[str] = None
     has_photo: bool = False
     created_at: datetime
+    reviewed_at: Optional[datetime] = None
 
 
 class DetectionBrief(BaseModel):
@@ -254,7 +255,13 @@ class IncidentOut(BaseModel):
     explanation: Optional[ScoreExplanation] = None
     alert_status: Optional[str] = None
     reports_count: int = 0
+    reports_unreviewed: int = 0
     latest_report_kind: Optional[str] = None
+    status: str = "new"
+    team_id: Optional[int] = None
+    team_name: Optional[str] = None
+    assigned_at: Optional[datetime] = None
+    closed_at: Optional[datetime] = None
 
 
 class IncidentDetail(IncidentOut):

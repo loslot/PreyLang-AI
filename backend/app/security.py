@@ -1,13 +1,32 @@
-"""Admin-key protection and rate limiting."""
+"""Accounts: password hashing, session cookies, CSRF, role checks, rate limiting.
 
+- Passwords: Argon2id (argon2-cffi defaults).
+- Session: random token in an HttpOnly, SameSite=Lax cookie (Secure when COOKIE_SECURE=true).
+  Only its SHA-256 is stored in user_sessions.
+- CSRF: double-submit. The server sets a readable `pl_csrf` cookie; every POST/PUT/PATCH/DELETE
+  that carries a session cookie, and every /auth/ call, must send the same value in X-CSRF-Token.
+- Roles are checked here on the server for every protected route:
+  no/invalid session -> 401, wrong role -> 403.
+"""
+
+import hashlib
 import hmac
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import Header, HTTPException, status
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from fastapi import Depends, HTTPException, Request, Response, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 
 from app.config import get_settings
+from app.database import get_db
+from app.models import ROLE_MANAGER, ROLE_USER, User, UserSession
 
 limiter = Limiter(
     key_func=get_remote_address,
@@ -19,21 +38,150 @@ limiter = Limiter(
 LIMIT_PREDICT = "30/minute"
 LIMIT_ADMIN = "20/minute"
 LIMIT_IMPORT = "6/minute"
+LIMIT_AUTH = "10/minute"
+
+SESSION_COOKIE = "pl_session"
+CSRF_COOKIE = "pl_csrf"
+CSRF_HEADER = "X-CSRF-Token"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+MIN_PASSWORD_LEN = 10
+LOGIN_ERROR = "Wrong email or password."
+
+_hasher = PasswordHasher()
+# Verified against when the email is unknown, so timing does not reveal which emails exist.
+_DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
 
 
-def require_admin(x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key")) -> None:
-    """Allow the request only with the correct X-Admin-Key header.
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
-    If ADMIN_API_KEY is not configured, admin endpoints are disabled rather than open.
-    """
-    expected = get_settings().admin_api_key.strip()
-    if not expected:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Admin endpoints are disabled: set ADMIN_API_KEY on the server.",
-        )
-    if not x_admin_key or not hmac.compare_digest(x_admin_key.encode(), expected.encode()):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or wrong admin key (X-Admin-Key header).",
-        )
+
+def aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """SQLite returns naive datetimes; treat them as UTC."""
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def verify_password(password_hash: Optional[str], password: str) -> bool:
+    try:
+        return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        return False
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+# --------------------------------------------------------------------------- cookies
+
+
+def _cookie_kwargs() -> dict:
+    s = get_settings()
+    return {"secure": s.cookie_secure, "samesite": "lax", "path": "/"}
+
+
+def set_csrf_cookie(response: Response, value: Optional[str] = None) -> str:
+    value = value or secrets.token_urlsafe(32)
+    response.set_cookie(CSRF_COOKIE, value, httponly=False, max_age=60 * 60 * 24 * 30, **_cookie_kwargs())
+    return value
+
+
+def start_session(db: Session, user: User, response: Response) -> None:
+    """Create a session row and set the cookies. Rotates the CSRF token."""
+    token = secrets.token_urlsafe(32)
+    hours = get_settings().session_hours
+    db.add(UserSession(token_hash=token_hash(token), user_id=user.id, expires_at=utcnow() + timedelta(hours=hours)))
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, max_age=hours * 3600, **_cookie_kwargs())
+    set_csrf_cookie(response)
+
+
+def end_session(db: Session, request: Request, response: Response) -> None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        db.query(UserSession).filter(UserSession.token_hash == token_hash(token)).delete()
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    set_csrf_cookie(response)
+
+
+def end_all_sessions(db: Session, user_id: int, keep_request: Optional[Request] = None) -> None:
+    q = db.query(UserSession).filter(UserSession.user_id == user_id)
+    if keep_request is not None:
+        token = keep_request.cookies.get(SESSION_COOKIE)
+        if token:
+            q = q.filter(UserSession.token_hash != token_hash(token))
+    q.delete(synchronize_session=False)
+
+
+# --------------------------------------------------------------------------- CSRF middleware
+
+
+class CSRFMiddleware(BaseHTTPMiddleware):
+    """Reject unsafe requests without a matching X-CSRF-Token (double-submit cookie)."""
+
+    async def dispatch(self, request, call_next):
+        if request.method not in SAFE_METHODS:
+            path = request.url.path
+            needs = SESSION_COOKIE in request.cookies or path.startswith("/api/v1/auth/")
+            if needs:
+                cookie = request.cookies.get(CSRF_COOKIE, "")
+                header = request.headers.get(CSRF_HEADER, "")
+                if not cookie or not header or not hmac.compare_digest(cookie, header):
+                    return JSONResponse({"detail": "CSRF check failed. Reload the page and try again."}, status_code=403)
+        return await call_next(request)
+
+
+# --------------------------------------------------------------------------- dependencies
+
+
+def optional_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    sess = db.query(UserSession).filter(UserSession.token_hash == token_hash(token)).first()
+    if sess is None:
+        return None
+    if aware(sess.expires_at) <= utcnow():  # type: ignore[operator]
+        db.delete(sess)
+        db.commit()
+        return None
+    user = sess.user
+    if user is None or user.is_blocked:
+        return None
+    return user
+
+
+def current_user(user: Optional[User] = Depends(optional_user)) -> User:
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please log in.")
+    return user
+
+
+def require_admin(user: User = Depends(current_user)) -> User:
+    """Admin (DB role MANAGER) only. Visitor -> 401, User -> 403."""
+    if user.role != ROLE_MANAGER:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admins only.")
+    return user
+
+
+def require_user(user: User = Depends(current_user)) -> User:
+    """Logged-in User (role USER) only. Admins use /admin."""
+    if user.role != ROLE_USER:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This page is for user accounts.")
+    return user
+
+
+def role_label(role: str) -> str:
+    return "Admin" if role == ROLE_MANAGER else "User"

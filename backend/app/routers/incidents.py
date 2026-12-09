@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
@@ -25,12 +25,12 @@ from app.schemas import (
     StatusResponse,
     WeatherObservationOut,
 )
-from app.security import limiter
+from app.security import require_admin
 from app.services.alert_service import KH_TZ
 from app.services.area_service import area_summary, latest_data_date
 from app.services.firms_service import border_filter_status, snap_to_grid
 from app.services.ml_service import SCORE_MEANING, ml_service
-from app.services.report_service import REPORT_KINDS, PhotoError, clean_photo, photo_path, save_photo
+from app.services.report_service import photo_path
 
 router = APIRouter(prefix="/api/v1", tags=["incidents"])
 
@@ -95,6 +95,12 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
         explanation=explanation,
         alert_status=latest_alert.status if latest_alert else None,
         reports_count=len(inc.reports),
+        reports_unreviewed=sum(1 for r in inc.reports if r.reviewed_at is None),
+        status=inc.status,
+        team_id=inc.team_id,
+        team_name=inc.team.name if inc.team is not None else None,
+        assigned_at=inc.assigned_at,
+        closed_at=inc.closed_at,
         latest_report_kind=latest_report.kind if latest_report else None,
         **extra,
     )
@@ -102,10 +108,14 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
 
 def report_out(r: FieldReport) -> FieldReportOut:
     return FieldReportOut(id=r.id, incident_id=r.incident_id, kind=r.kind, note=r.note,  # type: ignore[arg-type]
-                          reporter=r.reporter, has_photo=bool(r.photo_filename), created_at=r.created_at)
+                          reporter=r.reporter, has_photo=bool(r.photo_filename), created_at=r.created_at,
+                          reviewed_at=r.reviewed_at)
 
 
-@router.get("/incidents/dates", response_model=List[DateCount])
+ADMIN_ONLY = [Depends(require_admin)]
+
+
+@router.get("/incidents/dates", response_model=List[DateCount], dependencies=ADMIN_ONLY)
 def incident_dates(days: int = Query(default=14, ge=1, le=120), db: Session = Depends(get_db)) -> List[DateCount]:
     """Dates that have data (most recent first), for the time slider."""
     latest = latest_data_date(db)
@@ -126,10 +136,11 @@ def incident_dates(days: int = Query(default=14, ge=1, le=120), db: Session = De
     return out
 
 
-@router.get("/incidents", response_model=IncidentListResponse)
+@router.get("/incidents", response_model=IncidentListResponse, dependencies=ADMIN_ONLY)
 def list_incidents(
     day: Optional[date] = Query(default=None, alias="date", description="Default: latest date with data"),
     protected_area: Optional[str] = Query(default=None, max_length=255),
+    status: Optional[str] = Query(default=None, max_length=16),
     limit: int = Query(default=200, ge=1, le=1000),
     db: Session = Depends(get_db),
 ) -> IncidentListResponse:
@@ -142,12 +153,14 @@ def list_incidents(
          .filter(Incident.incident_date == target))
     if protected_area:
         q = q.filter(Incident.protected_area_name == protected_area)
+    if status:
+        q = q.filter(Incident.status == status)
     rows = q.order_by(Incident.priority_rank.asc()).limit(limit).all()
     return IncidentListResponse(date=target, latest_date=latest, total=len(rows),
                                 items=[incident_out(db, i) for i in rows])
 
 
-@router.get("/incidents/{incident_id}", response_model=IncidentDetail)
+@router.get("/incidents/{incident_id}", response_model=IncidentDetail, dependencies=ADMIN_ONLY)
 def get_incident(incident_id: int, db: Session = Depends(get_db)) -> IncidentDetail:
     inc = (db.query(Incident).options(selectinload(Incident.alerts), selectinload(Incident.reports))
            .filter(Incident.id == incident_id).first())
@@ -165,39 +178,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> IncidentDet
     )
 
 
-@router.post("/incidents/{incident_id}/reports", response_model=FieldReportOut, status_code=201)
-@limiter.limit(LIMIT_REPORT)
-async def create_report(
-    request: Request,
-    incident_id: int,
-    kind: str = Form(...),
-    note: Optional[str] = Form(default=None, max_length=1000),
-    reporter: Optional[str] = Form(default=None, max_length=100),
-    photo: Optional[UploadFile] = File(default=None),
-    db: Session = Depends(get_db),
-) -> FieldReportOut:
-    """Field report from a ranger or community member. Photos are cleaned of GPS/metadata."""
-    if kind not in REPORT_KINDS:
-        raise HTTPException(status_code=422, detail=f"kind must be one of {', '.join(REPORT_KINDS)}")
-    if db.get(Incident, incident_id) is None:
-        raise HTTPException(status_code=404, detail="Incident not found.")
-    filename = None
-    if photo is not None and photo.filename:
-        raw = await photo.read(get_settings().max_photo_mb * 1024 * 1024 + 1)
-        try:
-            filename = save_photo(clean_photo(raw))
-        except PhotoError as exc:
-            raise HTTPException(status_code=415, detail=str(exc)) from exc
-    report = FieldReport(incident_id=incident_id, kind=kind,
-                         note=(note or "").strip() or None, reporter=(reporter or "").strip() or None,
-                         photo_filename=filename)
-    db.add(report)
-    db.commit()
-    db.refresh(report)
-    return report_out(report)
-
-
-@router.get("/reports/{report_id}/photo")
+@router.get("/reports/{report_id}/photo", dependencies=ADMIN_ONLY)
 def report_photo(report_id: int, db: Session = Depends(get_db)) -> FileResponse:
     report = db.get(FieldReport, report_id)
     if report is None or not report.photo_filename:

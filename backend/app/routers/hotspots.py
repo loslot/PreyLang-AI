@@ -158,7 +158,7 @@ async def ingest_firms_csv(
     )
 
 
-@router.get("/hotspots", response_model=HotspotListResponse)
+@router.get("/hotspots", response_model=HotspotListResponse, dependencies=[Depends(require_admin)])
 def list_hotspots(
     risk_level: Optional[Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]] = Query(default=None),
     start_date: Optional[date] = Query(default=None),

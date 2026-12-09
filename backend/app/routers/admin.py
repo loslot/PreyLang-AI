@@ -1,4 +1,4 @@
-"""Admin endpoints. Every route requires the X-Admin-Key header."""
+"""Admin endpoints. Every route requires a logged-in Admin (DB role MANAGER): visitor 401, User 403."""
 
 from datetime import datetime, timezone
 from typing import Dict, List, Literal, Optional
@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import Alert, FieldReport, ImportRun, Incident, WildfireHotspot
+from app.models import Alert, FieldReport, ImportRun, Incident, User, WildfireHotspot
 from app.routers.incidents import _weather_for, report_out
 from app.schemas import AlertOut, FieldReportOut, ImportRunOut
 from app.security import LIMIT_ADMIN, LIMIT_IMPORT, limiter, require_admin
 from app.services import alert_service
+from app.services.audit import log_event
 from app.services.import_service import run_import, run_live_import, run_replay_import
 from app.services.incident_service import rebuild_incidents
 from app.services.report_service import photo_path
@@ -41,8 +42,8 @@ def _import_summary(result) -> Dict[str, object]:
 
 
 @router.get("/check")
-def check_key() -> Dict[str, bool]:
-    """Returns ok if the admin key is valid."""
+def check_admin() -> Dict[str, bool]:
+    """Returns ok if the caller is a logged-in admin."""
     return {"ok": True}
 
 
@@ -124,13 +125,15 @@ def list_alerts(
 
 @router.post("/incidents/{incident_id}/alerts", response_model=AlertOut, status_code=201)
 @limiter.limit(LIMIT_ADMIN)
-async def draft_alert(request: Request, incident_id: int, db: Session = Depends(get_db)) -> AlertOut:
+async def draft_alert(request: Request, incident_id: int, db: Session = Depends(get_db),
+                      actor: User = Depends(require_admin)) -> AlertOut:
     """Create an alert draft for preview. Nothing is sent."""
     inc = db.query(Incident).options(selectinload(Incident.alerts)).filter(Incident.id == incident_id).first()
     if inc is None:
         raise HTTPException(status_code=404, detail="Incident not found.")
     alert = await alert_service.create_draft(inc, _weather_for(db, inc))
     db.add(alert)
+    log_event(db, actor, "alert_drafted", inc.id)
     db.commit()
     db.refresh(alert)
     return AlertOut.model_validate(alert)
@@ -144,19 +147,21 @@ def _get_alert(db: Session, alert_id: int) -> Alert:
 
 
 @router.post("/alerts/{alert_id}/approve", response_model=AlertOut)
-def approve_alert(alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+def approve_alert(alert_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> AlertOut:
     alert = _get_alert(db, alert_id)
     if alert.status not in ("draft", "failed"):
         raise HTTPException(status_code=409, detail=f"Alert is {alert.status}; only drafts can be approved.")
     alert.status = "approved"
     alert.approved_at = datetime.now(timezone.utc)
+    log_event(db, actor, "alert_approved", alert.incident_id)
     db.commit()
     return AlertOut.model_validate(alert)
 
 
 @router.post("/alerts/{alert_id}/send", response_model=AlertOut)
 @limiter.limit(LIMIT_ADMIN)
-async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_db),
+                     actor: User = Depends(require_admin)) -> AlertOut:
     """Send an approved alert to the Telegram group."""
     alert = _get_alert(db, alert_id)
     if alert.status != "approved":
@@ -166,6 +171,9 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
         alert.status = "sent"
         alert.sent_at = datetime.now(timezone.utc)
         alert.error = None
+        if alert.incident is not None and alert.incident.status in ("new", "assigned"):
+            alert.incident.status = "alerted"
+        log_event(db, actor, "alert_sent", alert.incident_id)
     except Exception as exc:  # noqa: BLE001
         alert.status = "failed"
         alert.error = str(exc)[:500]
@@ -176,11 +184,12 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
 
 
 @router.post("/alerts/{alert_id}/discard", response_model=AlertOut)
-def discard_alert(alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
+def discard_alert(alert_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> AlertOut:
     alert = _get_alert(db, alert_id)
     if alert.status == "sent":
         raise HTTPException(status_code=409, detail="A sent alert cannot be discarded.")
     alert.status = "discarded"
+    log_event(db, actor, "alert_discarded", alert.incident_id)
     db.commit()
     return AlertOut.model_validate(alert)
 
@@ -189,12 +198,33 @@ def discard_alert(alert_id: int, db: Session = Depends(get_db)) -> AlertOut:
 
 
 @router.get("/reports", response_model=List[FieldReportOut])
-def list_reports(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db)) -> List[FieldReportOut]:
-    return [report_out(r) for r in db.query(FieldReport).order_by(FieldReport.id.desc()).limit(limit)]
+def list_reports(
+    unreviewed: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> List[FieldReportOut]:
+    q = db.query(FieldReport)
+    if unreviewed:
+        q = q.filter(FieldReport.reviewed_at.is_(None))
+    return [report_out(r) for r in q.order_by(FieldReport.id.desc()).limit(limit)]
+
+
+@router.post("/reports/{report_id}/review", response_model=FieldReportOut)
+def review_report(report_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> FieldReportOut:
+    """Mark a field report as read by an admin."""
+    report = db.get(FieldReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    if report.reviewed_at is None:
+        report.reviewed_at = datetime.now(timezone.utc)
+        report.reviewed_by = actor.id
+        log_event(db, actor, "report_reviewed", report.incident_id, f"report {report.id} ({report.kind})")
+        db.commit()
+    return report_out(report)
 
 
 @router.delete("/reports/{report_id}", status_code=204)
-def delete_report(report_id: int, db: Session = Depends(get_db)) -> None:
+def delete_report(report_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> None:
     report = db.get(FieldReport, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
@@ -203,5 +233,6 @@ def delete_report(report_id: int, db: Session = Depends(get_db)) -> None:
             photo_path(report.photo_filename).unlink()
         except FileNotFoundError:
             pass
+    log_event(db, actor, "report_deleted", report.incident_id, f"report {report.id}")
     db.delete(report)
     db.commit()

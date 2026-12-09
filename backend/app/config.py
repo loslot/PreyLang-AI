@@ -29,17 +29,18 @@ class Settings(BaseSettings):
     
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
-    # Admin endpoints (import, alert generation/sending, deletes) require this key in the
-    # X-Admin-Key header. If it is empty, admin endpoints are disabled (503).
-    admin_api_key: str = ""
+    # "production" turns on Secure cookies. Accounts: see app/security.py.
+    environment: str = "development"
+    cookie_secure_override: bool = False  # env COOKIE_SECURE_OVERRIDE=true forces Secure cookies
+    session_hours: int = 24 * 7
+    reset_link_minutes: int = 30
 
     # Live NASA FIRMS import (public 7-day South-East Asia VIIRS files, no key needed)
     firms_url_template: str = (
         "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{folder}/csv/{name}_SouthEast_Asia_7d.csv"
     )
-    firms_primary_source: str = "J1_VIIRS_C2"  # NOAA-20, the satellite the model was trained on
-    # Used only when the primary file has no Cambodia detections; always logged and shown in the UI.
-    firms_fallback_source: str = "SUOMI_VIIRS_C2"  # S-NPP. Empty string disables the fallback.
+    # NOAA-20 only: the satellite the model was trained on. No other satellite is imported.
+    firms_primary_source: str = "J1_VIIRS_C2"
     live_import_enabled: bool = True
     live_import_interval_hours: float = 3.0
 
@@ -77,6 +78,10 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.environment.lower() == "production" or self.cookie_secure_override
 
     @property
     def cors_origin_list(self) -> List[str]:

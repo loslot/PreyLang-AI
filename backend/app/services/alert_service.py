@@ -7,6 +7,7 @@ to fight a fire. Khmer wording: NEEDS REVIEW BY A NATIVE SPEAKER.
 """
 
 import asyncio
+import secrets
 import json
 import logging
 import re
@@ -81,8 +82,15 @@ def build_facts(incident: Incident, weather: Optional[WeatherObservation]) -> Di
         "satellites": incident.satellites,
         "wind_from_deg": weather.wind_direction_deg if weather else None,
         "map_link": f"https://maps.google.com/?q={incident.latitude:.5f},{incident.longitude:.5f}",
-        "web_link": f"{settings.public_web_url.rstrip('/')}/incident/{incident.id}",
+        # Private ranger page (no login): only people in the Telegram group get this link.
+        "web_link": f"{settings.public_web_url.rstrip('/')}/r/{ensure_ranger_token(incident)}",
     }
+
+
+def ensure_ranger_token(incident: Incident) -> str:
+    if not incident.ranger_token:
+        incident.ranger_token = secrets.token_urlsafe(24)
+    return incident.ranger_token
 
 
 def template_summary(f: Dict[str, Any]) -> Tuple[str, str]:

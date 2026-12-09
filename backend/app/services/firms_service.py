@@ -212,6 +212,11 @@ class ParsedFirms:
     total_rows: int
     invalid_rows: int
     outside_cambodia_rows: int
+    other_satellite_rows: int = 0
+
+
+# The model was trained on NOAA-20 VIIRS only, so only NOAA-20 detections are imported.
+NOAA20_CODES = {"N20", "J1", "NOAA-20", "NOAA20", "NOAA_20"}
 
 
 def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedFirms:
@@ -233,6 +238,7 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
     records: List[Dict[str, Any]] = []
     invalid = 0
     outside = 0
+    other_sat = 0
     for row in df.to_dict(orient="records"):
         lat = _float(row.get("latitude"))
         lon = _float(row.get("longitude"))
@@ -258,6 +264,9 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
 
         daynight_raw = str(row.get("daynight") or "").strip().upper()[:1]
         satellite = str(row.get("satellite") or "").strip()[:16]
+        if satellite.upper() not in NOAA20_CODES:
+            other_sat += 1
+            continue
 
         records.append(
             {
@@ -282,6 +291,7 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
         total_rows=len(df),
         invalid_rows=invalid,
         outside_cambodia_rows=outside,
+        other_satellite_rows=other_sat,
     )
 
 

@@ -1,4 +1,4 @@
-"""Test setup: isolated SQLite DB, admin key, no rate limits, no network.
+"""Test setup: isolated SQLite DB, a logged-in admin client, no rate limits, no network.
 
 Environment variables must be set before any app module is imported.
 """
@@ -32,7 +32,6 @@ TEST_BORDER = {
 
 os.environ["DATABASE_URL"] = f"sqlite:///{TMP_DIR / 'test.db'}"
 os.environ["GEMINI_API_KEY"] = ""
-os.environ["ADMIN_API_KEY"] = "test-admin-key"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["CAMBODIA_BORDER_PATH"] = str(TMP_DIR / "border.geojson")
 os.environ["LIVE_IMPORT_ENABLED"] = "false"
@@ -48,7 +47,10 @@ if str(BACKEND_ROOT) not in sys.path:
 
 import pytest  # noqa: E402
 
-ADMIN = {"X-Admin-Key": "test-admin-key"}
+# The shared `client` is logged in as an admin, so ADMIN headers are no longer needed.
+ADMIN: dict = {}
+ADMIN_EMAIL = "admin@test.org"
+ADMIN_PASSWORD = "admin-password-123"
 
 
 def pytest_sessionfinish(session, exitstatus):  # noqa: ARG001
@@ -180,11 +182,57 @@ def scored(lr_model, tmp_dir, monkeypatch):
     ml_service.load_model()  # restore whatever the real configuration gives
 
 
+def make_user(email: str, password: str, role: str = "USER", name: str = "Test") -> int:
+    from app.models import User
+    from app.security import hash_password
+
+    with SessionLocal() as db:
+        u = User(email=email, name=name, password_hash=hash_password(password), role=role, onboarded=True)
+        db.add(u)
+        db.commit()
+        return u.id
+
+
+def login(c: TestClient, email: str, password: str):
+    c.get("/api/v1/auth/csrf")
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")
+    r = c.post("/api/v1/auth/login", json={"email": email, "password": password})
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")  # rotated at login
+    return r
+
+
+def new_client() -> TestClient:
+    """A browser with no cookies (a visitor)."""
+    return TestClient(app)
+
+
 @pytest.fixture(scope="session")
 def client():
     init_db()
     with TestClient(app) as c:
+        make_user(ADMIN_EMAIL, ADMIN_PASSWORD, role="MANAGER", name="Test Admin")
+        assert login(c, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
         yield c
+
+
+@pytest.fixture
+def anon():
+    return new_client()
+
+
+def ranger_token(incident_id: int) -> str:
+    """Give an incident its private Telegram link token (what drafting an alert does)."""
+    from app.models import Incident
+    from app.services.alert_service import ensure_ranger_token
+
+    with SessionLocal() as db:
+        token = ensure_ranger_token(db.get(Incident, incident_id))
+        db.commit()
+        return token
+
+
+def post_report(c: TestClient, incident_id: int, data: dict, files=None):
+    return c.post(f"/api/v1/ranger/{ranger_token(incident_id)}/reports", data=data, files=files)
 
 
 @pytest.fixture(autouse=True)
@@ -192,8 +240,14 @@ def clean_db(client):  # noqa: ARG001
     with SessionLocal() as db:
         tables = WildfireHotspot.metadata.tables
         for name in ("ai_advisories", "field_reports", "alerts", "wildfire_hotspots", "incidents",
-                     "weather_observations", "import_runs"):
+                     "weather_observations", "import_runs", "audit_events", "followed_areas",
+                     "password_resets", "teams"):
             db.execute(tables[name].delete())
+        users = tables["users"]
+        keep = db.execute(users.select().where(users.c.email == ADMIN_EMAIL)).first()
+        sessions = tables["user_sessions"]
+        db.execute(sessions.delete().where(sessions.c.user_id != (keep.id if keep else -1)))
+        db.execute(users.delete().where(users.c.email != ADMIN_EMAIL))
         db.commit()
     yield
 

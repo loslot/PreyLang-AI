@@ -154,6 +154,8 @@ async def run_import(
         run.scored = status_counts.get("ok", 0)
         run.unscored = sum(v for k, v in status_counts.items() if k != "ok")
         notes = [f"border filter: {border_filter_status()['mode']}"]
+        if parsed.other_satellite_rows:
+            notes.append(f"{parsed.other_satellite_rows} rows from other satellites skipped (NOAA-20 only)")
         if weather_stats["failed_requests"]:
             notes.append(f"{weather_stats['failed_requests']} Open-Meteo requests failed")
         run.message = "; ".join(filter(None, [run.message, *notes]))
@@ -192,27 +194,18 @@ async def _download(name: str) -> bytes:
 async def run_live_import(db: Session, trigger: str) -> ImportResult:
     """Download the NASA FIRMS 7-day South-East Asia VIIRS file and import Cambodia detections.
 
-    Uses NOAA-20 (the satellite the model was trained on). If it has no detections in Cambodia and
-    a fallback is configured (S-NPP by default), the fallback is used and the run message says so.
+    NOAA-20 only (the satellite the model was trained on). There is no fallback to another
+    satellite: if NOAA-20 has no Cambodia detections, the run says so and nothing is invented.
     """
     settings = get_settings()
-    primary, fallback = settings.firms_primary_source, settings.firms_fallback_source.strip()
+    primary = settings.firms_primary_source
     async with import_lock:
-        run = ImportRun(trigger=trigger, source=f"NASA FIRMS {SATELLITE_NAMES.get(primary, primary)} 7-day",
+        run = ImportRun(trigger=trigger, source=f"NASA FIRMS {SATELLITE_NAMES.get(primary, primary)} VIIRS 7-day South-East Asia",
                         status="running")
         db.add(run)
         db.commit()
         try:
             content = await _download(primary)
-            used = primary
-            if fallback and fallback != primary:
-                parsed = parse_firms_csv(content, max_rows=settings.max_csv_rows)
-                if not parsed.records:
-                    run.message = (f"{SATELLITE_NAMES.get(primary, primary)} file had no Cambodia detections "
-                                   f"({parsed.total_rows} rows in region); used {SATELLITE_NAMES.get(fallback, fallback)}")
-                    content = await _download(fallback)
-                    used = fallback
-            run.source = f"NASA FIRMS {SATELLITE_NAMES.get(used, used)} VIIRS 7-day South-East Asia"
         except Exception as exc:
             run.status = "error"
             run.message = f"Download failed: {exc}"[:2000]

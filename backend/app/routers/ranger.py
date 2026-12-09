@@ -1,0 +1,84 @@
+"""Private ranger page data, reached only through the secret link in the Telegram alert (/r/<token>).
+
+No login. Shows the one incident (exact location, so rangers can go there) and accepts a field report.
+"""
+
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import FieldReport, Incident
+from app.routers.incidents import _local_time, _weather_for, report_out
+from app.schemas import FieldReportOut
+from app.security import limiter
+from app.services.report_service import REPORT_KINDS, PhotoError, clean_photo, save_photo
+
+router = APIRouter(prefix="/api/v1/ranger", tags=["ranger"])
+
+LIMIT_REPORT = "10/minute"
+
+
+def _by_token(db: Session, token: str) -> Incident:
+    if not token or len(token) > 64:
+        raise HTTPException(status_code=404, detail="Link not found.")
+    inc = db.query(Incident).filter(Incident.ranger_token == token).first()
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Link not found.")
+    return inc
+
+
+@router.get("/{token}")
+def ranger_incident(token: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    inc = _by_token(db, token)
+    w = _weather_for(db, inc)
+    return {
+        "incident_date": inc.incident_date,
+        "local_time": _local_time(inc.incident_date, inc.last_time_utc),
+        "latitude": inc.latitude,
+        "longitude": inc.longitude,
+        "radius_km": inc.radius_km,
+        "detection_count": inc.detection_count,
+        "max_frp": inc.max_frp,
+        "max_score": inc.max_score,
+        "risk_level": inc.risk_level,
+        "protected_area_name": inc.protected_area_name,
+        "status": inc.status,
+        "wind_speed_kmh": w.wind_speed_kmh if w else None,
+        "wind_toward_deg": round((w.wind_direction_deg + 180.0) % 360.0, 1) if w and w.wind_direction_deg is not None else None,
+        "reports_count": len(inc.reports),
+    }
+
+
+@router.post("/{token}/reports", response_model=FieldReportOut, status_code=201)
+@limiter.limit(LIMIT_REPORT)
+async def ranger_report(
+    request: Request,
+    token: str,
+    kind: str = Form(...),
+    note: Optional[str] = Form(default=None, max_length=1000),
+    reporter: Optional[str] = Form(default=None, max_length=100),
+    photo: Optional[UploadFile] = File(default=None),
+    db: Session = Depends(get_db),
+) -> FieldReportOut:
+    """Field report from a ranger. Photos are cleaned of GPS/metadata."""
+    if kind not in REPORT_KINDS:
+        raise HTTPException(status_code=422, detail=f"kind must be one of {', '.join(REPORT_KINDS)}")
+    inc = _by_token(db, token)
+    filename = None
+    if photo is not None and photo.filename:
+        raw = await photo.read(get_settings().max_photo_mb * 1024 * 1024 + 1)
+        try:
+            filename = save_photo(clean_photo(raw))
+        except PhotoError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+    report = FieldReport(incident_id=inc.id, kind=kind, note=(note or "").strip() or None,
+                         reporter=(reporter or "").strip() or None, photo_filename=filename)
+    db.add(report)
+    if inc.status in ("assigned", "alerted"):
+        inc.status = "reviewing"
+    db.commit()
+    db.refresh(report)
+    return report_out(report)

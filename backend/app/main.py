@@ -11,9 +11,11 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
 from app.database import check_db_health, init_db
-from app.routers import admin, hotspots, incidents, layers, predict
+from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, predict, public, ranger
 from app.schemas import HealthResponse
-from app.security import limiter
+from app.models import ROLE_MANAGER, User
+from app.database import SessionLocal
+from app.security import CSRFMiddleware, limiter
 from app.services.firms_service import border_filter_status, load_protected_areas
 from app.services.ml_service import SCORE_MEANING, ml_service
 
@@ -48,12 +50,14 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(CSRFMiddleware)
+# The web app calls the API through its own /api proxy (same origin), so CORS is only for tools.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Admin-Key"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 
 app.include_router(hotspots.router)
@@ -61,6 +65,19 @@ app.include_router(predict.router)
 app.include_router(layers.router)
 app.include_router(incidents.router)
 app.include_router(admin.router)
+app.include_router(admin_ops.router)
+app.include_router(auth.router)
+app.include_router(me.router)
+app.include_router(public.router)
+app.include_router(ranger.router)
+
+
+def _admin_exists() -> bool:
+    try:
+        with SessionLocal() as db:
+            return db.query(User.id).filter(User.role == ROLE_MANAGER).first() is not None
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -82,6 +99,6 @@ def health_check() -> HealthResponse:
         border_filter=f"{border['mode']}: {border['detail']}",
         protected_areas_loaded=len(load_protected_areas().get("features", [])),
         gemini_configured=bool(settings.gemini_api_key.strip()),
-        admin_enabled=bool(settings.admin_api_key.strip()),
+        admin_enabled=_admin_exists(),
         timestamp=datetime.now(timezone.utc),
     )
