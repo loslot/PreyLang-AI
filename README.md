@@ -1,6 +1,37 @@
 # Cambodia Wildfire Risk & Early Warning Hub
 
-Full-stack environmental early-warning application that ingests NASA FIRMS wildfire hotspots filtered to Cambodia (`10.0°–14.8°N`, `102.3°–107.7°E`), enriches each grid cell with Open-Meteo fire-weather & soil moisture telemetry, overlays Open Development Cambodia (ODC) protected area polygons, scores risk via a scikit-learn ML pipeline, generates structured **Khmer (`ភាសាខ្មែរ`) & English** community alerts using Google's Gemini API, persists records in PostgreSQL, and visualizes everything on an interactive Next.js + Leaflet command dashboard.
+Full-stack environmental early-warning application that ingests NASA FIRMS wildfire hotspots filtered to Cambodia (`10.0°–14.8°N`, `102.3°–107.7°E`), enriches each grid cell with Open-Meteo fire-weather & soil moisture telemetry, overlays Open Development Cambodia (ODC) protected area polygons, scores risk via a scikit-learn ML pipeline, generates structured **Khmer (`ភាសាខ្មែរ`) & English** community alerts using Google's Gemini API, persists records in PostgreSQL, and visualizes everything on an interactive Next.js + MapLibre satellite map dashboard (Khmer / English).
+
+---
+
+## Start Backend and Frontend (exact commands)
+
+Run each block from the repository root, in its own terminal. Setup (venv, `npm install`, `.env` files) is described under [Manual Local Setup](#manual-local-setup-postgresql--fastapi--nextjs).
+
+**Terminal 1 – PostgreSQL** (Docker, listens on `localhost:5434`, which `backend/.env` points to):
+```bash
+docker compose up -d postgres
+```
+
+**Terminal 2 – Backend** (FastAPI on http://localhost:8002):
+```bash
+cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8002
+```
+
+**Terminal 3 – Frontend** (Next.js on http://localhost:3000):
+```bash
+cd frontend && npm run dev
+```
+
+Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
+
+- **Map:** satellite basemap (Esri World Imagery, roads/boundaries from OpenFreeMap). Place names follow the
+  language switch (ខ្មែរ / EN) in the top bar.
+- **Admin:** http://localhost:3000/admin, unlock with `ADMIN_API_KEY` from `backend/.env`.
+- **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
+  admin) in `backend/.env`. In `/admin` → *Telegram alerts*: draft → approve → send. Nothing is sent automatically.
+- **Model:** `backend/models/preylangai_model.pkl` (XGBoost, trained on NOAA-20 VIIRS seasons 2021–2024, tested on 2025).
+  Live imports use NOAA-20 first and fall back to S-NPP.
 
 ---
 
@@ -28,7 +59,7 @@ cambodia-wildfire-hub/
 │   │   ├── sample_firms_cambodia.csv
 │   │   └── protected_areas.geojson
 │   ├── models/
-│   │   ├── wildfire_risk_model.pkl  # Trained model (never trained or overwritten by the app)
+│   │   ├── preylangai_model.pkl     # Trained XGBoost model, NOAA-20 VIIRS (never trained or overwritten by the app)
 │   │   ├── metrics.json             # Model type, features, test results
 │   │   └── requirements_model.txt   # Exact library versions the model needs
 │   └── tests/test_api.py
@@ -36,10 +67,9 @@ cambodia-wildfire-hub/
 │   └── src/
 │       ├── app/page.tsx         # KPI cards, filter bar, map, charts, simulator, feed
 │       ├── components/
-│       │   ├── WildfireMap.tsx      # Leaflet map + Protected Areas GeoJSON layer
-│       │   ├── HotspotDrawer.tsx    # Telemetry drawer + Regenerate Khmer Alert
-│       │   ├── RiskSimulator.tsx    # Live What-If Risk Simulator
-│       │   └── AnalyticsCharts.tsx  # Recharts risk & weather visualizations
+│       │   ├── manager/MapView.tsx  # MapLibre satellite map, Khmer/EN place names, protected areas
+│       │   ├── admin/AlertsPanel.tsx # Telegram alerts: draft → approve → send
+│       │   └── RiskSimulator.tsx    # Live What-If Risk Simulator
 │       └── lib/api.ts
 └── docker-compose.yml
 ```
@@ -81,7 +111,8 @@ cp .env.example .env
 # Edit .env and set DATABASE_URL and (optionally) GEMINI_API_KEY
 
 # The model is NOT trained here. Put the trained artifact in backend/models/:
-#   wildfire_risk_model.pkl, metrics.json, requirements_model.txt (exact pinned versions)
+#   preylangai_model.pkl, metrics.json, requirements_model.txt (exact pinned versions)
+# (source: docs/preylangai_output.zip; protected_areas.geojson from the same zip goes in backend/data/)
 # The API refuses to score if the .pkl does not match metrics.json or the pinned versions.
 # Set ADMIN_API_KEY in .env: import / alert endpoints need the X-Admin-Key header.
 # Database migrations (Alembic) run automatically at startup.

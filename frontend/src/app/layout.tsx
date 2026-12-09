@@ -1,29 +1,39 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, Kantumruy_Pro } from "next/font/google";
+import { PrefsProvider } from "@/lib/prefs";
 import "./globals.css";
 
+const kantumruy = Kantumruy_Pro({
+  subsets: ["khmer", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-kantumruy",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Cambodia Wildfire Risk & Early Warning Hub",
+  title: "PreyLang-AI",
   description:
-    "Real-time NASA FIRMS wildfire hotspot tracking, Open-Meteo fire-weather enrichment, ML risk scoring, and Gemini Khmer early-warning advisories for Cambodia.",
+    "PreyLang-AI ranks NASA fire detections in Cambodia so forest teams know where to go first.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#06110d",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body suppressHydrationWarning className="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-100">
-        {children}
+    <html lang="km" suppressHydrationWarning className={`${kantumruy.variable} ${plexMono.variable}`}>
+      <body suppressHydrationWarning className="min-h-dvh antialiased">
+        <PrefsProvider>{children}</PrefsProvider>
       </body>
     </html>
   );

@@ -228,57 +228,17 @@ function adminHeaders(): HeadersInit {
   return key ? { "X-Admin-Key": key } : {};
 }
 
-export async function fetchHealth(): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
-  return handleJson<HealthResponse>(res);
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal });
+  return handleJson<T>(res);
 }
 
-export async function fetchHotspots(params?: {
-  risk_level?: string;
-  start_date?: string;
-  end_date?: string;
-  protected_area?: string;
-}): Promise<HotspotListResponse> {
-  const query = new URLSearchParams();
-  if (params?.risk_level && params.risk_level !== "ALL") {
-    query.set("risk_level", params.risk_level);
-  }
-  if (params?.start_date) query.set("start_date", params.start_date);
-  if (params?.end_date) query.set("end_date", params.end_date);
-  if (params?.protected_area) query.set("protected_area", params.protected_area);
-
-  const qs = query.toString();
-  const res = await fetch(`${API_BASE}/api/v1/hotspots${qs ? `?${qs}` : ""}`, {
-    cache: "no-store",
-  });
-  return handleJson<HotspotListResponse>(res);
+async function adminPost<T>(path: string, body?: BodyInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { method: "POST", headers: adminHeaders(), body });
+  return handleJson<T>(res);
 }
 
-export async function ingestSampleFirms(): Promise<IngestSummaryResponse> {
-  const res = await fetch(
-    `${API_BASE}/api/v1/ingest/firms-csv?use_sample=true&generate_advisories=true`,
-    { method: "POST", headers: adminHeaders() }
-  );
-  return handleJson<IngestSummaryResponse>(res);
-}
-
-export async function ingestFirmsCsv(file: File): Promise<IngestSummaryResponse> {
-  const formData = new FormData();
-  formData.append("file", file);
-  const res = await fetch(
-    `${API_BASE}/api/v1/ingest/firms-csv?generate_advisories=true`,
-    {
-      method: "POST",
-      body: formData,
-      headers: adminHeaders(),
-    }
-  );
-  return handleJson<IngestSummaryResponse>(res);
-}
-
-export async function runRiskPrediction(
-  payload: PredictRequest
-): Promise<PredictResponse> {
+export async function runRiskPrediction(payload: PredictRequest): Promise<PredictResponse> {
   const res = await fetch(`${API_BASE}/api/v1/predict`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -287,17 +247,202 @@ export async function runRiskPrediction(
   return handleJson<PredictResponse>(res);
 }
 
-export async function regenerateAdvisory(hotspotId: number): Promise<AIAdvisory> {
-  const res = await fetch(`${API_BASE}/api/v1/advisories/generate/${hotspotId}`, {
-    method: "POST",
-    headers: adminHeaders(),
-  });
-  return handleJson<AIAdvisory>(res);
+// --------------------------------------------------------------------------- incidents
+
+export interface PriorityPart {
+  key: "model_score" | "protected_area" | "fire_power" | "detections";
+  input: number | boolean | null;
+  normalized: number;
+  points: number;
+  available: boolean;
 }
 
-export async function fetchProtectedAreas(): Promise<ProtectedAreasGeoJSON> {
-  const res = await fetch(`${API_BASE}/api/v1/layers/protected-areas`, {
+export interface Priority {
+  total: number;
+  parts: PriorityPart[];
+  formula: string;
+}
+
+export interface Incident {
+  id: number;
+  incident_date: string;
+  latitude: number;
+  longitude: number;
+  radius_km: number;
+  detection_count: number;
+  max_frp: number;
+  total_frp: number;
+  /** Chance that NASA detects fire in the same 0.25° cell tomorrow (0–1), or null. */
+  max_score: number | null;
+  risk_level: RiskLevel | null;
+  score_status: string;
+  protected_area_name: string | null;
+  satellites: string;
+  first_time_utc: string;
+  last_time_utc: string;
+  local_time: string;
+  priority_score: number;
+  priority_rank: number;
+  priority: Priority | null;
+  weather: WeatherObservation | null;
+  wind_toward_deg: number | null;
+  explanation: ScoreExplanation | null;
+  alert_status: string | null;
+  reports_count: number;
+  latest_report_kind: string | null;
+}
+
+export interface IncidentListResponse {
+  date: string | null;
+  latest_date: string | null;
+  total: number;
+  items: Incident[];
+}
+
+export interface DateCount {
+  date: string;
+  incidents: number;
+  detections: number;
+}
+
+export interface ImportRun {
+  id: number;
+  trigger: string;
+  source: string;
+  status: string;
+  message: string | null;
+  rows_read: number;
+  cambodia_rows: number;
+  inserted: number;
+  updated: number;
+  scored: number;
+  unscored: number;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface StatusResponse {
+  latest_data_date: string | null;
+  latest_detection_utc: string | null;
+  last_successful_import: ImportRun | null;
+  last_import: ImportRun | null;
+  stale: boolean;
+  live_import_enabled: boolean;
+  live_import_interval_hours: number;
+  model_loaded: boolean;
+  model_status: string;
+  score_meaning: string;
+  border_filter: string;
+  telegram_configured: boolean;
+  gemini_configured: boolean;
+  replay_available: boolean;
+  replay_busiest_day: string | null;
+  totals: Record<string, number>;
+}
+
+export interface ModelMetricsResponse {
+  metrics: {
+    model: string;
+    features: string[];
+    target?: string;
+    train_seasons?: number[];
+    test_season?: number;
+    test?: Record<string, number>;
+    sources?: string[];
+  } | null;
+  status: string;
+  detail: string;
+  estimator: string | null;
+  explanation_method: string | null;
+  score_meaning: string;
+}
+
+export const fetchStatus = (signal?: AbortSignal) => get<StatusResponse>("/api/v1/status", signal);
+
+export const fetchIncidentDates = (days = 7, signal?: AbortSignal) =>
+  get<DateCount[]>(`/api/v1/incidents/dates?days=${days}`, signal);
+
+export const fetchIncidents = (date?: string | null, signal?: AbortSignal) =>
+  get<IncidentListResponse>(`/api/v1/incidents?limit=500${date ? `&date=${date}` : ""}`, signal);
+
+export const fetchModelMetrics = () => get<ModelMetricsResponse>("/api/v1/model/metrics");
+
+// --------------------------------------------------------------------------- admin
+
+export interface ImportSummary {
+  run_id: number | null;
+  source: string;
+  rows_read: number;
+  cambodia_rows: number;
+  outside_cambodia_rows: number;
+  invalid_rows: number;
+  inserted: number;
+  duplicates_updated: number;
+  score_status_counts: Record<string, number>;
+  weather_cells_ok: number;
+  weather_cells_missing: number;
+  incidents: number;
+  dates: string[];
+  message: string | null;
+}
+
+export async function adminCheckKey(key: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/check`, { headers: { "X-Admin-Key": key }, cache: "no-store" });
+  if (res.ok) return true;
+  if (res.status === 401) return false;
+  await handleJson(res);
+  return false;
+}
+
+export const importLive = () => adminPost<ImportSummary>("/api/v1/admin/import/live");
+export const importReplay = () => adminPost<ImportSummary>("/api/v1/admin/import/replay");
+export const rescoreAll = () =>
+  adminPost<{ cells: number; score_status_counts: Record<string, number> }>("/api/v1/admin/rescore");
+
+export function importCsv(file: File): Promise<ImportSummary> {
+  const form = new FormData();
+  form.append("file", file);
+  return adminPost<ImportSummary>("/api/v1/admin/import/csv", form);
+}
+
+export async function fetchImportRuns(): Promise<ImportRun[]> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/import/runs?limit=20`, {
+    headers: adminHeaders(),
     cache: "no-store",
   });
-  return handleJson<ProtectedAreasGeoJSON>(res);
+  return handleJson<ImportRun[]>(res);
 }
+
+// --------------------------------------------------------------------------- alerts (Telegram)
+
+export type AlertStatus = "draft" | "approved" | "sent" | "failed" | "discarded";
+
+export interface Alert {
+  id: number;
+  incident_id: number | null;
+  status: AlertStatus;
+  summary_km: string;
+  summary_en: string;
+  actions_km: string[];
+  actions_en: string[];
+  message_text: string;
+  writer: string;
+  validation: Record<string, unknown> | null;
+  error: string | null;
+  created_at: string;
+  approved_at: string | null;
+  sent_at: string | null;
+}
+
+export async function fetchAlerts(limit = 30): Promise<Alert[]> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/alerts?limit=${limit}`, {
+    headers: adminHeaders(),
+    cache: "no-store",
+  });
+  return handleJson<Alert[]>(res);
+}
+
+export const draftAlert = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/incidents/${incidentId}/alerts`);
+export const approveAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/approve`);
+export const sendAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/send`);
+export const discardAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/discard`);

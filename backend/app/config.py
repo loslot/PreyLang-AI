@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
     open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
 
-    model_path: str = str(BASE_DIR / "models" / "wildfire_risk_model.pkl")
+    model_path: str = str(BASE_DIR / "models" / "preylangai_model.pkl")
     metrics_path: str = str(BASE_DIR / "models" / "metrics.json")
     requirements_model_path: str = str(BASE_DIR / "models" / "requirements_model.txt")
     protected_areas_path: str = str(BASE_DIR / "data" / "protected_areas.geojson")
@@ -37,9 +37,9 @@ class Settings(BaseSettings):
     firms_url_template: str = (
         "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{folder}/csv/{name}_SouthEast_Asia_7d.csv"
     )
-    firms_primary_source: str = "SUOMI_VIIRS_C2"  # S-NPP, the satellite the model was trained on
+    firms_primary_source: str = "J1_VIIRS_C2"  # NOAA-20, the satellite the model was trained on
     # Used only when the primary file has no Cambodia detections; always logged and shown in the UI.
-    firms_fallback_source: str = "J1_VIIRS_C2"  # NOAA-20. Empty string disables the fallback.
+    firms_fallback_source: str = "SUOMI_VIIRS_C2"  # S-NPP. Empty string disables the fallback.
     live_import_enabled: bool = True
     live_import_interval_hours: float = 3.0
 

@@ -192,8 +192,8 @@ async def _download(name: str) -> bytes:
 async def run_live_import(db: Session, trigger: str) -> ImportResult:
     """Download the NASA FIRMS 7-day South-East Asia VIIRS file and import Cambodia detections.
 
-    Uses S-NPP. If S-NPP has no detections in Cambodia and a fallback is configured, NOAA-20 is
-    used instead and the run message says so.
+    Uses NOAA-20 (the satellite the model was trained on). If it has no detections in Cambodia and
+    a fallback is configured (S-NPP by default), the fallback is used and the run message says so.
     """
     settings = get_settings()
     primary, fallback = settings.firms_primary_source, settings.firms_fallback_source.strip()

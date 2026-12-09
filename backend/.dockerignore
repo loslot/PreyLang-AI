@@ -1,0 +1,11 @@
+# Secrets and local state never go into the image (compose passes .env at runtime)
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+uploads/
+tests/

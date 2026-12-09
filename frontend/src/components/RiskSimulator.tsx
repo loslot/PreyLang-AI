@@ -2,27 +2,54 @@
 
 import { useState } from "react";
 import { Loader2, Play, Sliders, Sparkles } from "lucide-react";
-import { runRiskPrediction, type PredictResponse, type RiskLevel } from "@/lib/api";
+import { runRiskPrediction, type PredictResponse } from "@/lib/api";
 import WhyThisScore from "@/components/WhyThisScore";
+import { RiskBadge } from "@/components/ui/Risk";
 import { SCORE_MEANING } from "@/lib/scoreLabels";
+import { usePrefs } from "@/lib/prefs";
+
+// Khmer strings: NEEDS REVIEW BY A NATIVE SPEAKER before the final.
+const T = {
+  title: { km: "ម៉ាស៊ីនសាកល្បង «ចុះបើ»", en: "What-If Simulator" },
+  intro: {
+    km: "បង្ហាញពីរបៀបដែលគំរូឆ្លើយតបនឹងទិន្នន័យផ្សេងៗ។ លទ្ធផលមិនមែនជាការរកឃើញពិតទេ ហើយមិនត្រូវបានរក្សាទុកឡើយ។",
+    en: "Shows how the model responds to different inputs. Results are not real detections and are never saved.",
+  },
+  location: { km: "ទីតាំងឧទាហរណ៍", en: "Example location" },
+  temp: { km: "សីតុណ្ហភាពខ្ពស់បំផុត", en: "Max temperature" },
+  wind: { km: "ល្បឿនខ្យល់", en: "Wind speed" },
+  soil: { km: "សំណើមដី (0–7 សង់ទីម៉ែត្រ)", en: "Soil moisture (0–7 cm)" },
+  frp: { km: "ថាមពលភ្លើង (FRP)", en: "Fire radiative power (FRP)" },
+  rain: { km: "ទឹកភ្លៀង", en: "Rain" },
+  count: { km: "ចំនួនចំណុចភ្លើងក្នុងតំបន់", en: "Fire detections in the area" },
+  points: { km: "ចំណុច", en: "detections" },
+  ti4: { km: "កម្តៅដែលផ្កាយរណបវាស់បាន (I4)", en: "Satellite heat reading (I4)" },
+  run: { km: "ដំណើរការគំរូ", en: "Run the model" },
+  failed: { km: "មិនអាចដំណើរការគំរូបានទេ", en: "Prediction request failed" },
+  dryHeat: { km: "សន្ទស្សន៍ក្តៅស្ងួត", en: "Dry-heat index" },
+  area: { km: "តំបន់", en: "Area" },
+  outside: { km: "ក្រៅតំបន់ការពារ", en: "Outside protected areas" },
+  alertText: { km: "ឧទាហរណ៍អត្ថបទប្រកាសអាសន្ន", en: "Example alert text" },
+  template: { km: "គំរូអត្ថបទ", en: "template" },
+  model: { km: "គំរូ", en: "Model" },
+  ready: { km: "រួចរាល់សម្រាប់សាកល្បង", en: "Ready to simulate" },
+  readyHint: {
+    km: "រំកិលរបារ ហើយដំណើរការគំរូ ដើម្បីមើលពីរបៀបដែលពិន្ទុប្រែប្រួល។",
+    en: "Move the sliders and run the model to see how its score responds.",
+  },
+};
 
 // Example locations. The protected area is looked up by the server from the real ODC map.
 const PRESET_LOCATIONS = [
-  { label: "Prey Lang area", lat: 13.18, lon: 105.45 },
-  { label: "Kulen Promtep area", lat: 14.08, lon: 104.58 },
-  { label: "Keo Seima area", lat: 12.29, lon: 106.95 },
-  { label: "Cardamom area", lat: 11.79, lon: 103.48 },
-  { label: "Virachey area", lat: 14.29, lon: 107.01 },
+  { label: { km: "តំបន់ព្រៃឡង់", en: "Prey Lang area" }, lat: 13.18, lon: 105.45 },
+  { label: { km: "តំបន់គូលែនព្រហ្មទេព", en: "Kulen Promtep area" }, lat: 14.08, lon: 104.58 },
+  { label: { km: "តំបន់កែវសីមា", en: "Keo Seima area" }, lat: 12.29, lon: 106.95 },
+  { label: { km: "តំបន់ជួរភ្នំក្រវាញ", en: "Cardamom area" }, lat: 11.79, lon: 103.48 },
+  { label: { km: "តំបន់វីរៈជ័យ", en: "Virachey area" }, lat: 14.29, lon: 107.01 },
 ];
 
-const LEVEL_STYLES: Record<RiskLevel, string> = {
-  LOW: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  MEDIUM: "border-amber-500/40 bg-amber-500/15 text-amber-300",
-  HIGH: "border-orange-500/40 bg-orange-500/15 text-orange-300",
-  CRITICAL: "border-red-500/40 bg-red-500/15 text-red-300",
-};
-
 export default function RiskSimulator() {
+  const { t } = usePrefs();
   const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
   const [tempMaxC, setTempMaxC] = useState(38.0);
   const [windSpeedKmh, setWindSpeedKmh] = useState(24.0);
@@ -58,25 +85,22 @@ export default function RiskSimulator() {
       });
       setResult(response);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Prediction request failed");
+      setError(err instanceof Error ? err.message : t(T.failed));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <section className="rounded-lg border border-line bg-canopy p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised text-signal">
             <Sliders className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-white">What-If Simulator</h2>
-            <p className="text-xs text-slate-400">
-              Shows how the model responds to different inputs. Results are not real detections and
-              are never saved.
-            </p>
+            <h2 className="text-base font-semibold text-mist">{t(T.title)}</h2>
+            <p className="text-sm text-moss">{t(T.intro)}</p>
           </div>
         </div>
       </div>
@@ -85,17 +109,17 @@ export default function RiskSimulator() {
         {/* Controls */}
         <div className="space-y-4 lg:col-span-6">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Example location
+            <label className="mb-1.5 block text-sm font-medium text-mist">
+              {t(T.location)}
             </label>
             <select
               value={selectedPresetIdx}
               onChange={(e) => setSelectedPresetIdx(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
+              className="w-full rounded-lg border border-line bg-night px-3 py-2 text-sm text-mist "
             >
               {PRESET_LOCATIONS.map((loc, idx) => (
-                <option key={loc.label} value={idx}>
-                  {loc.label} ({loc.lat}°N, {loc.lon}°E)
+                <option key={loc.label.en} value={idx}>
+                  {t(loc.label)} ({loc.lat}°N, {loc.lon}°E)
                 </option>
               ))}
             </select>
@@ -103,8 +127,8 @@ export default function RiskSimulator() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Max Temperature</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.temp)}</span>
                 <span className="font-semibold text-rose-300">{tempMaxC.toFixed(1)} °C</span>
               </div>
               <input
@@ -119,9 +143,9 @@ export default function RiskSimulator() {
             </div>
 
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Wind Speed</span>
-                <span className="font-semibold text-sky-300">{windSpeedKmh.toFixed(1)} km/h</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.wind)}</span>
+                <span className="font-semibold text-mist">{windSpeedKmh.toFixed(1)} km/h</span>
               </div>
               <input
                 type="range"
@@ -130,13 +154,13 @@ export default function RiskSimulator() {
                 step={1}
                 value={windSpeedKmh}
                 onChange={(e) => setWindSpeedKmh(Number(e.target.value))}
-                className="mt-1.5 w-full accent-sky-500"
+                className="mt-1.5 w-full accent-[#A8E6A1]"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Soil Moisture (0–7 cm)</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.soil)}</span>
                 <span className="font-semibold text-cyan-300">{soilMoisture.toFixed(2)} m³/m³</span>
               </div>
               <input
@@ -151,9 +175,9 @@ export default function RiskSimulator() {
             </div>
 
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Fire Radiative Power (FRP)</span>
-                <span className="font-semibold text-amber-300">{maxFrp.toFixed(0)} MW</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.frp)}</span>
+                <span className="font-semibold text-signal">{maxFrp.toFixed(0)} MW</span>
               </div>
               <input
                 type="range"
@@ -162,13 +186,13 @@ export default function RiskSimulator() {
                 step={5}
                 value={maxFrp}
                 onChange={(e) => setMaxFrp(Number(e.target.value))}
-                className="mt-1.5 w-full accent-amber-500"
+                className="mt-1.5 w-full accent-[#A8E6A1]"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Precipitation</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.rain)}</span>
                 <span className="font-semibold text-indigo-300">{precipMm.toFixed(1)} mm</span>
               </div>
               <input
@@ -183,9 +207,9 @@ export default function RiskSimulator() {
             </div>
 
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-300">Cluster Fire Count</span>
-                <span className="font-semibold text-orange-300">{fireCount} hotspots</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-mist">{t(T.count)}</span>
+                <span className="font-semibold text-mist">{fireCount} {t(T.points)}</span>
               </div>
               <input
                 type="range"
@@ -194,15 +218,15 @@ export default function RiskSimulator() {
                 step={1}
                 value={fireCount}
                 onChange={(e) => setFireCount(Number(e.target.value))}
-                className="mt-1.5 w-full accent-orange-500"
+                className="mt-1.5 w-full accent-[#A8E6A1]"
               />
             </div>
           </div>
 
           <div>
-            <div className="flex justify-between text-xs">
-              <span className="text-slate-300">Brightness Temperature (TI4)</span>
-              <span className="font-semibold text-slate-200">{brightTi4.toFixed(0)} K</span>
+            <div className="flex justify-between text-sm">
+              <span className="text-mist">{t(T.ti4)}</span>
+              <span className="font-semibold text-mist">{brightTi4.toFixed(0)} K</span>
             </div>
             <input
               type="range"
@@ -211,88 +235,79 @@ export default function RiskSimulator() {
               step={1}
               value={brightTi4}
               onChange={(e) => setBrightTi4(Number(e.target.value))}
-              className="mt-1.5 w-full accent-amber-400"
+              className="mt-1.5 w-full accent-[#A8E6A1]"
             />
           </div>
 
           <button
             onClick={handleSimulate}
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-signal px-4 py-3 text-base font-semibold text-night surface disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Play className="h-4 w-4" />
             )}
-            Run the model
+            {t(T.run)}
           </button>
 
           {error && (
-            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <div className="rounded-lg border border-line bg-night px-3 py-2 text-sm text-mist">
               {error}
             </div>
           )}
         </div>
 
         {/* Output */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 lg:col-span-6">
+        <div className="rounded-lg border border-line bg-night p-4 lg:col-span-6">
           {result ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs text-slate-400">
-                    {SCORE_MEANING.km}
-                    <span className="block">{SCORE_MEANING.en}</span>
+                  <div className="text-sm text-moss">
+                    {t(SCORE_MEANING)}
                   </div>
                   <div className="mt-0.5 flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-white">
+                    <span className="font-mono text-3xl font-medium text-mist">
                       {Math.round(result.risk_score * 100)}%
                     </span>
-                    <span className="text-xs text-slate-400">
-                      Dry Heat Index: {Math.round(result.dry_heat_index * 100)}/100
+                    <span className="text-sm text-moss">
+                      {t(T.dryHeat)}: {Math.round(result.dry_heat_index * 100)}/100
                     </span>
                   </div>
                 </div>
-                <span
-                  className={`rounded-full border px-3 py-1 text-xs font-bold ${
-                    LEVEL_STYLES[result.risk_level]
-                  }`}
-                >
-                  {result.risk_level}
-                </span>
+                <RiskBadge level={result.risk_level} size="md" />
               </div>
 
-              <div className="text-xs text-slate-400">
-                Area: {result.protected_area_name ?? "Outside protected areas"}
+              <div className="text-sm text-moss">
+                {t(T.area)}: {result.protected_area_name ?? t(T.outside)}
               </div>
 
               <WhyThisScore explanation={result.explanation} />
 
               {result.advisory && (
-                <div className="space-y-2.5 border-t border-slate-800 pt-3">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <div className="space-y-2.5 border-t border-line pt-3">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-signal">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Example alert text ({result.advisory.model_used.startsWith("template") ? "template" : "Gemini"})
+                    {t(T.alertText)} ({result.advisory.model_used.startsWith("template") ? t(T.template) : "Gemini"})
                   </div>
-                  <p className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs leading-relaxed text-slate-100">
+                  <p className="rounded-lg border border-line bg-canopy p-3 text-sm leading-relaxed text-mist">
                     {result.advisory.alert_khmer}
                   </p>
-                  <p className="text-xs leading-relaxed text-slate-400">
+                  <p className="text-sm leading-relaxed text-moss">
                     {result.advisory.alert_english}
                   </p>
                 </div>
               )}
 
-              <div className="text-[11px] text-slate-500">Model: {result.model_backend}</div>
+              <div className="text-sm text-moss">{t(T.model)}: {result.model_backend}</div>
             </div>
           ) : (
-            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center text-slate-400">
-              <Sliders className="mb-2 h-8 w-8 text-slate-600" />
-              <p className="text-sm font-medium text-slate-300">Ready to Simulate</p>
-              <p className="mt-1 max-w-xs text-xs">
-                Move the sliders and run the model to see how its score responds.
-              </p>
+            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center text-moss">
+              <Sliders className="mb-2 h-8 w-8 text-moss" />
+              <p className="text-sm font-medium text-mist">{t(T.ready)}</p>
+              <p className="mt-1 max-w-xs text-sm">{t(T.readyHint)}</p>
             </div>
           )}
         </div>

@@ -217,13 +217,13 @@ def test_live_import_falls_back_and_says_so(client, monkeypatch, tmp_dir):
 
     async def fake_download(name):
         calls.append(name)
-        return header_only if name == "SUOMI_VIIRS_C2" else fixture.read_bytes()
+        return header_only if name == "J1_VIIRS_C2" else fixture.read_bytes()
 
     monkeypatch.setattr(import_service, "_download", fake_download)
     r = client.post("/api/v1/admin/import/live", headers=ADMIN)
     assert r.status_code == 200, r.text
-    assert calls == ["SUOMI_VIIRS_C2", "J1_VIIRS_C2"]
-    assert "used NOAA-20" in r.json()["message"] and "NOAA-20" in r.json()["source"]
+    assert calls == ["J1_VIIRS_C2", "SUOMI_VIIRS_C2"]
+    assert "used S-NPP" in r.json()["message"] and "S-NPP" in r.json()["source"]
 
 
 def test_live_import_failure_is_logged(client, monkeypatch):

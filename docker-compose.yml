@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: cambodia_wildfire
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,13 +26,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Secrets (ADMIN_API_KEY, TELEGRAM_*, GEMINI_API_KEY) come from backend/.env at runtime;
+    # they are never copied into the image (see backend/.dockerignore).
+    env_file:
+      - ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/cambodia_wildfire
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      MODEL_PATH: models/preylangai_model.pkl
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
 
   frontend:
     build:
@@ -51,3 +57,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# The model artifact (models/wildfire_risk_model.pkl + metrics.json) is copied as-is.
+# The model artifact (models/preylangai_model.pkl + metrics.json) is copied as-is.
 # It is never trained or overwritten during the build.
 # Database migrations run automatically at application startup (alembic upgrade head).
 

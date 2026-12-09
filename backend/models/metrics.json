@@ -1,5 +1,6 @@
 {
-  "model": "Logistic Regression",
+  "model": "XGBoost",
+  "satellite": "NOAA-20",
   "features": [
     "fire_count",
     "max_frp",
@@ -21,20 +22,20 @@
   ],
   "test_season": 2025,
   "test": {
-    "Accuracy": 0.6933569083101794,
-    "Precision": 0.7018231854145167,
-    "Recall": 0.9513195933973702,
-    "F1": 0.8077440810832212,
-    "ROC-AUC": 0.7397670430605352,
-    "PR-AUC": 0.8614756940566445,
-    "Brier (low=good)": 0.18639903032482882
+    "Accuracy": 0.7073276128156059,
+    "Precision": 0.7300391461703227,
+    "Recall": 0.9010027347310848,
+    "F1": 0.8065608551960505,
+    "ROC-AUC": 0.7441983413098503,
+    "PR-AUC": 0.8613427500028398,
+    "Brier (low=good)": 0.18461745086886433
   },
   "pr_auc_gain_vs_rule_95": [
-    0.014941043967831618,
-    0.022160762467218226
+    0.017999028084522632,
+    0.02793127478131762
   ],
   "sources": [
-    "NASA FIRMS VIIRS S-NPP",
+    "NASA FIRMS VIIRS NOAA-20",
     "Open-Meteo",
     "Open Development Cambodia"
   ]
