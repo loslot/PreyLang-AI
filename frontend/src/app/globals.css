@@ -45,6 +45,13 @@ body {
 :lang(km) {
   line-height: 1.75;
 }
+/* Utility classes that tighten lines must not squeeze Khmer stacked vowels and subscripts. */
+.leading-tight:lang(km),
+.leading-snug:lang(km),
+.leading-none:lang(km):not(.font-mono),
+.map-label:lang(km) {
+  line-height: 1.7;
+}
 :lang(km) .label-caps {
   text-transform: none;
   letter-spacing: 0;

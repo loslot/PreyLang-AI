@@ -1,6 +1,7 @@
 "use client";
 
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import { WindParticles } from "./WindParticles";
 import { useEffect, useRef, useState } from "react";
 import type { Incident } from "@/lib/api";
 import { DUR, usePrefs } from "@/lib/prefs";
@@ -504,6 +505,10 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     };
   }, [reduceMotion, ready]);
 
+  // Wind particles only when Open-Meteo gave a real direction for the selected fire.
+  const selectedInc = selectedId === null ? null : incidents.find((i) => i.id === selectedId) ?? null;
+  const windFor = selectedInc && selectedInc.wind_toward_deg !== null ? selectedInc : null;
+
   if (!webgl) {
     return (
       <div className="flex h-full items-center justify-center bg-canopy p-6 text-center text-moss">
@@ -522,6 +527,15 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
         >
           {t(S.basemapOffline)}
         </p>
+      )}
+      {ready && mapRef.current && windFor && (
+        <WindParticles
+          map={mapRef.current}
+          lon={windFor.longitude}
+          lat={windFor.latitude}
+          towardDeg={windFor.wind_toward_deg as number}
+          speedKmh={windFor.weather?.wind_speed_kmh ?? null}
+        />
       )}
     </div>
   );
