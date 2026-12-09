@@ -7,7 +7,7 @@ import { DUR, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
 
-const CAMBODIA_BOUNDS: [number, number, number, number] = [102.3, 10.35, 107.65, 14.7];
+export const CAMBODIA_BOUNDS: [number, number, number, number] = [102.3, 10.35, 107.65, 14.7];
 
 const BASEMAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
@@ -76,7 +76,7 @@ const LABEL_LAYERS: maplibregl.LayerSpecification[] = [
 
 const BASEMAP_LAYER_IDS = [...BASEMAP_LAYERS, ...LABEL_LAYERS].map((l) => l.id);
 
-const RISK_COLOR: maplibregl.ExpressionSpecification = [
+export const RISK_COLOR: maplibregl.ExpressionSpecification = [
   "match",
   ["get", "risk"],
   "CRITICAL", "#FF5147",
@@ -96,7 +96,7 @@ function graticule(): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
-const STYLE: StyleSpecification = {
+export const STYLE: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
@@ -215,7 +215,7 @@ const STYLE: StyleSpecification = {
 };
 
 /** cubic-bezier(0.22, 1, 0.36, 1) for MapLibre camera easing. */
-function forestEase(t: number): number {
+export function forestEase(t: number): number {
   const [x1, y1, x2, y2] = [0.22, 1, 0.36, 1];
   const bez = (a: number, b: number, u: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u ** 2 * (1 - u) + u ** 3;
   let lo = 0;

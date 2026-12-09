@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     # Telegram (alerts are only sent after an admin approves them)
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    # Public channel link shown to users (e.g. https://t.me/your_channel). Empty = not shown.
+    telegram_public_url: str = ""
 
     # Field reports
     upload_dir: str = str(BASE_DIR / "uploads")

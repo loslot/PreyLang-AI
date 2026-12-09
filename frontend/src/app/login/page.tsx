@@ -7,7 +7,7 @@ import { Suspense, useState } from "react";
 import { login } from "@/lib/api";
 import { safeNext } from "@/lib/auth";
 import { usePrefs } from "@/lib/prefs";
-import { LangSwitch, Logo } from "@/components/ui/TopBar";
+import { AuthFrame } from "@/components/auth/AuthFrame";
 import { PasswordField } from "@/components/auth/PasswordField";
 
 const T = {
@@ -76,23 +76,11 @@ function LoginForm() {
 export default function LoginPage() {
   const { t } = usePrefs();
   return (
-    <div className="grid min-h-dvh bg-night md:grid-cols-[minmax(0,1fr)_480px]">
-      <div className="grid-lines relative hidden border-r border-line md:block" aria-hidden />
-      <main className="flex flex-col px-6 py-6 sm:px-10">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <Logo className="h-7 w-7" />
-            <span className="font-semibold text-mist" lang="en">PreyLang-AI</span>
-          </Link>
-          <LangSwitch />
-        </div>
-        <div className="my-auto w-full max-w-sm self-center py-10">
-          <h1 className="mb-6 text-2xl font-semibold text-mist">{t(T.title)}</h1>
-          <Suspense>
-            <LoginForm />
-          </Suspense>
-        </div>
-      </main>
-    </div>
+    <AuthFrame>
+      <h1 className="mb-6 text-2xl font-semibold text-mist">{t(T.title)}</h1>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </AuthFrame>
   );
 }

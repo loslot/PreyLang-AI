@@ -579,6 +579,8 @@ export interface Freshness {
   stale: boolean;
   model_loaded: boolean;
   score_meaning: string;
+  /** Public Telegram channel (https://t.me/...), or null when not set up. */
+  telegram_channel_url: string | null;
 }
 
 export interface FireCell {

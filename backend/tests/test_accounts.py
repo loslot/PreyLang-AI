@@ -344,3 +344,14 @@ def test_excel_export_is_filtered_and_safe(client, scored):
     for row in ws.iter_rows():
         for cell in row:
             assert cell.data_type != "f"  # no formulas anywhere
+
+
+def test_public_telegram_link_only_when_valid(anon, monkeypatch):
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "telegram_public_url", "")
+    assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] is None
+    monkeypatch.setattr(s, "telegram_public_url", "javascript:alert(1)")
+    assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] is None
+    monkeypatch.setattr(s, "telegram_public_url", "https://t.me/preylang_alerts")
+    assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] == "https://t.me/preylang_alerts"

@@ -222,3 +222,14 @@ html[data-reduce-motion="true"] *::after {
 [data-zoom-tier="1"] .map-label[data-tier="2"] {
   display: none;
 }
+
+/* "You are here": drawn only in this browser, never sent anywhere. */
+.here-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-mist);
+  border: 3px solid var(--color-night);
+  box-shadow: 0 0 0 2px var(--color-mist);
+}

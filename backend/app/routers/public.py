@@ -37,7 +37,13 @@ def _freshness(db: Session) -> Dict[str, Any]:
              .filter(WildfireHotspot.acq_date == latest, WildfireHotspot.confidence != "simulated").scalar())
         latest_time = f"{latest.isoformat()} {t[:2]}:{t[2:]} UTC" if t else None
     return {"latest_date": latest, "latest_detection_utc": latest_time, "last_import_finished_at": finished,
-            "stale": stale, "model_loaded": ml_service.is_model_loaded, "score_meaning": SCORE_MEANING}
+            "stale": stale, "model_loaded": ml_service.is_model_loaded, "score_meaning": SCORE_MEANING,
+            "telegram_channel_url": _public_link(settings.telegram_public_url)}
+
+
+def _public_link(url: str) -> Optional[str]:
+    url = url.strip()
+    return url if url.startswith("https://t.me/") else None
 
 
 def cells_for(db: Session, day: date) -> List[Dict[str, Any]]:
