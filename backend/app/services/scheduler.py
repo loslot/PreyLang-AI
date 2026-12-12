@@ -6,7 +6,8 @@ from datetime import datetime, timedelta, timezone
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.models import ImportRun
+from app.models import Alert, ImportRun
+from app.services.alert_service import KH_TZ, create_daily_bulletin_draft
 from app.services.import_service import run_live_import
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ async def live_import_loop(first_delay_s: float = 20.0) -> None:
                 continue
             result = await run_live_import(db, trigger="schedule")
             logger.info("Scheduled import ok: %d new, %d updated", result.inserted, result.updated)
+            _maybe_draft_daily_bulletin(db)
         except Exception as exc:  # noqa: BLE001  (logged in import_runs; keep the loop alive)
             logger.warning("Scheduled import failed: %s", exc)
         finally:
@@ -37,4 +39,23 @@ def _recent_run(db, hours: float) -> bool:
             .filter(ImportRun.trigger == "schedule", ImportRun.started_at >= since,
                     ImportRun.status.in_(("ok", "running")))
             .first() is not None)
+
+
+def _maybe_draft_daily_bulletin(db) -> None:
+    """After 07:00 Cambodia time, ensure today's daily bulletin DRAFT exists (never sends automatically)."""
+    now_ict = datetime.now(KH_TZ)
+    if now_ict.hour < 7:
+        return
+    today_ict = now_ict.date()
+    exists = (
+        db.query(Alert.id)
+        .filter(Alert.kind == "daily", Alert.bulletin_date == today_ict, Alert.status != "discarded")
+        .first()
+    )
+    if exists:
+        return
+    draft = create_daily_bulletin_draft(db)
+    db.add(draft)
+    db.commit()
+    logger.info("Created daily news bulletin draft #%d for %s", draft.id, today_ict)
 

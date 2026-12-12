@@ -185,6 +185,8 @@ class Alert(Base):
     incident_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="incident", server_default="incident")
+    bulletin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", index=True)
     summary_km: Mapped[str] = mapped_column(Text, nullable=False)
     summary_en: Mapped[str] = mapped_column(Text, nullable=False)
@@ -319,3 +321,34 @@ class AuditEvent(Base):
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     incident_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     detail: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+
+
+# --------------------------------------------------------------------------- Telegram bot
+
+
+class TelegramSubscriber(Base):
+    """Private bot subscriber. Stores ONLY Telegram user ID, language, and subscriptions."""
+
+    __tablename__ = "telegram_subscribers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_user_id: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, index=True)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="km", server_default="km")
+    subscriptions: Mapped[List[str]] = mapped_column(JSON_VARIANT, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class TelegramQuestionLog(Base):
+    """Anonymous bot question & reply status log for /admin monitoring (no personal data)."""
+
+    __tablename__ = "telegram_question_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="km")
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # command | question | location
+    question_text: Mapped[str] = mapped_column(String(240), nullable=False)
+    writer: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # ok | fallback | failed
+    error_reason: Mapped[Optional[str]] = mapped_column(String(240), nullable=True)

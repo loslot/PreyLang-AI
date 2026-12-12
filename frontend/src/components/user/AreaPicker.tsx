@@ -21,24 +21,24 @@ export function AreaPicker({ available, value, onChange, max = 20 }: {
   return (
     <div className="flex min-h-0 flex-col gap-2">
       <label className="relative flex items-center">
-        <Search aria-hidden className="pointer-events-none absolute left-3 h-4 w-4 text-moss" />
+        <Search aria-hidden className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
         <span className="sr-only">{t(U.searchAreas)}</span>
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t(U.searchAreas)}
-          className="min-h-11 w-full rounded-md border border-line bg-night pl-9 pr-3 text-sm text-mist placeholder:text-moss/70"
+          className="min-h-11 w-full rounded-md border border-edge bg-bg pl-9 pr-3 text-sm text-text placeholder:text-muted/70"
         />
       </label>
-      <p className="text-xs text-moss">
-        <span className="font-mono text-mist">{value.length}</span> {t(U.chosen)} · max {max}
+      <p className="text-[13px] text-muted">
+        <span className="font-mono text-text">{value.length}</span> {t(U.chosen)} · max {max}
       </p>
-      <ul className="scroll-quiet min-h-0 flex-1 overflow-y-auto rounded-md border border-line" role="group" aria-label={t(U.follow)}>
+      <ul className="scroll-quiet min-h-0 flex-1 overflow-y-auto rounded-md border border-edge" role="group" aria-label={t(U.follow)}>
         {list.map((a) => {
           const on = value.includes(a);
           return (
-            <li key={a} className="border-b border-line/60 last:border-0">
+            <li key={a} className="border-b border-edge/60 last:border-0">
               <button
                 type="button"
                 role="checkbox"
@@ -48,11 +48,11 @@ export function AreaPicker({ available, value, onChange, max = 20 }: {
               >
                 <span
                   aria-hidden
-                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-signal bg-signal text-night" : "border-line"}`}
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-accent bg-accent text-bg" : "border-edge"}`}
                 >
                   {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                 </span>
-                <span className={on ? "text-mist" : "text-moss"}>{a}</span>
+                <span className={on ? "text-text" : "text-muted"}>{a}</span>
               </button>
             </li>
           );

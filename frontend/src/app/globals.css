@@ -1,25 +1,30 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-/* "Mission control for a living forest". Risk colours are used ONLY for risk.
-   night = background, canopy = surface, raised = raised surface, line = hairlines,
-   mist = text, moss = muted text, signal = action. */
+/* "Calm night observatory". Fire is the only warm colour: fire-* is used ONLY for fire / risk,
+   never for buttons or decoration. accent = buttons, links, focus. */
 @theme {
-  --color-night: #050b0a;
-  --color-canopy: #0c1715;
-  --color-raised: #13231f;
-  --color-line: #21403a;
-  --color-mist: #eaf6f0;
-  --color-moss: #94aea4;
-  --color-signal: #5eead4;
+  --color-bg: #07090c;
+  --color-panel: #0d1117;
+  --color-raised: #141a22;
+  --color-edge: #232b36;
+  --color-text: #f2f4f7;
+  --color-muted: #a3adba;
+  --color-faint: #6b7686;
+  --color-accent: #7dd3fc;
+  --color-success: #4ade80;
 
-  --color-risk-low: #7fb7a3;
-  --color-risk-medium: #f2c14e;
-  --color-risk-high: #f58a3c;
-  --color-risk-critical: #ff5147;
+  --color-fire-low: #fcd34d;
+  --color-fire-medium: #fb923c;
+  --color-fire-high: #f97316;
+  --color-fire-critical: #ef4444;
 
-  --font-sans: var(--font-kantumruy), "Noto Sans Khmer", system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: var(--font-inter), var(--font-kantumruy), system-ui, sans-serif;
+  --font-khmer: var(--font-kantumruy), "Noto Sans Khmer", sans-serif;
+  --font-mono: var(--font-jetbrains), var(--font-kantumruy), ui-monospace, "SFMono-Regular", monospace;
+
+  --radius-card: 12px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
 
   --ease-forest: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -29,21 +34,34 @@
 }
 
 html {
-  background: var(--color-night);
-  color: var(--color-mist);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   font-family: var(--font-sans);
+  font-size: 16px;
   line-height: 1.6;
   letter-spacing: 0;
+}
+/* Khmer: Kantumruy Pro first (Inter has no Khmer glyphs), line-height 1.7, never letter-spacing. */
+:lang(km) body,
+:lang(km) {
+  font-family: var(--font-kantumruy), var(--font-inter), "Noto Sans Khmer", sans-serif;
+}
+.font-mono,
+.tabular,
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Khmer script needs extra room above and below; never add letter-spacing or uppercase. */
 :lang(km) {
-  line-height: 1.75;
+  line-height: 1.7;
+  letter-spacing: 0 !important;
 }
 /* Utility classes that tighten lines must not squeeze Khmer stacked vowels and subscripts. */
 .leading-tight:lang(km),
@@ -55,23 +73,23 @@ body {
 :lang(km) .label-caps {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Small instrument labels (English only gets caps). */
 .label-caps {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-moss);
+  color: var(--color-muted);
 }
 
 /* Thin instrument grid behind panels: lines, not gradients. */
 .grid-lines {
   background-image:
-    linear-gradient(to right, rgb(33 64 58 / 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(33 64 58 / 0.35) 1px, transparent 1px);
+    linear-gradient(to right, rgb(35 43 54 / 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(35 43 54 / 0.45) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -84,7 +102,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-signal);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -101,7 +119,7 @@ body {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--color-mist);
+  background: var(--color-text);
   opacity: 0;
   transition: opacity 150ms var(--ease-forest);
   pointer-events: none;
@@ -133,33 +151,33 @@ html[data-reduce-motion="true"] *::after {
 
 .scroll-quiet {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+  scrollbar-color: var(--color-edge) transparent;
 }
 
 /* Map chrome in the forest palette */
 .maplibregl-map {
   font-family: var(--font-sans);
-  background: var(--color-night);
+  background: var(--color-bg);
 }
 .maplibregl-ctrl-attrib {
-  background: rgb(5 11 10 / 0.85) !important;
-  color: var(--color-moss);
-  font-size: 11px;
+  background: rgb(7 9 12 / 0.85) !important;
+  color: var(--color-muted);
+  font-size: 13px;
 }
 .maplibregl-ctrl-attrib a,
 .maplibregl-ctrl-attrib-inner {
-  color: var(--color-moss) !important;
+  color: var(--color-muted) !important;
 }
 .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
 .maplibregl-ctrl-group {
-  background: var(--color-canopy) !important;
-  border: 1px solid var(--color-line);
+  background: var(--color-panel) !important;
+  border: 1px solid var(--color-edge);
   box-shadow: none !important;
 }
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid var(--color-line) !important;
+  border-top: 1px solid var(--color-edge) !important;
 }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(0.9);
@@ -172,9 +190,9 @@ html[data-reduce-motion="true"] *::after {
   height: 24px;
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--color-night);
-  border: 1px solid var(--color-mist);
-  color: var(--color-mist);
+  background: var(--color-bg);
+  border: 1px solid var(--color-text);
+  color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 500;
@@ -185,15 +203,15 @@ html[data-reduce-motion="true"] *::after {
   opacity: 0.3;
 }
 .rank-tag[data-selected="true"] {
-  background: var(--color-signal);
-  border-color: var(--color-signal);
-  color: var(--color-night);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg);
 }
 
 .no-data-hatch {
   background-image: repeating-linear-gradient(
     135deg,
-    var(--color-line) 0 2px,
+    var(--color-edge) 0 2px,
     transparent 2px 6px
   );
 }
@@ -203,7 +221,7 @@ html[data-reduce-motion="true"] *::after {
   pointer-events: none;
   white-space: nowrap;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
   color: #ffffff;
@@ -236,9 +254,9 @@ html[data-reduce-motion="true"] *::after {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: var(--color-mist);
-  border: 3px solid var(--color-night);
-  box-shadow: 0 0 0 2px var(--color-mist);
+  background: var(--color-text);
+  border: 3px solid var(--color-bg);
+  box-shadow: 0 0 0 2px var(--color-text);
 }
 
 /* Globe intro: no place labels while Earth is far away. */
@@ -253,3 +271,38 @@ html[data-reduce-motion="true"] *::after {
 /* Bottom sheet: transform only. */
 .sheet { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
 [data-reduce-motion="true"] .sheet { transition: none; }
+
+/* Fire detail popup */
+.fire-popup .maplibregl-popup-content {
+  background: var(--color-panel);
+  color: var(--color-text);
+  border: 1px solid var(--color-edge);
+  border-radius: 12px;
+  padding: 14px 16px 12px;
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-sans);
+}
+.fire-popup .maplibregl-popup-tip { border-top-color: var(--color-edge) !important; border-bottom-color: var(--color-edge) !important; }
+.fire-popup .maplibregl-popup-close-button { color: var(--color-muted); font-size: 20px; width: 32px; height: 32px; right: 2px; top: 2px; }
+.fp dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+.fp dt { color: var(--color-muted); }
+.fp dd { margin: 0; color: var(--color-text); }
+.fp .faint, .fp-src { color: var(--color-faint); font-size: 13px; }
+.fp-src { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--color-edge); }
+.fp:lang(km) dl { line-height: 1.7; }
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib, .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { font-size: 13px; }
+
+/* Time slider track: accent thumb (an action), not a fire colour. */
+.time-range { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.time-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9999px; background: var(--color-edge); }
+.time-range::-moz-range-track { height: 4px; border-radius: 9999px; background: var(--color-edge); }
+.time-range::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -7px; width: 18px; height: 18px; border-radius: 9999px; background: var(--color-accent); border: 3px solid var(--color-panel); }
+.time-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 9999px; background: var(--color-accent); border: 3px solid var(--color-panel); }
+
+/* LIVE dot: opacity only. */
+@keyframes live-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.live-dot { animation: live-blink 2s ease-in-out infinite; }
+
+/* Bars draw once (transform only). */
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.bar-grow { transform-origin: left; animation: bar-grow 600ms var(--ease-forest) both; }

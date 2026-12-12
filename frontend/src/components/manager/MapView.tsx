@@ -32,7 +32,7 @@ const BASEMAP_LAYERS: maplibregl.LayerSpecification[] = [
     "source-layer": "transportation",
     minzoom: 7,
     filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
-    paint: { "line-color": "#F6CF65", "line-opacity": 0.55, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.6, 12, 2.2] },
+    paint: { "line-color": "#FCD34D", "line-opacity": 0.55, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.6, 12, 2.2] },
   },
   {
     id: "bm-admin",
@@ -80,11 +80,11 @@ const BASEMAP_LAYER_IDS = [...BASEMAP_LAYERS, ...LABEL_LAYERS].map((l) => l.id);
 export const RISK_COLOR: maplibregl.ExpressionSpecification = [
   "match",
   ["get", "risk"],
-  "CRITICAL", "#FF5147",
-  "HIGH", "#F58A3C",
-  "MEDIUM", "#F2C14E",
-  "LOW", "#7FB7A3",
-  "#94AEA4",
+  "CRITICAL", "#EF4444",
+  "HIGH", "#F97316",
+  "MEDIUM", "#FB923C",
+  "LOW", "#FCD34D",
+  "#A3ADBA",
 ];
 
 /** Thin instrument grid: a line every 0.5° over the region. */
@@ -123,23 +123,23 @@ export const STYLE: StyleSpecification = {
     grid: { type: "geojson", data: graticule() },
   },
   layers: [
-    { id: "bg", type: "background", paint: { "background-color": "#07100E" } },
+    { id: "bg", type: "background", paint: { "background-color": "#0D1117" } },
     ...BASEMAP_LAYERS,
     {
       id: "grid-lines",
       type: "line",
       source: "grid",
-      paint: { "line-color": "#5EEAD4", "line-opacity": ["case", ["get", "major"], 0.14, 0.06], "line-width": 0.6 },
+      paint: { "line-color": "#7DD3FC", "line-opacity": ["case", ["get", "major"], 0.14, 0.06], "line-width": 0.6 },
     },
-    { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": "#5EEAD4", "fill-opacity": 0.05 } },
+    { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": "#7DD3FC", "fill-opacity": 0.05 } },
     {
       id: "areas-line",
       type: "line",
       source: "areas",
-      paint: { "line-color": "#5EEAD4", "line-opacity": 0.55, "line-width": 0.9 },
+      paint: { "line-color": "#7DD3FC", "line-opacity": 0.55, "line-width": 0.9 },
     },
     {
-      id: "border-line",
+      id: "border-edge",
       type: "line",
       source: "border",
       paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": 1.6 },
@@ -153,7 +153,7 @@ export const STYLE: StyleSpecification = {
       paint: {
         "circle-radius": 8,
         "circle-color": "rgba(0,0,0,0)",
-        "circle-stroke-color": "#FF5147",
+        "circle-stroke-color": "#EF4444",
         "circle-stroke-width": 1.5,
         "circle-stroke-opacity": 0,
       },
@@ -178,7 +178,7 @@ export const STYLE: StyleSpecification = {
       paint: {
         "circle-color": RISK_COLOR,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["case", ["<=", ["get", "rank"], 5], 6, 4], 10, ["case", ["<=", ["get", "rank"], 5], 11, 8]],
-        "circle-stroke-color": "#050B0A",
+        "circle-stroke-color": "#07090C",
         "circle-stroke-width": 1.5,
         "circle-opacity": 0.95,
         "circle-stroke-opacity": 0.95,
@@ -194,7 +194,7 @@ export const STYLE: StyleSpecification = {
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 11, 10, 18],
         "circle-color": "rgba(0,0,0,0)",
-        "circle-stroke-color": "#5EEAD4",
+        "circle-stroke-color": "#7DD3FC",
         "circle-stroke-width": 1.5,
       },
     },
@@ -207,7 +207,7 @@ export const STYLE: StyleSpecification = {
       paint: {
         "circle-radius": 12,
         "circle-color": "rgba(0,0,0,0)",
-        "circle-stroke-color": "#5EEAD4",
+        "circle-stroke-color": "#7DD3FC",
         "circle-stroke-width": 1,
         "circle-stroke-opacity": 0,
       },
@@ -511,7 +511,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
 
   if (!webgl) {
     return (
-      <div className="flex h-full items-center justify-center bg-canopy p-6 text-center text-moss">
+      <div className="flex h-full items-center justify-center bg-panel p-6 text-center text-muted">
         <p className="max-w-xs">{t(S.noWebgl)}</p>
       </div>
     );
@@ -522,7 +522,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
       <div ref={container} className="h-full w-full" role="region" aria-label={t(S.map)} />
       {basemapDown && (
         <p
-          className="absolute rounded-md border border-line bg-night/90 px-3 py-1.5 text-sm text-moss"
+          className="absolute rounded-md border border-edge bg-bg/90 px-3 py-1.5 text-sm text-muted"
           style={{ left: padding.left + 12, top: 12 }}
         >
           {t(S.basemapOffline)}

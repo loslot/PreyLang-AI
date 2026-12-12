@@ -58,17 +58,17 @@ export default function ProfilePage() {
     }
   }
 
-  const input = "min-h-12 w-full rounded-md border border-line bg-night px-3 text-mist";
+  const input = "min-h-12 w-full rounded-md border border-edge bg-bg px-3 text-text";
   const btn = "surface inline-flex min-h-11 items-center gap-2 rounded-md px-5 text-sm font-medium disabled:opacity-60";
-  const msg = (m: Msg) => m && <p role={m.ok ? "status" : "alert"} className={`text-sm ${m.ok ? "text-signal" : "text-mist"}`}>{m.text}</p>;
+  const msg = (m: Msg) => m && <p role={m.ok ? "status" : "alert"} className={`text-sm ${m.ok ? "text-accent" : "text-text"}`}>{m.text}</p>;
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6 md:px-6">
-      <h1 className="text-2xl font-semibold text-mist">{t(T.title)}</h1>
-      <p className="mt-1 font-mono text-sm text-moss">{me?.email}</p>
+      <h1 className="text-2xl font-semibold text-text">{t(T.title)}</h1>
+      <p className="mt-1 font-mono text-sm text-muted">{me?.email}</p>
 
       <form
-        className="mt-6 flex flex-col gap-4 border-t border-line pt-6"
+        className="mt-6 flex flex-col gap-4 border-t border-edge pt-6"
         onSubmit={(e) => {
           e.preventDefault();
           run("name", async () => {
@@ -78,23 +78,23 @@ export default function ProfilePage() {
           }, setNameMsg);
         }}
       >
-        <label className="flex flex-col gap-1.5 text-sm text-moss">
+        <label className="flex flex-col gap-1.5 text-sm text-muted">
           {t(T.name)}
           <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={input} autoComplete="name" />
         </label>
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm text-moss">{t(T.language)}</legend>
+          <legend className="mb-1.5 text-sm text-muted">{t(T.language)}</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["km", "en"] as Lang[]).map((l) => (
-              <label key={l} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-md border px-3 ${lang === l ? "border-signal text-mist" : "border-line text-moss"}`}>
-                <input type="radio" name="lang" checked={lang === l} onChange={() => setLang(l)} className="accent-[#5EEAD4]" />
+              <label key={l} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-md border px-3 ${lang === l ? "border-accent text-text" : "border-edge text-muted"}`}>
+                <input type="radio" name="lang" checked={lang === l} onChange={() => setLang(l)} className="accent-[#7DD3FC]" />
                 <span lang={l}>{l === "km" ? "ខ្មែរ" : "English"}</span>
               </label>
             ))}
           </div>
         </fieldset>
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={busy === "name"} className={`${btn} bg-signal text-night`}>
+          <button type="submit" disabled={busy === "name"} className={`${btn} bg-accent text-bg`}>
             {busy === "name" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.save)}
           </button>
           {msg(nameMsg)}
@@ -102,7 +102,7 @@ export default function ProfilePage() {
       </form>
 
       <form
-        className="mt-8 flex flex-col gap-4 border-t border-line pt-6"
+        className="mt-8 flex flex-col gap-4 border-t border-edge pt-6"
         onSubmit={(e) => {
           e.preventDefault();
           run("pw", async () => {
@@ -113,11 +113,11 @@ export default function ProfilePage() {
           }, setPwMsg);
         }}
       >
-        <h2 className="text-lg font-semibold text-mist">{t(T.pwTitle)}</h2>
+        <h2 className="text-lg font-semibold text-text">{t(T.pwTitle)}</h2>
         <PasswordField id="cur" label={t(T.current)} value={cur} onChange={setCur} autoComplete="current-password" />
         <PasswordField id="new" label={t(T.newPw)} value={next} onChange={setNext} autoComplete="new-password" minLength={10} hint={t(T.pwHint)} />
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={busy === "pw" || next.length < 10} className={`${btn} border border-line text-mist`}>
+          <button type="submit" disabled={busy === "pw" || next.length < 10} className={`${btn} border border-edge text-text`}>
             {busy === "pw" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.pwTitle)}
           </button>
           {msg(pwMsg)}
@@ -125,7 +125,7 @@ export default function ProfilePage() {
       </form>
 
       <form
-        className="mt-8 flex flex-col gap-4 border-t border-line pt-6"
+        className="mt-8 flex flex-col gap-4 border-t border-edge pt-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (!window.confirm(t(T.confirm))) return;
@@ -135,11 +135,11 @@ export default function ProfilePage() {
           }, setDelMsg);
         }}
       >
-        <h2 className="text-lg font-semibold text-mist">{t(T.deleteTitle)}</h2>
-        <p className="text-sm text-moss">{t(T.deleteText)}</p>
+        <h2 className="text-lg font-semibold text-text">{t(T.deleteTitle)}</h2>
+        <p className="text-sm text-muted">{t(T.deleteText)}</p>
         <PasswordField id="del" label={t(T.current)} value={delPw} onChange={setDelPw} autoComplete="current-password" />
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={busy === "del" || !delPw} className={`${btn} border border-[#FF5147]/60 text-mist`}>
+          <button type="submit" disabled={busy === "del" || !delPw} className={`${btn} border border-[#EF4444]/60 text-text`}>
             {busy === "del" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.deleteBtn)}
           </button>
           {msg(delMsg)}

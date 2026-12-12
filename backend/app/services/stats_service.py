@@ -204,6 +204,8 @@ def summarize(db: Session, f: Filters, top_n: int = 10) -> Dict[str, Any]:
         "day_night": {"day": day_night.get("D", 0), "night": day_night.get("N", 0)},
         "timeline": timeline,
         "provinces_affected": len(prov),
+        "districts_affected": len(dist),
+        "communes_affected": len(comm),
         "top_provinces": _top(prov, frp_p, top_n),
         "top_districts": _strip(_top(dist, frp_d, top_n), dist_parent),
         "top_communes": _strip(_top(comm, frp_c, top_n), comm_parent),

@@ -38,16 +38,16 @@ export default function UsersPage() {
     <>
       <PageHeader title={t(A.users)} sub={data ? `${data.total}` : undefined}>
         <label className="relative flex items-center">
-          <Search aria-hidden className="pointer-events-none absolute left-3 h-4 w-4 text-moss" />
+          <Search aria-hidden className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
           <span className="sr-only">{t(A.search)}</span>
           <input type="search" className={`${INPUT} w-64 pl-9`} placeholder={lang === "km" ? "ឈ្មោះ ឬអ៊ីមែល" : "Name or email"} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </PageHeader>
-      {error && <p role="alert" className="px-6 pt-3 text-mist">{error}</p>}
+      {error && <p role="alert" className="px-6 pt-3 text-text">{error}</p>}
       <div className="overflow-x-auto md:px-6">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-moss">
-            <tr className="border-b border-line">
+          <thead className="text-muted">
+            <tr className="border-b border-edge">
               <th className="px-3 py-2 font-medium">{lang === "km" ? "ឈ្មោះ" : "Name"}</th>
               <th className="px-3 py-2 font-medium">{lang === "km" ? "អ៊ីមែល" : "Email"}</th>
               <th className="px-3 py-2 font-medium">{lang === "km" ? "តួនាទី" : "Role"}</th>
@@ -58,17 +58,17 @@ export default function UsersPage() {
           </thead>
           <tbody>
             {data?.items.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-moss">{lang === "km" ? "រកមិនឃើញ" : "No users found"}</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-muted">{lang === "km" ? "រកមិនឃើញ" : "No users found"}</td></tr>
             )}
             {data?.items.map((u) => {
               const self = u.id === me?.id;
               return (
-                <tr key={u.id} className="border-b border-line/60">
-                  <td className="px-3 py-2.5 text-mist">{u.name}{self && <span className="text-moss"> ({t(A.you)})</span>}</td>
-                  <td className="px-3 py-2.5 font-mono text-moss">{u.email}</td>
-                  <td className="px-3 py-2.5 text-mist">{u.role === "MANAGER" ? t(A.admin) : lang === "km" ? "អ្នកប្រើ" : "User"}</td>
-                  <td className="px-3 py-2.5 font-mono text-moss">{u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "—"}</td>
-                  <td className="px-3 py-2.5">{u.is_blocked ? <span className="text-[#F58A3C]">{t(A.blocked)}</span> : <span className="text-moss">{t(A.active)}</span>}</td>
+                <tr key={u.id} className="border-b border-edge/60">
+                  <td className="px-3 py-2.5 text-text">{u.name}{self && <span className="text-muted"> ({t(A.you)})</span>}</td>
+                  <td className="px-3 py-2.5 font-mono text-muted">{u.email}</td>
+                  <td className="px-3 py-2.5 text-text">{u.role === "MANAGER" ? t(A.admin) : lang === "km" ? "អ្នកប្រើ" : "User"}</td>
+                  <td className="px-3 py-2.5 font-mono text-muted">{u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "—"}</td>
+                  <td className="px-3 py-2.5">{u.is_blocked ? <span className="text-[#F97316]">{t(A.blocked)}</span> : <span className="text-muted">{t(A.active)}</span>}</td>
                   <td className="px-3 py-2.5 text-right">
                     {!self && (
                       <button type="button" className={BTN_GHOST} onClick={() => toggle(u)}>

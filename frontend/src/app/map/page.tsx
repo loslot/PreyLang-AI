@@ -2,43 +2,58 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { motion } from "motion/react";
-import { ChevronUp } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronUp, Info, WifiOff } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  fetchDetections,
   fetchPublicCells,
-  fetchPublicDays,
+  fetchPublicOverview,
+  fetchSummary,
+  fetchWind,
+  type Detection,
   type FireCell,
-  type Freshness,
+  type PublicOverview,
+  type Summary,
+  type WindCell,
 } from "@/lib/api";
-import { EASE, formatDay, usePrefs } from "@/lib/prefs";
-import { P } from "@/lib/publicStrings";
-import { SCORE_MEANING } from "@/lib/scoreLabels";
-import { RiskBadge, riskStyle } from "@/components/ui/Risk";
-import { NearMe } from "@/components/user/NearMe";
+import { L } from "@/lib/liveStrings";
+import { usePrefs } from "@/lib/prefs";
+import { useOnline } from "@/lib/useOnline";
 import { PublicHeader } from "@/components/public/PublicHeader";
-import { hhmm } from "@/lib/time";
+import { CambodiaNow } from "@/components/live/CambodiaNow";
+import { NearMeLive } from "@/components/live/NearMeLive";
+import { Legend } from "@/components/map/Legend";
+import { MapSearch, loadPlaces, type Place } from "@/components/map/MapSearch";
+import { TimeSlider, type WindowHours } from "@/components/map/TimeSlider";
+import { DEFAULT_LAYERS, type Focus, type LayerKey } from "@/components/map/mapTypes";
 
-const CellMap = dynamic(() => import("@/components/map/CellMap"), {
+const FireMap = dynamic(() => import("@/components/map/FireMap"), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-canopy" />,
+  loading: () => <div className="absolute inset-0 animate-pulse bg-panel" />,
 });
 
-type Day = { date: string; detections: number | null; cells: number | null };
+const REFRESH_MS = 10 * 60_000;
 
 function MapScreen() {
-  const { t, lang } = usePrefs();
+  const { t } = usePrefs();
   const near = useSearchParams().get("near") === "1";
-  const [days, setDays] = useState<Day[]>([]);
-  const [day, setDay] = useState<string | null>(null);
-  const [data, setData] = useState<
-    (Freshness & { date: string | null; cells: FireCell[] }) | null
-  >(null);
-  const [failed, setFailed] = useState(false);
-  const [sel, setSel] = useState<number | null>(null);
-  const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
-  const [open, setOpen] = useState(near);
-  const nearRef = useRef<HTMLDivElement>(null);
+  const online = useOnline();
+  const [detections, setDetections] = useState<Detection[]>([]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [overview, setOverview] = useState<PublicOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [layers, setLayers] = useState<Record<LayerKey, boolean>>(DEFAULT_LAYERS);
+  const [risk, setRisk] = useState<FireCell[]>([]);
+  const [wind, setWind] = useState<WindCell[]>([]);
+  const [windowHours, setWindowHours] = useState<WindowHours>(24);
+  const [end, setEnd] = useState(0);
+  const endRef = useRef(0);
+  const [cursor, setCursor] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [focus, setFocus] = useState<(Focus & { key: number }) | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [sheet, setSheet] = useState(near);
   const [wide, setWide] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -49,200 +64,156 @@ function MapScreen() {
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  useEffect(() => {
-    fetchPublicDays(7)
-      .then(setDays)
-      .catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    setSel(null);
-    fetchPublicCells(day)
-      .then((d) => {
-        setData(d);
-        setFailed(false);
-        if (!day && d.date) setDay(d.date);
+  const load = useCallback(() => {
+    setLoading(true);
+    const t0 = Date.now();
+    Promise.all([fetchDetections({ hours: 168 }), fetchSummary({ hours: 24 }), fetchPublicOverview().catch(() => null)])
+      .then(([det, sum, ov]) => {
+        setDetections(det.features.map((f) => f.properties));
+        setSummary(sum);
+        setOverview(ov);
+        setError(false);
+        setEnd(t0);
+        setCursor((c) => (c === 0 || c >= endRef.current - 60_000 ? t0 : c));
+        endRef.current = t0;
       })
-      .catch(() => setFailed(true));
-  }, [day]);
-  useEffect(() => {
-    if (near) nearRef.current?.scrollIntoView({ block: "nearest" });
-  }, [near, data]);
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const cells = useMemo(() => data?.cells ?? [], [data]);
-  // Order: by score when the model gives one; otherwise by detection time (no rank without a model).
-  const order = useMemo(() => {
-    const idx = cells.map((_, i) => i);
-    if (data?.model_loaded && cells.some((c) => c.score !== null))
-      idx.sort((a, b) => (cells[b].score ?? -1) - (cells[a].score ?? -1));
-    return idx;
-  }, [cells, data]);
-  const updated = data?.last_import_finished_at
-    ? `${data.last_import_finished_at.slice(0, 16).replace("T", " ")} UTC`
-    : "—";
+  useEffect(() => {
+    load();
+    const id = setInterval(() => {
+      if (!document.hidden) load();
+    }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  useEffect(() => {
+    if (layers.risk && risk.length === 0) fetchPublicCells(null).then((d) => setRisk(d.cells)).catch(() => undefined);
+    if (layers.wind && wind.length === 0) fetchWind().then((d) => setWind(d.cells)).catch(() => undefined);
+  }, [layers, risk.length, wind.length]);
+
+  const start = end - windowHours * 3_600_000;
+  const shown = useMemo(
+    () => detections.filter((d) => {
+      const ts = Date.parse(d.time_utc);
+      return ts >= start && ts <= cursor;
+    }),
+    [detections, start, cursor],
+  );
+
+  const focusOn = (f: Focus) => setFocus({ ...f, key: Date.now() });
+  const pickPlace = (p: Place) => {
+    focusOn({ bbox: p.bbox });
+    if (wide === false) setSheet(false);
+  };
+  const showLargest = () => {
+    const d = summary?.largest;
+    if (!d) return;
+    if (!shown.some((x) => x.id === d.id)) {
+      setWindowHours(24);
+      setCursor(end);
+    }
+    setSelected(d.id);
+    if (wide === false) setSheet(false);
+  };
+  const showProvince = async (name: string) => {
+    const places = await loadPlaces().catch(() => []);
+    const p = places.find((x) => x.type === "province" && x.name === name);
+    if (p) pickPlace(p);
+  };
 
   const panel = (
     <>
-      <div className="border-b border-line px-4 py-3">
-        <p className="label-caps">{t(P.forDay)}</p>
-        <p className="mt-0.5 text-mist">
-          {data?.date ? formatDay(data.date, lang, "long") : t(P.noData)} ·{" "}
-          <span className="font-mono">{cells.length}</span> {t(P.cells)}
+      {!online && (
+        <p role="status" className="flex items-center gap-2 border-b border-edge bg-raised px-5 py-2.5 text-[14px] text-text">
+          <WifiOff aria-hidden className="h-4 w-4 text-muted" /> {t(L.offline)}
         </p>
-        <p className="font-mono text-xs text-moss">
-          {t(P.updated)} {updated}
-          {data?.stale && <span className="text-[#F2C14E]"> · {t(P.old)}</span>}
-        </p>
-        {days.length > 0 && (
-          <div
-            className="scroll-quiet mt-3 flex gap-1 overflow-x-auto"
-            role="group"
-            aria-label={t(P.days)}
-          >
-            {days.map((d) => (
-              <button
-                key={d.date}
-                type="button"
-                aria-pressed={day === d.date}
-                onClick={() => setDay(d.date)}
-                className={`surface flex min-h-12 min-w-12 shrink-0 flex-col items-center justify-center rounded-md border px-2 ${day === d.date ? "border-signal text-mist" : "border-line text-moss"}`}
-              >
-                <span className="text-[11px]">
-                  {formatDay(d.date, lang, "tiny")}
-                </span>
-                <span className="font-mono text-xs">
-                  {d.cells === null ? "—" : d.cells}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div
-        ref={nearRef}
-        className={`border-b border-line px-4 py-3 ${near ? "bg-raised" : ""}`}
-      >
-        <NearMe cells={cells} date={data?.date ?? null} onHere={setHere} />
-      </div>
-      <p className="border-b border-line px-4 py-2 text-xs text-moss">
-        {t(P.cellNote)} {t(P.missNote)}
-      </p>
-      {failed ? (
-        <p className="px-4 py-6 text-mist">{t(P.noData)}</p>
-      ) : cells.length === 0 && data ? (
-        <p className="px-4 py-6 text-mist">{t(P.noFires)}</p>
-      ) : (
-        <ul aria-label={t(P.list)}>
-          {order.map((i) => {
-            const c = cells[i];
-            return (
-              <li key={`${c.lat},${c.lon}`} className="border-b border-line/60">
-                <button
-                  type="button"
-                  aria-pressed={sel === i}
-                  onClick={() => setSel(sel === i ? null : i)}
-                  className={`surface flex w-full flex-col gap-1.5 px-4 py-3 text-left ${sel === i ? "bg-raised" : ""}`}
-                >
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="text-mist">
-                      {c.areas[0] ?? t(P.outside)}
-                    </span>
-                    {c.risk_level && <RiskBadge level={c.risk_level} />}
-                  </span>
-                  <span className="text-sm text-moss">
-                    <span className="font-mono text-mist">
-                      {hhmm(c.first_time_utc)}
-                    </span>{" "}
-                    UTC ·{" "}
-                    <span className="font-mono text-mist">{c.detections}</span>{" "}
-                    {t(P.detections)}
-                  </span>
-                  {c.score === null ? (
-                    <span className="text-xs text-moss">{t(P.noScore)}</span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-                        <motion.span
-                          className="block h-full origin-left rounded-full"
-                          style={{
-                            background: riskStyle(c.risk_level).color,
-                            width: `${Math.round(c.score * 100)}%`,
-                          }}
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{ duration: 0.4, ease: EASE }}
-                        />
-                      </span>
-                      <span
-                        className="font-mono text-sm text-mist"
-                        title={t(SCORE_MEANING)}
-                      >
-                        {Math.round(c.score * 100)}%
-                      </span>
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
-      {data?.model_loaded && (
-        <p className="px-4 py-3 text-xs text-moss">% = {t(SCORE_MEANING)}</p>
-      )}
+      <CambodiaNow summary={summary} loading={loading} error={error} onRetry={load} onLargest={showLargest}
+        onProvince={(p) => showProvince(p.name)} telegramUrl={overview?.telegram_channel_url} botUrl={overview?.telegram_bot_url} stale={overview?.stale} />
+      <section className="border-b border-edge px-5 py-4">
+        <NearMeLive detections={detections} autoFocus={near}
+          onHere={(h) => {
+            if (h.nearest) setSelected(h.nearest.id);
+            else focusOn({ lat: h.lat, lon: h.lon, zoom: 9 });
+            if (wide === false) setSheet(false);
+          }} />
+      </section>
+      <section className="border-b border-edge px-5 py-4">
+        <Legend />
+      </section>
+      <section className="px-5 py-4">
+        <h2 className="label-caps flex items-center gap-1.5"><Info aria-hidden className="h-3.5 w-3.5" /> {t(L.limitTitle)}</h2>
+        <p className="mt-2 border-l-2 border-edge pl-3 text-[14px] text-muted">{t(L.limitText)}</p>
+        <p className="mt-3 text-[13px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC, geoBoundaries</p>
+      </section>
     </>
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-night">
+    <div className="flex h-dvh flex-col bg-bg">
       <PublicHeader />
       <div className="relative flex min-h-0 flex-1">
         {wide && (
-          <aside className="scroll-quiet w-[360px] shrink-0 overflow-y-auto border-r border-line bg-canopy">
+          <aside className="scroll-quiet flex w-[380px] shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
+            <div className="sticky top-0 z-10 border-b border-edge bg-panel/95 px-5 py-3 backdrop-blur">
+              <MapSearch onPick={pickPlace} />
+            </div>
             {panel}
           </aside>
         )}
         <div className="relative min-w-0 flex-1">
-          <CellMap
-            cells={cells}
-            here={here}
-            selected={sel}
-            onSelect={(i) => {
-              setSel(i);
-              if (i !== null) setOpen(true);
-            }}
-            fitPadding={wide === false ? { top: 20, bottom: 150, left: 16, right: 16 } : 24}
+          <FireMap
             className="absolute inset-0"
+            hash
+            controlsClassName={wide === false ? "bottom-[104px] right-3" : "bottom-10 right-3"}
+            detections={shown}
+            now={cursor}
+            layers={layers}
+            onLayersChange={setLayers}
+            riskCells={risk}
+            wind={wind}
+            focus={focus}
+            selectedId={selected}
+            onSelect={(d) => setSelected(d?.id ?? null)}
+            padding={wide === false ? { top: 72, bottom: 160, left: 16, right: 16 } : { top: 40, bottom: 140, left: 40, right: 80 }}
           />
-        </div>
-        {/* Phone/tablet: bottom sheet over the map */}
-        {wide === false && (
-          <section
-            aria-label={t(P.list)}
-            className="sheet absolute inset-x-0 bottom-0 z-20 flex h-[62dvh] flex-col rounded-t-xl border-t border-line bg-canopy"
-            style={{
-              transform: open
-                ? "translateY(0)"
-                : "translateY(calc(100% - 132px))",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setOpen(!open)}
-              aria-expanded={open}
-              className="flex min-h-11 w-full shrink-0 items-center justify-center gap-2 text-sm text-moss"
-            >
-              <span aria-hidden className="h-1 w-10 rounded-full bg-line" />
-              <ChevronUp
-                aria-hidden
-                className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-              />
-              <span className="sr-only">{open ? t(P.close) : t(P.list)}</span>
-            </button>
-            <div
-              className={`scroll-quiet min-h-0 flex-1 ${open ? "overflow-y-auto" : "overflow-hidden"}`}
-            >
-              {panel}
+          {wide === false && (
+            <div className="absolute inset-x-3 top-3 z-20">
+              <MapSearch onPick={pickPlace} />
             </div>
+          )}
+          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-[102px] mr-[60px]"}`}>
+            <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
+              end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
+          </div>}
+        </div>
+
+        {wide === false && (
+          <section aria-label={t(L.rightNow)}
+            className="sheet absolute inset-x-0 bottom-0 z-30 flex h-[78dvh] flex-col rounded-t-[16px] border-t border-edge bg-panel shadow-[var(--shadow-card)]"
+            style={{ transform: sheet ? "translateY(0)" : "translateY(calc(100% - 88px))" }}>
+            <button type="button" onClick={() => setSheet(!sheet)} aria-expanded={sheet}
+              aria-label={sheet ? t(L.sheetClose) : t(L.sheetOpen)}
+              className="flex h-[88px] w-full shrink-0 flex-col justify-center gap-1.5 px-5 text-left">
+              <span className="mx-auto flex items-center gap-1.5 text-muted">
+                <span aria-hidden className="h-1 w-10 rounded-full bg-edge" />
+                <ChevronUp aria-hidden className={`h-4 w-4 transition-transform ${sheet ? "rotate-180" : ""}`} />
+              </span>
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-text">
+                  <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
+                  {t(L.rightNow)}
+                </span>
+                <span className="num text-[18px] font-semibold text-text">
+                  {loading && !summary ? "…" : (summary?.total ?? 0).toLocaleString("en-US")}{" "}
+                  <span className="font-sans text-[13px] font-normal text-muted">{t(L.detections)}</span>
+                </span>
+              </span>
+            </button>
+            <div className={`scroll-quiet min-h-0 flex-1 border-t border-edge ${sheet ? "overflow-y-auto" : "overflow-hidden"}`}>{panel}</div>
           </section>
         )}
       </div>

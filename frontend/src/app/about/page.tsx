@@ -49,61 +49,61 @@ export default function AboutPage() {
     <div className="flex min-h-dvh flex-col">
       <TopBar />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:py-12">
-        <h1 className="text-3xl font-semibold text-mist">{t(T.title)}</h1>
-        <p className="mt-3 max-w-2xl text-lg text-moss">{t(T.intro)}</p>
+        <h1 className="text-3xl font-semibold text-text">{t(T.title)}</h1>
+        <p className="mt-3 max-w-2xl text-lg text-muted">{t(T.intro)}</p>
 
-        <section className="mt-10 border-t border-line pt-6">
-          <h2 className="text-xl font-semibold text-mist">{t(T.scoreTitle)}</h2>
-          <p className="mt-2 text-mist">{t(SCORE_MEANING)}</p>
+        <section className="mt-10 border-t border-edge pt-6">
+          <h2 className="text-xl font-semibold text-text">{t(T.scoreTitle)}</h2>
+          <p className="mt-2 text-text">{t(SCORE_MEANING)}</p>
         </section>
 
-        <section className="mt-10 border-t border-line pt-6">
-          <h2 className="text-xl font-semibold text-mist">{t(T.modelTitle)}</h2>
+        <section className="mt-10 border-t border-edge pt-6">
+          <h2 className="text-xl font-semibold text-text">{t(T.modelTitle)}</h2>
           {modelError || (model && !m) ? (
-            <p className="mt-2 text-moss">{t(T.unavailable)}</p>
+            <p className="mt-2 text-muted">{t(T.unavailable)}</p>
           ) : !m ? (
-            <div aria-hidden className="mt-3 h-24 rounded-lg bg-canopy" />
+            <div aria-hidden className="mt-3 h-24 rounded-lg bg-panel" />
           ) : (
             <>
-              <p className="mt-2 text-moss">
+              <p className="mt-2 text-muted">
                 {m.model} · {t(T.trained)}: <span className="font-mono">{m.train_seasons?.join(", ")}</span> ·{" "}
                 {t(T.tested)}: <span className="font-mono">{m.test_season}</span>
               </p>
-              <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
+              <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-edge bg-edge sm:grid-cols-4">
                 {Object.entries(m.test ?? {}).map(([k, v]) => (
-                  <div key={k} className="bg-canopy px-4 py-3">
-                    <dt className="text-sm text-moss">{k}</dt>
-                    <dd className="font-mono text-xl text-mist">{v.toFixed(3)}</dd>
+                  <div key={k} className="bg-panel px-4 py-3">
+                    <dt className="text-sm text-muted">{k}</dt>
+                    <dd className="font-mono text-xl text-text">{v.toFixed(3)}</dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-2 text-sm text-moss">{t(T.modelNote)}</p>
-              <p className="mt-3 text-sm text-moss">
+              <p className="mt-2 text-sm text-muted">{t(T.modelNote)}</p>
+              <p className="mt-3 text-sm text-muted">
                 {t(T.inputs)}: {m.features.map((f) => t(featureLabel(f))).join(" · ")}
               </p>
             </>
           )}
         </section>
 
-        <section className="mt-10 border-t border-line pt-6">
-          <h2 className="text-xl font-semibold text-mist">{t(T.sourcesTitle)}</h2>
-          <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
+        <section className="mt-10 border-t border-edge pt-6">
+          <h2 className="text-xl font-semibold text-text">{t(T.sourcesTitle)}</h2>
+          <ul className="mt-3 divide-y divide-edge rounded-lg border border-edge">
             {SOURCES.map((s) => (
               <li key={s.name} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
                 <span>
-                  <a href={s.url} className="text-mist underline decoration-line underline-offset-4" rel="noreferrer" target="_blank">
+                  <a href={s.url} className="text-text underline decoration-edge underline-offset-4" rel="noreferrer" target="_blank">
                     {s.name}
                   </a>
-                  <span className="text-moss"> · {t(s.what)}</span>
+                  <span className="text-muted"> · {t(s.what)}</span>
                 </span>
-                <span className="text-sm text-moss">{s.licence}</span>
+                <span className="text-sm text-muted">{s.licence}</span>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="mt-10 border-t border-line pt-6">
-          <h2 className="mb-4 text-xl font-semibold text-mist">{t(T.simTitle)}</h2>
+        <section className="mt-10 border-t border-edge pt-6">
+          <h2 className="mb-4 text-xl font-semibold text-text">{t(T.simTitle)}</h2>
           <RiskSimulator />
         </section>
       </main>

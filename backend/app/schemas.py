@@ -191,6 +191,8 @@ class AlertOut(BaseModel):
 
     id: int
     incident_id: Optional[int] = None
+    kind: str = "incident"
+    bulletin_date: Optional[date] = None
     status: Literal["draft", "approved", "sent", "failed", "discarded"]
     summary_km: str
     summary_en: str

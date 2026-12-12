@@ -17,7 +17,7 @@ export function Trend({ values, days }: { values: (number | null)[]; days: strin
         <motion.span
           key={i}
           className={`flex-1 origin-bottom rounded-t-sm ${v === null ? "no-data-hatch opacity-60" : ""}`}
-          style={{ height: v === null ? "100%" : `${Math.max(8, (v / max) * 100)}%`, background: v === null ? undefined : v > 0 ? "#5EEAD4" : "#21403A" }}
+          style={{ height: v === null ? "100%" : `${Math.max(8, (v / max) * 100)}%`, background: v === null ? undefined : v > 0 ? "#7DD3FC" : "#232B36" }}
           initial={{ scaleY: 0 }}
           animate={{ scaleY: 1 }}
           transition={{ duration: 0.4, ease: EASE, delay: i * 0.03 }}

@@ -55,15 +55,15 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
   const [moreOpen, setMoreOpen] = useState(false);
 
   return (
-    <div className="flex h-dvh flex-col bg-night md:flex-row">
+    <div className="flex h-dvh flex-col bg-bg md:flex-row">
       {/* Rail: icons on tablet, icons + words on desktop */}
       <nav
         aria-label={t(A.adminMenu)}
-        className="hidden shrink-0 flex-col border-r border-line bg-night md:flex md:w-16 xl:w-52"
+        className="hidden shrink-0 flex-col border-r border-edge bg-bg md:flex md:w-16 xl:w-52"
       >
-        <Link href="/" className="flex h-14 items-center gap-2 border-b border-line px-4" aria-label="PreyLang-AI">
+        <Link href="/" className="flex h-14 items-center gap-2 border-b border-edge px-4" aria-label="PreyLang-AI">
           <Logo className="h-7 w-7 shrink-0" />
-          <span className="hidden font-semibold text-mist xl:inline" lang="en">
+          <span className="hidden font-semibold text-text xl:inline" lang="en">
             PreyLang-AI
           </span>
         </Link>
@@ -77,13 +77,13 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                   aria-current={active ? "page" : undefined}
                   title={t(label)}
                   className={`surface relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm ${
-                    active ? "text-mist" : "text-moss"
+                    active ? "text-text" : "text-muted"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="admin-nav-active"
-                      className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-signal"
+                      className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent"
                       transition={{ duration: DUR.panel, ease: EASE }}
                     />
                   )}
@@ -94,10 +94,10 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
             );
           })}
         </ul>
-        <div className="border-t border-line p-2">
+        <div className="border-t border-edge p-2">
           {me && (
             <div className="hidden px-3 pb-2 pt-1 xl:block">
-              <p className="truncate text-sm text-mist">{me.name}</p>
+              <p className="truncate text-sm text-text">{me.name}</p>
               <p className="label-caps">{t(A.admin)}</p>
             </div>
           )}
@@ -105,7 +105,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
             type="button"
             onClick={logout}
             title={t(A.logout)}
-            className="surface flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-moss"
+            className="surface flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-muted"
           >
             <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
             <span className="sr-only xl:not-sr-only">{t(A.logout)}</span>
@@ -114,7 +114,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
       </nav>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3 md:px-4">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-edge px-3 md:px-4">
           <Link href="/" className="md:hidden" aria-label="PreyLang-AI">
             <Logo className="h-7 w-7" />
           </Link>
@@ -128,7 +128,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
       {/* Phone: bottom menu */}
       <nav
         aria-label={t(A.adminMenu)}
-        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-line bg-night md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-edge bg-bg md:hidden"
       >
         {PHONE_PRIMARY.map(({ href, label, Icon }) => {
           const active = isActive(pathname, href);
@@ -137,7 +137,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] ${active ? "text-signal" : "text-moss"}`}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${active ? "text-accent" : "text-muted"}`}
             >
               <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
               <span className="max-w-full truncate px-1">{t(label)}</span>
@@ -148,7 +148,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-moss"
+          className="flex flex-col items-center justify-center gap-0.5 text-[13px] text-muted"
         >
           <Menu aria-hidden className="h-5 w-5" strokeWidth={1.75} />
           {t(A.more)}
@@ -159,7 +159,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
         {moreOpen && (
           <>
             <motion.div
-              className="fixed inset-0 z-40 bg-night/70 md:hidden"
+              className="fixed inset-0 z-40 bg-bg/70 md:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -169,19 +169,19 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               role="dialog"
               aria-modal="true"
               aria-label={t(A.more)}
-              className="fixed inset-x-0 bottom-0 z-50 rounded-t-xl border-t border-line bg-canopy p-3 pb-6 md:hidden"
+              className="fixed inset-x-0 bottom-0 z-50 rounded-t-xl border-t border-edge bg-panel p-3 pb-6 md:hidden"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ duration: DUR.panel, ease: EASE }}
             >
               <div className="mb-2 flex items-center justify-between px-2">
-                <p className="text-sm text-moss">{me?.name}</p>
+                <p className="text-sm text-muted">{me?.name}</p>
                 <button
                   type="button"
                   onClick={() => setMoreOpen(false)}
                   aria-label="Close"
-                  className="grid h-11 w-11 place-items-center rounded-md text-moss"
+                  className="grid h-11 w-11 place-items-center rounded-md text-muted"
                   autoFocus
                 >
                   <X aria-hidden className="h-5 w-5" />
@@ -193,9 +193,9 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                     <Link
                       href={href}
                       onClick={() => setMoreOpen(false)}
-                      className="surface flex min-h-12 items-center gap-3 rounded-md px-3 text-mist"
+                      className="surface flex min-h-12 items-center gap-3 rounded-md px-3 text-text"
                     >
-                      <Icon aria-hidden className="h-5 w-5 text-moss" strokeWidth={1.75} /> {t(label)}
+                      <Icon aria-hidden className="h-5 w-5 text-muted" strokeWidth={1.75} /> {t(label)}
                     </Link>
                   </li>
                 ))}
@@ -203,9 +203,9 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                   <button
                     type="button"
                     onClick={logout}
-                    className="surface flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-mist"
+                    className="surface flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-text"
                   >
-                    <LogOut aria-hidden className="h-5 w-5 text-moss" strokeWidth={1.75} /> {t(A.logout)}
+                    <LogOut aria-hidden className="h-5 w-5 text-muted" strokeWidth={1.75} /> {t(A.logout)}
                   </button>
                 </li>
               </ul>

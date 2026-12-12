@@ -417,6 +417,8 @@ export type AlertStatus = "draft" | "approved" | "sent" | "failed" | "discarded"
 export interface Alert {
   id: number;
   incident_id: number | null;
+  kind?: "incident" | "daily" | "urgent" | string;
+  bulletin_date?: string | null;
   status: AlertStatus;
   summary_km: string;
   summary_en: string;
@@ -434,9 +436,36 @@ export interface Alert {
 export const fetchAlerts = (limit = 30) => get<Alert[]>(`/api/v1/admin/alerts?limit=${limit}`);
 
 export const draftAlert = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/incidents/${incidentId}/alerts`);
+export const draftDailyBulletin = () => adminPost<Alert>("/api/v1/admin/alerts/daily");
+export const draftUrgentBulletin = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/alerts/urgent/${incidentId}`);
 export const approveAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/approve`);
 export const sendAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/send`);
 export const discardAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/discard`);
+
+export interface TelegramQuestionRow {
+  id: number;
+  created_at: string;
+  language: string;
+  kind: string;
+  question_text: string;
+  writer: string;
+  status: string;
+  error_reason: string | null;
+}
+
+export interface TelegramBotStatus {
+  bot_token_configured: boolean;
+  channel_id_configured: boolean;
+  webhook_secret_configured: boolean;
+  bot_username: string | null;
+  bot_url: string | null;
+  channel_url: string | null;
+  subscriber_count: number;
+  recent_questions: TelegramQuestionRow[];
+  failed_replies: TelegramQuestionRow[];
+}
+
+export const fetchTelegramStatus = () => get<TelegramBotStatus>("/api/v1/admin/telegram/status");
 
 // --------------------------------------------------------------------------- accounts
 
@@ -581,6 +610,7 @@ export interface Freshness {
   score_meaning: string;
   /** Public Telegram channel (https://t.me/...), or null when not set up. */
   telegram_channel_url: string | null;
+  telegram_bot_url?: string | null;
 }
 
 export interface FireCell {
@@ -657,3 +687,100 @@ export interface RangerIncident {
 export const fetchRanger = (token: string) => get<RangerIncident>(`/api/v1/ranger/${encodeURIComponent(token)}`);
 export const sendRangerReport = (token: string, form: FormData) =>
   send<FieldReport>("POST", `/api/v1/ranger/${encodeURIComponent(token)}/reports`, form);
+
+// --------------------------------------------------------------------------- NASA detections (NOAA-20 + NOAA-21)
+
+export type SatelliteCode = "N20" | "N21";
+
+/** One NASA FIRMS detection at the location NASA publishes. score only for NOAA-20 (model satellite). */
+export interface Detection {
+  id: number;
+  lat: number;
+  lon: number;
+  time_utc: string;
+  satellite: SatelliteCode;
+  satellite_label: string;
+  frp: number;
+  confidence: string;
+  daynight: string;
+  protected_area: string | null;
+  province: string | null;
+  district: string | null;
+  commune: string | null;
+  score: number | null;
+  risk_level: RiskLevel | null;
+}
+
+export interface DetectionsResponse {
+  type: "FeatureCollection";
+  features: { type: "Feature"; geometry: { type: "Point"; coordinates: [number, number] }; properties: Detection }[];
+  latest_detection_utc: string | null;
+  last_import_finished_at: string | null;
+  stale: boolean;
+}
+
+export interface SummaryFilters {
+  from?: string;
+  to?: string;
+  province?: string;
+  district?: string;
+  commune?: string;
+  satellite?: SatelliteCode | "";
+  protected_only?: boolean;
+  hours?: number;
+}
+
+export interface RankedPlace {
+  name: string;
+  detections: number;
+  frp: number;
+  province?: string | null;
+  district?: string | null;
+}
+
+export interface Summary {
+  range: { start: string; end: string; date_from?: string; date_to?: string };
+  total: number;
+  total_frp: number;
+  by_satellite: { satellite: SatelliteCode; label: string; detections: number }[];
+  day_night: { day: number; night: number };
+  timeline: { date: string; N20: number | null; N21: number | null }[];
+  provinces_affected: number;
+  districts_affected: number;
+  communes_affected: number;
+  top_provinces: RankedPlace[];
+  top_districts: RankedPlace[];
+  top_communes: RankedPlace[];
+  in_protected_areas: number;
+  top_protected_areas: RankedPlace[];
+  largest: Detection | null;
+  latest_detection_utc: string | null;
+  last_import_utc: string | null;
+  sources: string;
+}
+
+export interface WindCell {
+  lat: number;
+  lon: number;
+  speed_kmh: number;
+  direction_deg: number;
+  toward_deg: number;
+}
+
+function qs(f: object): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== null && v !== "" && v !== false) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export const fetchSummary = (f: SummaryFilters = {}, signal?: AbortSignal) =>
+  get<Summary>(`/api/v1/public/summary${qs(f)}`, signal);
+
+export const exportDetectionsUrl = (f: SummaryFilters = {}) => `/api/v1/public/export.xlsx${qs(f)}`;
+
+export const fetchDetections = (f: { hours?: number; from?: string; to?: string; province?: string; satellite?: string } = {}, signal?: AbortSignal) =>
+  get<DetectionsResponse>(`/api/v1/public/detections${qs(f)}`, signal);
+
+export const fetchWind = (date?: string | null) =>
+  get<{ date: string | null; cells: WindCell[]; source: string }>(`/api/v1/public/wind${date ? `?date=${date}` : ""}`);

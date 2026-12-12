@@ -114,7 +114,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
         type: "line",
         source: "areas",
         filter: ["in", ["get", "name"], ["literal", []]],
-        paint: { "line-color": "#5EEAD4", "line-width": 2, "line-opacity": 0.95 },
+        paint: { "line-color": "#7DD3FC", "line-width": 2, "line-opacity": 0.95 },
       },
       {
         id: "cells-glow",
@@ -129,7 +129,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
         type: "line",
         source: "cells",
         filter: ["==", ["get", "i"], -1],
-        paint: { "line-color": "#EAF6F0", "line-width": 3 },
+        paint: { "line-color": "#F2F4F7", "line-width": 3 },
       },
     ];
     const globe = playIntro.current === true;
@@ -290,7 +290,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
 
   if (!webgl) {
     return (
-      <div className={`flex items-center justify-center bg-canopy p-6 text-center text-moss ${className}`}>
+      <div className={`flex items-center justify-center bg-panel p-6 text-center text-muted ${className}`}>
         <p className="max-w-xs">{t(S.noWebgl)}</p>
       </div>
     );
@@ -298,12 +298,12 @@ export default function CellMap({ cells, followed = [], interactive = true, here
   // MapLibre sets position: relative on its container, so size an outer box instead.
   return (
     <div className={className}>
-      <div ref={box} className="h-full w-full bg-night" role="region" aria-label={t(S.map)} />
+      <div ref={box} className="h-full w-full bg-bg" role="region" aria-label={t(S.map)} />
       {flying && (
         <button
           type="button"
           onClick={() => stopIntro.current()}
-          className="surface absolute bottom-4 right-4 z-10 min-h-11 rounded-md border border-line bg-night/85 px-4 text-sm text-mist"
+          className="surface absolute bottom-4 right-4 z-10 min-h-11 rounded-md border border-edge bg-bg/85 px-4 text-sm text-text"
         >
           {t(SKIP)}
         </button>

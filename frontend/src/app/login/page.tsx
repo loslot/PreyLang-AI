@@ -53,22 +53,22 @@ function LoginForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate={false}>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className="text-sm text-moss">{t(T.email)}</label>
+        <label htmlFor="email" className="text-sm text-muted">{t(T.email)}</label>
         <input
           id="email" type="email" required autoComplete="email" maxLength={254} value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="min-h-12 rounded-md border border-line bg-night px-3 text-mist focus:border-signal"
+          className="min-h-12 rounded-md border border-edge bg-bg px-3 text-text focus:border-accent"
         />
       </div>
       <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="current-password" />
-      {error && <p role="alert" className="rounded-md border border-[#FF5147]/40 px-3 py-2 text-sm text-mist">{error}</p>}
-      <button type="submit" disabled={busy} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-signal font-medium text-night disabled:opacity-60">
+      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
+      <button type="submit" disabled={busy} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
         {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
       </button>
-      <p className="text-sm text-moss">
-        {t(T.noAccount)} <Link href="/register" className="text-signal underline-offset-2 hover:underline">{t(T.register)}</Link>
+      <p className="text-sm text-muted">
+        {t(T.noAccount)} <Link href="/register" className="text-accent underline-offset-2 hover:underline">{t(T.register)}</Link>
       </p>
-      <p className="text-xs text-moss">{t(T.forgot)}</p>
+      <p className="text-[13px] text-muted">{t(T.forgot)}</p>
     </form>
   );
 }
@@ -77,7 +77,7 @@ export default function LoginPage() {
   const { t } = usePrefs();
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold text-mist">{t(T.title)}</h1>
+      <h1 className="mb-6 text-2xl font-semibold text-text">{t(T.title)}</h1>
       <Suspense>
         <LoginForm />
       </Suspense>

@@ -1,145 +1,259 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
-import { motion } from "motion/react";
-import { ArrowRight, LocateFixed, Map as MapIcon, Star } from "lucide-react";
-import { useEffect, useState } from "react";
-import { fetchPublicCells, fetchPublicOverview, fetchTicker, type FireCell, type PublicOverview, type TickerItem } from "@/lib/api";
-import { DUR, EASE, formatDay, usePrefs } from "@/lib/prefs";
+import { ArrowRight, LocateFixed, Map as MapIcon, RotateCw, Send, TriangleAlert, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  fetchDetections,
+  fetchPublicOverview,
+  fetchSummary,
+  type Detection,
+  type PublicOverview,
+  type Summary,
+} from "@/lib/api";
+import { usePrefs } from "@/lib/prefs";
 import { P, SOURCES, STEPS } from "@/lib/publicStrings";
-import { SCORE_MEANING } from "@/lib/scoreLabels";
+import { ageText, cambodiaTime } from "@/lib/time";
+import { useNow, useOnline } from "@/lib/useOnline";
 import { RollingNumber } from "@/components/ui/RollingNumber";
+import { BlurFade } from "@/components/ui/motion/BlurFade";
+import { BorderBeam } from "@/components/ui/motion/BorderBeam";
+import { DotPattern } from "@/components/ui/motion/DotPattern";
+import { DottedGlobe } from "@/components/live/DottedGlobe";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { Ticker } from "@/components/public/Ticker";
 
-// The globe loads only on this page and the public map.
-const CellMap = dynamic(() => import("@/components/map/CellMap"), { ssr: false, loading: () => <div className="h-full w-full bg-night" /> });
-
 export default function Landing() {
   const { t, lang } = usePrefs();
+  const online = useOnline();
+  const now = useNow();
   const [ov, setOv] = useState<PublicOverview | null>(null);
-  const [cells, setCells] = useState<FireCell[] | null>(null);
-  const [ticker, setTicker] = useState<TickerItem[]>([]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [detections, setDetections] = useState<Detection[]>([]);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  // Keep Cambodia clear of the hero text: left on wide screens, bottom on phones.
-  const [fit, setFit] = useState<{ top: number; bottom: number; left: number; right: number } | null>(null);
 
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 768px)").matches;
-    setFit(wide ? { top: 70, bottom: 30, left: Math.min(560, window.innerWidth * 0.45), right: 30 } : { top: 60, bottom: Math.round(window.innerHeight * 0.45), left: 12, right: 12 });
-  }, []);
-
-  useEffect(() => {
-    Promise.all([fetchPublicOverview(), fetchPublicCells()])
-      .then(([o, c]) => {
+  const load = useCallback(() => {
+    setLoading(true);
+    Promise.all([
+      fetchPublicOverview(),
+      fetchSummary({ hours: 24 }),
+      fetchDetections({ hours: 48 }),
+    ])
+      .then(([o, s, d]) => {
         setOv(o);
-        setCells(c.cells);
+        setSummary(s);
+        // Newest detections first for the ticker
+        const sorted = [...d.features.map((f) => f.properties)].sort((a, b) =>
+          b.time_utc.localeCompare(a.time_utc),
+        );
+        setDetections(sorted);
+        setFailed(false);
       })
-      .catch(() => {
-        setFailed(true);
-        setCells([]);
-      });
-    fetchTicker().then(setTicker).catch(() => undefined);
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
   }, []);
 
-  const updated = ov?.last_import_finished_at ? `${ov.last_import_finished_at.slice(0, 16).replace("T", " ")} UTC` : null;
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const count24h = summary ? summary.total : null;
+  const lastUpdate = summary?.last_import_utc ?? ov?.last_import_finished_at ?? null;
+  const telegramHref = ov?.telegram_channel_url || ov?.telegram_bot_url || "/map#follow";
+  const telegramExternal = Boolean(ov?.telegram_channel_url || ov?.telegram_bot_url);
 
   return (
-    <div className="min-h-dvh bg-night">
-      <section className="relative h-[88dvh] min-h-[560px] overflow-hidden">
-        <PublicHeader overlay />
-        {cells && fit && <CellMap cells={cells} interactive={false} intro fitPadding={fit} className="absolute inset-0" />}
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,#050B0A_0%,rgba(5,11,10,0.85)_32%,rgba(5,11,10,0)_62%)] max-md:bg-[linear-gradient(0deg,#050B0A_0%,rgba(5,11,10,0.9)_45%,rgba(5,11,10,0)_75%)]" />
-        <div className="absolute inset-x-0 bottom-0 px-4 pb-8 md:inset-y-0 md:left-0 md:right-auto md:flex md:w-[560px] md:flex-col md:justify-center md:px-10 md:pb-0">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.page, ease: EASE, delay: 0.2 }}>
-            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-night/80 px-3 py-1.5">
-              <span aria-hidden className="h-2 w-2 rounded-full bg-signal" />
-              <span className="label-caps text-mist">{t(P.live)}</span>
-              {ov?.fires_today != null ? (
-                <span className="text-sm text-mist">
-                  <span className="font-mono"><RollingNumber value={ov.fires_today} /></span> {t(P.firesToday)}
+    <div className="min-h-dvh bg-bg text-text">
+      <PublicHeader />
+
+      {!online && (
+        <div role="status" className="flex items-center justify-center gap-2 border-b border-edge bg-panel px-4 py-2 text-[14px] text-muted">
+          <WifiOff aria-hidden className="h-4 w-4" />
+          <span>{lang === "km" ? "អ្នកកំពុងក្រៅបណ្តាញ។ ទិន្នន័យអាចចាស់។" : "You are offline. Data shown may be outdated."}</span>
+        </div>
+      )}
+
+      {/* Hero: Calamity-style dotted globe + LIVE counter + clean headline + 3 buttons */}
+      <section className="relative overflow-hidden border-b border-edge">
+        <DotPattern />
+
+        <div className="relative mx-auto grid max-w-[1440px] items-center gap-6 px-4 py-10 md:px-10 md:py-16 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          {/* Left column: LIVE badge, headline, lead, CTAs, freshness */}
+          <div className="relative z-10 max-w-2xl">
+            <BlurFade delay={0.02}>
+              <div className="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-edge bg-panel/90 px-3.5 py-1.5 shadow-[var(--shadow-card)]">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-wider text-text">
+                  <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
+                  {t(P.live)}
                 </span>
-              ) : (
-                <span className="text-sm text-moss">{failed || ov ? t(P.noData) : "…"}</span>
+                <span aria-hidden className="h-3.5 w-px bg-edge" />
+                {loading && !summary ? (
+                  <span className="inline-block h-4 w-28 animate-pulse rounded bg-raised" />
+                ) : failed && !summary ? (
+                  <span className="text-[14px] text-muted">{t(P.noData)}</span>
+                ) : (
+                  <span className="text-[14px] text-text">
+                    <span className="num font-semibold"><RollingNumber value={count24h} /></span>{" "}
+                    <span className="text-muted">{t(P.firesToday)}</span>
+                  </span>
+                )}
+              </div>
+            </BlurFade>
+
+            <BlurFade delay={0.08}>
+              <h1 className="mt-5 text-[36px] font-semibold leading-[1.15] tracking-tight text-text md:text-[56px] xl:text-[64px]">
+                {t(P.heroTitle)}
+              </h1>
+            </BlurFade>
+
+            <BlurFade delay={0.14}>
+              <p className="mt-4 max-w-xl text-[16px] text-muted md:text-[18px]">
+                {t(P.heroLead)}
+              </p>
+            </BlurFade>
+
+            <BlurFade delay={0.2}>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/map"
+                  className="surface relative inline-flex min-h-12 items-center gap-2 rounded-[12px] bg-accent px-5 text-[15px] font-medium text-bg shadow-[var(--shadow-card)]"
+                >
+                  <BorderBeam />
+                  <MapIcon aria-hidden className="h-4 w-4" />
+                  {t(P.openMap)}
+                </Link>
+                <Link
+                  href="/map?near=1"
+                  className="surface inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[15px] text-text hover:border-accent/60"
+                >
+                  <LocateFixed aria-hidden className="h-4 w-4 text-accent" />
+                  {t(P.nearMe)}
+                </Link>
+                {telegramExternal ? (
+                  <a
+                    href={telegramHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="surface inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[15px] text-text hover:border-accent/60"
+                  >
+                    <Send aria-hidden className="h-4 w-4 text-accent" />
+                    {t(P.followTelegram)}
+                  </a>
+                ) : (
+                  <Link
+                    href={telegramHref}
+                    className="surface inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[15px] text-text hover:border-accent/60"
+                  >
+                    <Send aria-hidden className="h-4 w-4 text-accent" />
+                    {t(P.followTelegram)}
+                  </Link>
+                )}
+              </div>
+            </BlurFade>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+              <span>
+                {t(P.updated)}:{" "}
+                <span className="num text-text">
+                  {lastUpdate ? `${cambodiaTime(lastUpdate, lang)} ICT` : "—"}
+                </span>
+                {lastUpdate && now ? ` (${ageText(lastUpdate, lang, now)})` : ""}
+              </span>
+              {ov?.stale && <span className="text-fire-medium">· {t(P.old)}</span>}
+              {failed && (
+                <button
+                  type="button"
+                  onClick={load}
+                  className="inline-flex items-center gap-1.5 text-accent hover:underline"
+                >
+                  <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+                  <RotateCw aria-hidden className="h-3.5 w-3.5" />
+                  {lang === "km" ? "ព្យាយាមម្តងទៀត" : "Retry"}
+                </button>
               )}
-            </p>
-            <h1 className="mt-4 text-3xl font-semibold leading-tight text-mist md:text-5xl md:leading-tight">{t(P.heroTitle)}</h1>
-            <p className="mt-3 max-w-md text-moss md:text-lg">{t(P.heroLead)}</p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/map" className="surface inline-flex min-h-12 items-center gap-2 rounded-md bg-signal px-5 font-medium text-night">
-                <MapIcon aria-hidden className="h-4 w-4" /> {t(P.openMap)}
-              </Link>
-              <Link href="/map?near=1" className="surface inline-flex min-h-12 items-center gap-2 rounded-md border border-line bg-night/80 px-4 text-mist">
-                <LocateFixed aria-hidden className="h-4 w-4 text-signal" /> {t(P.nearMe)}
-              </Link>
-              <Link href="/register" className="surface inline-flex min-h-12 items-center gap-2 rounded-md border border-line bg-night/80 px-4 text-mist">
-                <Star aria-hidden className="h-4 w-4 text-signal" /> {t(P.follow)}
-              </Link>
             </div>
-            <p className="mt-4 text-xs text-moss">
-              {ov?.latest_date && <>{t(P.forDay)} {formatDay(ov.latest_date, lang, "long")} · </>}
-              {t(P.updated)}: <span className="font-mono">{updated ?? "—"}</span>
-              {ov?.stale && <span className="text-[#F2C14E]"> · {t(P.old)}</span>}
-            </p>
-          </motion.div>
+          </div>
+
+          {/* Right column: Glowing dotted globe turning to Cambodia */}
+          <div className="relative flex items-center justify-center">
+            <DottedGlobe
+              detections={detections}
+              className="aspect-square w-full max-w-[340px] sm:max-w-[440px] lg:max-w-[540px]"
+            />
+          </div>
         </div>
       </section>
 
-      <Ticker items={ticker} />
+      {/* Latest public fire detections ticker */}
+      <Ticker items={detections.slice(0, 24)} />
 
-      {/* Real counters */}
-      <section className="grid border-b border-line sm:grid-cols-3">
-        {[
-          { v: ov?.fires_today ?? null, l: P.firesToday },
-          { v: ov?.cells_today ?? null, l: P.cells },
-          { v: ov?.detections_7d ?? null, l: P.detections7 },
-        ].map((k, i) => (
-          <div key={i} className="border-line px-6 py-6 max-sm:border-b sm:border-r sm:last:border-r-0 md:px-10">
-            <p className="text-4xl font-medium text-mist">
-              <RollingNumber value={k.v} />
-            </p>
-            <p className="mt-1 text-sm text-moss">{k.v === null ? t(P.noData) : t(k.l)}</p>
-          </div>
-        ))}
+      {/* Real counters strip */}
+      <section className="border-b border-edge bg-panel/40">
+        <div className="mx-auto grid max-w-[1440px] sm:grid-cols-3">
+          {[
+            { v: summary?.total ?? null, l: P.firesToday },
+            { v: summary?.in_protected_areas ?? null, l: P.inProtected },
+            { v: ov?.detections_7d ?? null, l: P.detections7 },
+          ].map((k, i) => (
+            <div key={i} className="border-edge px-5 py-6 max-sm:border-b sm:border-r sm:last:border-r-0 md:px-10">
+              {loading && !summary ? (
+                <div className="h-12 w-28 animate-pulse rounded-[8px] bg-raised" />
+              ) : (
+                <p className="num text-[40px] font-semibold leading-none text-text md:text-[48px]">
+                  <RollingNumber value={k.v} />
+                </p>
+              )}
+              <p className="mt-2 text-[14px] text-muted">{k.v === null && !loading ? t(P.noData) : t(k.l)}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* How it works */}
-      <section className="mx-auto max-w-6xl px-4 py-14 md:px-10">
-        <h2 className="text-2xl font-semibold text-mist">{t(P.howTitle)}</h2>
-        <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-0">
+      {/* How it works (3 steps) */}
+      <section className="mx-auto max-w-[1440px] px-4 py-14 md:px-10">
+        <BlurFade>
+          <h2 className="text-[28px] font-semibold text-text md:text-[34px]">{t(P.howTitle)}</h2>
+        </BlurFade>
+        <ol className="mt-8 grid gap-6 md:grid-cols-3">
           {STEPS.map((s, i) => (
-            <li key={i} className="relative md:pr-10">
-              <div className="flex items-center gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-signal font-mono text-signal">{i + 1}</span>
-                {i < STEPS.length - 1 && <span aria-hidden className="hidden h-px flex-1 bg-line md:block" />}
-              </div>
-              <h3 className="mt-4 font-semibold text-mist">{t(s.title)}</h3>
-              <p className="mt-1 text-moss">{t(s.body)}</p>
+            <li key={i} className="rounded-[12px] border border-edge bg-panel p-6 shadow-[var(--shadow-card)]">
+              <span className="num inline-grid h-9 w-9 place-items-center rounded-full border border-accent text-[15px] font-medium text-accent">
+                {i + 1}
+              </span>
+              <h3 className="mt-4 text-[18px] font-semibold text-text">{t(s.title)}</h3>
+              <p className="mt-2 text-[15px] text-muted">{t(s.body)}</p>
             </li>
           ))}
         </ol>
-        <p className="mt-10 border-l-2 border-signal pl-4 text-mist">
-          {t(SCORE_MEANING)}. <span className="text-moss">{t(P.missNote)}</span>
-        </p>
-        <Link href="/about" className="mt-4 inline-flex min-h-11 items-center gap-1 text-signal hover:underline">
-          {t(P.about)} <ArrowRight aria-hidden className="h-4 w-4" />
-        </Link>
       </section>
 
-      {/* Data sources */}
-      <section className="border-t border-line">
-        <div className="mx-auto max-w-6xl px-4 py-10 md:px-10">
+      {/* Data sources & honest limits */}
+      <section className="border-t border-edge bg-panel/40">
+        <div className="mx-auto max-w-[1440px] px-4 py-12 md:px-10">
           <h2 className="label-caps">{t(P.sourcesTitle)}</h2>
-          <ul className="mt-4 divide-y divide-line border-y border-line">
+          <p className="mt-3 max-w-4xl border-l-2 border-accent pl-4 text-[15px] text-muted">
+            {t(P.limitsLead)}
+          </p>
+          <ul className="mt-6 divide-y divide-edge rounded-[12px] border border-edge bg-panel">
             {SOURCES.map((s) => (
-              <li key={s.name} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-                <a href={s.href} target="_blank" rel="noreferrer" className="text-mist hover:text-signal" lang="en">{s.name}</a>
-                <span className="text-sm text-moss">{t(s.what)}</span>
+              <li key={s.name} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+                <a href={s.href} target="_blank" rel="noreferrer" className="text-[15px] font-medium text-text hover:text-accent" lang="en">
+                  {s.name}
+                </a>
+                <span className="text-[14px] text-muted">{t(s.what)}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-xs text-moss">PreyLang-AI · {t(P.updated)} <span className="font-mono">{updated ?? "—"}</span></p>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[13px] text-faint">
+            <span>
+              PreyLang-AI · {t(P.updated)}{" "}
+              <span className="num text-muted">{lastUpdate ? `${cambodiaTime(lastUpdate, lang)} ICT` : "—"}</span>
+            </span>
+            <Link href="/about" className="inline-flex min-h-10 items-center gap-1 text-[14px] text-accent hover:underline">
+              {t(P.about)} <ArrowRight aria-hidden className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </section>
     </div>

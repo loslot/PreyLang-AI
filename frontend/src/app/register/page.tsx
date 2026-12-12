@@ -50,27 +50,27 @@ export default function RegisterPage() {
     }
   }
 
-  const input = "min-h-12 rounded-md border border-line bg-night px-3 text-mist focus:border-signal";
+  const input = "min-h-12 rounded-md border border-edge bg-bg px-3 text-text focus:border-accent";
   return (
     <AuthFrame>
-      <h1 className="text-2xl font-semibold text-mist">{t(T.title)}</h1>
-      <p className="mb-6 mt-1 text-sm text-moss">{t(T.lead)}</p>
+      <h1 className="text-2xl font-semibold text-text">{t(T.title)}</h1>
+      <p className="mb-6 mt-1 text-sm text-muted">{t(T.lead)}</p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="name" className="text-sm text-moss">{t(T.name)}</label>
+          <label htmlFor="name" className="text-sm text-muted">{t(T.name)}</label>
           <input id="name" required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={input} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-sm text-moss">{t(T.email)}</label>
+          <label htmlFor="email" className="text-sm text-muted">{t(T.email)}</label>
           <input id="email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
         </div>
         <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="new-password" minLength={10} hint={t(T.hint)} />
-        {error && <p role="alert" className="rounded-md border border-[#FF5147]/40 px-3 py-2 text-sm text-mist">{error}</p>}
-        <button type="submit" disabled={busy || password.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-signal font-medium text-night disabled:opacity-60">
+        {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
+        <button type="submit" disabled={busy || password.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
           {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
         </button>
-        <p className="text-sm text-moss">
-          {t(T.have)} <Link href="/login" className="text-signal underline-offset-2 hover:underline">{t(T.login)}</Link>
+        <p className="text-sm text-muted">
+          {t(T.have)} <Link href="/login" className="text-accent underline-offset-2 hover:underline">{t(T.login)}</Link>
         </p>
       </form>
     </AuthFrame>

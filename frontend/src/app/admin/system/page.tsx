@@ -82,7 +82,7 @@ export default function SystemPage() {
   }
 
   const btn =
-    "surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-line px-4 text-left text-mist disabled:opacity-50";
+    "surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-edge px-4 text-left text-text disabled:opacity-50";
   const health: [string, string, boolean][] = status
     ? [
         [t(T.model), status.model_loaded ? "NOAA-20 XGBoost · ok" : status.model_status, status.model_loaded],
@@ -99,12 +99,12 @@ export default function SystemPage() {
       <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6">
         <section>
           <h2 className="label-caps">{t(T.health)}</h2>
-          <dl className="mt-2 grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-5">
+          <dl className="mt-2 grid border-l border-t border-edge sm:grid-cols-2 lg:grid-cols-5">
             {health.map(([k, v, ok]) => (
-              <div key={k} className="border-b border-r border-line px-3 py-2.5">
-                <dt className="text-xs text-moss">{k}</dt>
-                <dd className="flex items-center gap-2 font-mono text-sm text-mist">
-                  <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: ok ? "#5EEAD4" : "#F2C14E" }} />
+              <div key={k} className="border-b border-r border-edge px-3 py-2.5">
+                <dt className="text-[13px] text-muted">{k}</dt>
+                <dd className="flex items-center gap-2 font-mono text-sm text-text">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: ok ? "#7DD3FC" : "#FB923C" }} />
                   {v}
                 </dd>
               </div>
@@ -113,7 +113,7 @@ export default function SystemPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-mist">{t(T.importTitle)}</h2>
+          <h2 className="text-lg font-semibold text-text">{t(T.importTitle)}</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <button type="button" disabled={!!busy} className={btn} onClick={() => run("live", t(T.live), importLive)}>
               {busy === "live" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.live)}
@@ -143,20 +143,20 @@ export default function SystemPage() {
         </section>
 
         {result && (
-          <section role="status" className="mt-6 rounded-md border border-line bg-canopy p-4">
-            <h3 className="font-semibold text-mist">
+          <section role="status" className="mt-6 rounded-md border border-edge bg-panel p-4">
+            <h3 className="font-semibold text-text">
               {t(T.result)}: {result.label}
             </h3>
             {"error" in result ? (
-              <p className="mt-2 text-mist">
+              <p className="mt-2 text-text">
                 {t(T.failed)}: {result.error}
               </p>
             ) : (
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
                 {result.lines.map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 border-b border-line/50 py-1 text-sm">
-                    <dt className="text-moss">{k}</dt>
-                    <dd className="break-all text-right font-mono text-mist">{v}</dd>
+                  <div key={k} className="flex justify-between gap-3 border-b border-edge/50 py-1 text-sm">
+                    <dt className="text-muted">{k}</dt>
+                    <dd className="break-all text-right font-mono text-text">{v}</dd>
                   </div>
                 ))}
               </dl>
@@ -165,10 +165,10 @@ export default function SystemPage() {
         )}
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-mist">{t(T.runs)}</h2>
-          <div className="mt-3 overflow-x-auto rounded-md border border-line">
+          <h2 className="text-lg font-semibold text-text">{t(T.runs)}</h2>
+          <div className="mt-3 overflow-x-auto rounded-md border border-edge">
             <table className="w-full text-left text-sm">
-              <thead className="bg-canopy text-moss">
+              <thead className="bg-panel text-muted">
                 <tr>
                   {RUN_COLUMNS.map((h) => (
                     <th key={h.en} className="whitespace-nowrap px-3 py-2 font-medium">
@@ -177,16 +177,16 @@ export default function SystemPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="font-mono text-mist">
+              <tbody className="font-mono text-text">
                 {runs.length === 0 && (
                   <tr>
-                    <td colSpan={RUN_COLUMNS.length} className="px-3 py-4 font-sans text-moss">
+                    <td colSpan={RUN_COLUMNS.length} className="px-3 py-4 font-sans text-muted">
                       {t(T.none)}
                     </td>
                   </tr>
                 )}
                 {runs.map((r) => (
-                  <tr key={r.id} className="border-t border-line" title={r.message ?? undefined}>
+                  <tr key={r.id} className="border-t border-edge" title={r.message ?? undefined}>
                     <td className="px-3 py-2">{r.id}</td>
                     <td className="whitespace-nowrap px-3 py-2">{r.started_at.slice(0, 16).replace("T", " ")}</td>
                     <td className="px-3 py-2">{r.trigger}</td>

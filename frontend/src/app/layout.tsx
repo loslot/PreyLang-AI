@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Kantumruy_Pro } from "next/font/google";
+import { Inter, JetBrains_Mono, Kantumruy_Pro } from "next/font/google";
 import { PrefsProvider } from "@/lib/prefs";
 import "./globals.css";
 
@@ -10,10 +10,17 @@ const kantumruy = Kantumruy_Pro({
   display: "swap",
 });
 
-const plexMono = IBM_Plex_Mono({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-plex-mono",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
@@ -24,14 +31,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050b0a",
+  themeColor: "#07090C",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="km" suppressHydrationWarning className={`${kantumruy.variable} ${plexMono.variable}`}>
+    <html lang="km" suppressHydrationWarning className={`${inter.variable} ${kantumruy.variable} ${jetbrains.variable}`}>
       <body suppressHydrationWarning className="min-h-dvh antialiased">
         <PrefsProvider>{children}</PrefsProvider>
       </body>

@@ -1,35 +1,68 @@
 "use client";
 
-import type { TickerItem } from "@/lib/api";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { Detection } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
-import { riskStyle } from "@/components/ui/Risk";
-import { hhmm } from "@/lib/time";
+import { cambodiaTime } from "@/lib/time";
 
-/** Real latest detections. Scrolls slowly; pauses on hover and keyboard focus; static with reduced motion. */
-export function Ticker({ items }: { items: TickerItem[] }) {
-  const { t, reduceMotion } = usePrefs();
+function dotColor(frp: number): string {
+  if (frp >= 100) return "#EF4444";
+  if (frp >= 40) return "#F97316";
+  if (frp >= 12) return "#FB923C";
+  return "#FCD34D";
+}
+
+/** Real latest public NASA detections marquee. Pauses on hover, focus, and off-screen; static with reduced motion. */
+export function Ticker({ items }: { items: Detection[] }) {
+  const { t, lang, reduceMotion } = usePrefs();
+  const rootRef = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   if (!items.length) return null;
+
   const row = (dup: boolean) =>
-    items.map((it, i) => (
-      <li key={`${dup ? "d" : "o"}${i}`} className="flex shrink-0 items-center gap-2 px-5" aria-hidden={dup || undefined}>
-        <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: riskStyle(it.risk_level).color }} />
-        <span className="font-mono text-sm text-mist">{hhmm(it.time_utc)} UTC</span>
-        <span className="text-sm text-moss">{it.area ?? t(P.outside)}</span>
-        <span className="font-mono text-sm text-moss">
-          {it.lat.toFixed(2)}, {it.lon.toFixed(2)}
-        </span>
-        <span className="text-sm text-moss">· <span className="font-mono text-mist">{it.detections}</span> {t(P.detections)}</span>
-      </li>
-    ));
+    items.map((it, i) => {
+      const place = it.protected_area ?? ([it.commune, it.province].filter(Boolean).join(", ") || t(P.outside));
+      return (
+        <li key={`${dup ? "d" : "o"}-${it.id}-${i}`} className="flex shrink-0 items-center gap-2.5 px-5" aria-hidden={dup || undefined}>
+          <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: dotColor(it.frp) }} />
+          <span className="num text-[14px] text-text">{cambodiaTime(it.time_utc, lang)}</span>
+          <span className="text-[14px] text-muted" lang="en">{place}</span>
+          <span className="rounded border border-edge px-1.5 py-0.5 font-mono text-[12px] text-muted">
+            {it.satellite_label}
+          </span>
+          <span className="num text-[14px] text-text">{it.frp.toFixed(1)} MW</span>
+        </li>
+      );
+    });
+
   return (
-    <section aria-label={t(P.tickerLabel)} className="ticker group relative flex h-12 items-center overflow-hidden border-y border-line bg-canopy">
-      <span className="label-caps z-10 flex h-full shrink-0 items-center border-r border-line bg-canopy px-4">{t(P.tickerLabel)}</span>
+    <section
+      ref={rootRef}
+      aria-label={t(P.tickerLabel)}
+      className="ticker group relative flex h-12 items-center overflow-hidden border-y border-edge bg-panel"
+    >
+      <Link href="/map" className="label-caps z-10 flex h-full shrink-0 items-center border-r border-edge bg-panel px-4 hover:text-accent">
+        {t(P.tickerLabel)}
+      </Link>
       {reduceMotion ? (
         <ul tabIndex={0} className="scroll-quiet flex min-w-0 overflow-x-auto">{row(false)}</ul>
       ) : (
         <div className="min-w-0 flex-1 overflow-hidden" tabIndex={0}>
-          <ul className="ticker-track flex w-max">
+          <ul
+            className="ticker-track flex w-max"
+            style={{ animationPlayState: visible ? undefined : "paused" }}
+          >
             {row(false)}
             {row(true)}
           </ul>

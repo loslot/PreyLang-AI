@@ -7,17 +7,19 @@
 - A day without any stored NASA detections is "no data" (null), never zero fires.
 """
 
+import io
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import ImportRun, Incident, WildfireHotspot
+from app.models import ImportRun, Incident, WeatherObservation, WildfireHotspot
 from app.services.area_service import latest_data_date
 from app.services.ml_service import SCORE_MEANING, ml_service, score_to_risk_level
 from app.services.stats_service import Filters, detection_public, query_detections, summarize
@@ -42,7 +44,8 @@ def _freshness(db: Session) -> Dict[str, Any]:
         latest_time = f"{latest.isoformat()} {t[:2]}:{t[2:]} UTC" if t else None
     return {"latest_date": latest, "latest_detection_utc": latest_time, "last_import_finished_at": finished,
             "stale": stale, "model_loaded": ml_service.is_model_loaded, "score_meaning": SCORE_MEANING,
-            "telegram_channel_url": _public_link(settings.telegram_public_url)}
+            "telegram_channel_url": _public_link(settings.telegram_public_url),
+            "telegram_bot_url": settings.telegram_bot_url or None}
 
 
 def _public_link(url: str) -> Optional[str]:
@@ -199,3 +202,112 @@ def public_detections(
     return {"type": "FeatureCollection", "features": feats,
             "latest_detection_utc": info["latest_detection_utc"],
             "last_import_finished_at": info["last_import_finished_at"], "stale": info["stale"]}
+
+
+@router.get("/wind")
+def public_wind(day: Optional[date] = Query(default=None, alias="date"), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Real Open-Meteo wind (daily max speed, dominant direction) for the 0.25° cells that had fires.
+
+    Only cells we fetched weather for; no interpolation, nothing invented. direction_deg is where
+    the wind comes FROM (meteorological); toward_deg = direction_deg + 180.
+    """
+    target = day or latest_data_date(db)
+    if target is None:
+        return {"date": None, "cells": [], "source": "Open-Meteo"}
+    rows = (db.query(WeatherObservation)
+            .filter(WeatherObservation.obs_date == target, WeatherObservation.wind_speed_kmh.isnot(None),
+                    WeatherObservation.wind_direction_deg.isnot(None)).all())
+    return {"date": target, "source": "Open-Meteo", "cells": [
+        {"lat": w.lat_grid, "lon": w.lon_grid, "speed_kmh": round(w.wind_speed_kmh, 1),
+         "direction_deg": round(w.wind_direction_deg), "toward_deg": round((w.wind_direction_deg + 180) % 360)}
+        for w in rows]}
+
+
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n", "|", "%")
+
+
+def _safe_cell(v: Any) -> Any:
+    if isinstance(v, str) and v.startswith(_FORMULA_START):
+        return "'" + v
+    return v
+
+
+@router.get("/export.xlsx")
+def public_export_xlsx(
+    date_from: Optional[date] = Query(default=None, alias="from"),
+    date_to: Optional[date] = Query(default=None, alias="to"),
+    province: Optional[str] = Query(default=None, max_length=64),
+    district: Optional[str] = Query(default=None, max_length=64),
+    commune: Optional[str] = Query(default=None, max_length=64),
+    satellite: Optional[str] = Query(default=None, max_length=8),
+    protected_only: bool = False,
+    hours: Optional[int] = Query(default=None, ge=1, le=24 * 31),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Filtered public NASA FIRMS detections + summary workbook (.xlsx)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    flt = _filters(date_from, date_to, province, district, commune, satellite, protected_only, hours)
+    summary = summarize(db, flt, top_n=25)
+    rows = query_detections(db, flt)
+    rows.sort(key=lambda r: (r.acq_date, r.acq_time), reverse=True)
+
+    wb = Workbook()
+    ws_sum = wb.active
+    ws_sum.title = "Summary"
+    ws_sum.append(["Metric", "Value"])
+    for c in ws_sum[1]:
+        c.font = Font(bold=True)
+    for k, v in [
+        ["Total detections", summary["total"]],
+        ["Total fire power (MW)", summary["total_frp"]],
+        ["Provinces affected", summary["provinces_affected"]],
+        ["Districts affected", summary["districts_affected"]],
+        ["Communes affected", summary["communes_affected"]],
+        ["In protected areas", summary["in_protected_areas"]],
+        ["NOAA-20 detections", next((s["detections"] for s in summary["by_satellite"] if s["satellite"] == "N20"), 0)],
+        ["NOAA-21 detections", next((s["detections"] for s in summary["by_satellite"] if s["satellite"] == "N21"), 0)],
+        ["Sources", summary["sources"]],
+    ]:
+        ws_sum.append([_safe_cell(k), _safe_cell(v)])
+
+    ws_dist = wb.create_sheet("Top Districts")
+    ws_dist.append(["District", "Province", "Detections", "Total FRP (MW)"])
+    for c in ws_dist[1]:
+        c.font = Font(bold=True)
+    for d in summary["top_districts"]:
+        ws_dist.append([_safe_cell(d["name"]), _safe_cell(d.get("province") or ""), d["detections"], d["frp"]])
+
+    ws_comm = wb.create_sheet("Top Communes")
+    ws_comm.append(["Commune", "District", "Province", "Detections", "Total FRP (MW)"])
+    for c in ws_comm[1]:
+        c.font = Font(bold=True)
+    for cm in summary["top_communes"]:
+        ws_comm.append([_safe_cell(cm["name"]), _safe_cell(cm.get("district") or ""),
+                        _safe_cell(cm.get("province") or ""), cm["detections"], cm["frp"]])
+
+    ws_det = wb.create_sheet("Detections")
+    ws_det.append(["Date (UTC)", "Time (UTC)", "Satellite", "Province", "District", "Commune",
+                   "Protected Area", "FRP (MW)", "Confidence", "Day/Night", "Latitude", "Longitude", "AI Score (%)"])
+    for c in ws_det[1]:
+        c.font = Font(bold=True)
+    for r in rows[:25000]:
+        p = detection_public(r)
+        ws_det.append([_safe_cell(v) for v in [
+            r.acq_date.isoformat(), r.acq_time, p["satellite_label"],
+            p["province"] or "", p["district"] or "", p["commune"] or "",
+            p["protected_area"] or "", round(p["frp"], 1), p["confidence"],
+            p["daynight"], p["lat"], p["lon"],
+            round(p["score"] * 100, 1) if p["score"] is not None else None,
+        ]])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="preylang-detections-{stamp}.xlsx"'},
+    )

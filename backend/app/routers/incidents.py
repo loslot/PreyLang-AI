@@ -68,7 +68,8 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
         if weather is not None and weather.wind_direction_deg is not None
         else None
     )
-    latest_alert = inc.alerts[0] if inc.alerts else None
+    incident_alerts = [a for a in inc.alerts if a.status != "discarded" and (a.kind or "incident") == "incident"]
+    latest_alert = incident_alerts[0] if incident_alerts else None
     latest_report = inc.reports[0] if inc.reports else None
     return cls(
         id=inc.id,
@@ -248,7 +249,7 @@ def status(db: Session = Depends(get_db)) -> StatusResponse:
         model_status=ml_service.status.status,
         score_meaning=SCORE_MEANING,
         border_filter=border_filter_status()["mode"],
-        telegram_configured=bool(settings.telegram_bot_token.strip() and settings.telegram_chat_id.strip()),
+        telegram_configured=bool(settings.telegram_bot_token.strip() and settings.effective_telegram_channel_id),
         gemini_configured=bool(settings.gemini_api_key.strip()),
         replay_available=replay_path.exists(),
         replay_busiest_day=busiest[0] if busiest else None,

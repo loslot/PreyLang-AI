@@ -127,7 +127,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                       <span aria-hidden className="inline-block font-mono" style={{ transform: `rotate(${inc.wind_toward_deg}deg)` }}>↑</span>
                       {COMPASS[lang][Math.round(inc.wind_toward_deg / 45) % 8]}
                       {inc.wind_speed_kmh !== null && <span className="font-mono">· {Math.round(inc.wind_speed_kmh)} km/h</span>}
-                      <span className="text-xs text-[#4A5F57]">({t(T.windNote)})</span>
+                      <span className="text-[13px] text-[#4A5F57]">({t(T.windNote)})</span>
                     </span>
                   )}
                 </dd>
@@ -181,7 +181,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                   <label className="flex flex-col gap-1 text-sm text-[#4A5F57]">
                     {t(T.photo)}
                     <input name="photo" type="file" accept="image/*" capture="environment" className="text-base text-[#10201B]" />
-                    <span className="text-xs">{t(T.photoNote)}</span>
+                    <span className="text-[13px]">{t(T.photoNote)}</span>
                   </label>
                   {formErr && <p role="alert" className="rounded-md bg-[#FDECEA] px-3 py-2">{formErr}</p>}
                   <button type="submit" disabled={busy || !kind} className="min-h-12 rounded-md bg-[#10201B] font-medium text-white disabled:opacity-40">
@@ -189,7 +189,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                   </button>
                 </>
               )}
-              <p className="text-xs text-[#4A5F57]">{t(T.reports)}: <span className="font-mono">{inc.reports_count}</span></p>
+              <p className="text-[13px] text-[#4A5F57]">{t(T.reports)}: <span className="font-mono">{inc.reports_count}</span></p>
             </form>
           </>
         )}

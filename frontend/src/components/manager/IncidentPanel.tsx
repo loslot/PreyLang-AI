@@ -14,9 +14,9 @@ import { detectionsWord, placeName } from "./GoHereFirst";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-line/60 py-2 last:border-0">
-      <dt className="text-moss">{label}</dt>
-      <dd className="text-right text-mist">{children}</dd>
+    <div className="flex items-baseline justify-between gap-4 border-b border-edge/60 py-2 last:border-0">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right text-text">{children}</dd>
     </div>
   );
 }
@@ -67,17 +67,17 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
       animate={mobile ? { y: 0 } : { x: 0, opacity: 1 }}
       exit={mobile ? { y: "100%" } : { x: 32, opacity: 0 }}
       transition={{ duration: DUR.panel, ease: EASE }}
-      className={`${className} flex flex-col border-t border-line bg-canopy md:border-l md:border-t-0`}
+      className={`${className} flex flex-col border-t border-edge bg-panel md:border-l md:border-t-0`}
     >
-      <header className="flex items-start gap-3 border-b border-line px-4 py-3">
+      <header className="flex items-start gap-3 border-b border-edge px-4 py-3">
         {ranked && (
-          <span className="mt-0.5 rounded-md bg-mist px-2 font-mono text-lg font-medium text-night">
+          <span className="mt-0.5 rounded-md bg-text px-2 font-mono text-lg font-medium text-bg">
             {i.priority_rank}
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-mist">{placeName(i, t)}</h2>
-          <p className="text-sm text-moss">
+          <h2 className="text-lg font-semibold text-text">{placeName(i, t)}</h2>
+          <p className="text-sm text-muted">
             <Num>{i.local_time}</Num> · <Num>{i.detection_count}</Num> {detectionsWord(i.detection_count, t)}
           </p>
         </div>
@@ -85,7 +85,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
           type="button"
           onClick={onClose}
           aria-label={t(S.close)}
-          className="surface -mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-moss"
+          className="surface -mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted"
           autoFocus
         >
           <X aria-hidden className="h-5 w-5" />
@@ -94,15 +94,15 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
 
       <div className="scroll-quiet flex-1 overflow-y-auto px-4 py-4">
         {/* The score, with its exact meaning */}
-        <section className="rounded-lg border border-line bg-night p-3">
+        <section className="rounded-lg border border-edge bg-bg p-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-moss">{t(S.chanceTomorrow)}</span>
+            <span className="text-muted">{t(S.chanceTomorrow)}</span>
             <RiskBadge level={i.risk_level} size="md" />
           </div>
           <p className="mt-1 font-mono text-3xl font-medium" style={{ color: riskStyle(i.risk_level).color }}>
             {i.max_score === null ? t(S.noScore) : `${Math.round(i.max_score * 100)}%`}
           </p>
-          <p className="mt-1 text-sm text-moss">{t(SCORE_MEANING)}</p>
+          <p className="mt-1 text-sm text-muted">{t(SCORE_MEANING)}</p>
         </section>
 
         {actions}
@@ -110,10 +110,10 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
         {/* Why ranked here: the priority formula, part by part */}
         {ranked && i.priority && (
           <section className="mt-5">
-            <h3 className="flex items-baseline justify-between text-base font-semibold text-mist">
+            <h3 className="flex items-baseline justify-between text-base font-semibold text-text">
               {t(S.whyRanked)}
-              <span className="font-mono text-moss">
-                <span className="text-mist">{Math.round(i.priority.total)}</span>/100
+              <span className="font-mono text-muted">
+                <span className="text-text">{Math.round(i.priority.total)}</span>/100
               </span>
             </h3>
             <ul className="mt-2 flex flex-col gap-2.5">
@@ -122,12 +122,12 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
                 return (
                   <li key={p.key}>
                     <div className="flex items-baseline justify-between text-sm">
-                      <span className="text-mist">{t(PRIORITY_PART_LABELS[p.key])}</span>
-                      <span className="font-mono text-moss">
+                      <span className="text-text">{t(PRIORITY_PART_LABELS[p.key])}</span>
+                      <span className="font-mono text-muted">
                         {p.available ? p.points.toFixed(1) : "—"} / {max}
                       </span>
                     </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-night">
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-bg">
                       <motion.div
                         className="h-full origin-left rounded-full"
                         style={{ width: `${(p.points / max) * 100}%`, background: PART_COLORS[p.key] }}
@@ -140,7 +140,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
                 );
               })}
             </ul>
-            <p className="mt-2 text-sm text-moss">{t(S.formulaNote)}</p>
+            <p className="mt-2 text-sm text-muted">{t(S.formulaNote)}</p>
           </section>
         )}
 
@@ -149,7 +149,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
         </div>
 
         <section className="mt-5">
-          <h3 className="text-base font-semibold text-mist">{t(S.whatNasaSaw)}</h3>
+          <h3 className="text-base font-semibold text-text">{t(S.whatNasaSaw)}</h3>
           <dl className="mt-1">
             <Row label={t(S.localTime)}>
               <Num>{i.local_time}</Num>
@@ -167,10 +167,10 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
                 <button
                   type="button"
                   onClick={copy}
-                  className="surface grid h-9 w-9 place-items-center rounded-md text-moss"
+                  className="surface grid h-9 w-9 place-items-center rounded-md text-muted"
                   aria-label={copied ? t(S.copied) : t(S.copy)}
                 >
-                  {copied ? <Check aria-hidden className="h-4 w-4 text-signal" /> : <Copy aria-hidden className="h-4 w-4" />}
+                  {copied ? <Check aria-hidden className="h-4 w-4 text-accent" /> : <Copy aria-hidden className="h-4 w-4" />}
                 </button>
               </span>
             </Row>
@@ -178,7 +178,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
         </section>
 
         <section className="mt-5">
-          <h3 className="text-base font-semibold text-mist">{t(S.weatherThatDay)}</h3>
+          <h3 className="text-base font-semibold text-text">{t(S.weatherThatDay)}</h3>
           {w ? (
             <>
               <dl className="mt-1">
@@ -189,11 +189,11 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
                   <span className="inline-flex items-center gap-2">
                     <Num>{w.wind_speed_kmh !== null ? `${w.wind_speed_kmh.toFixed(1)} km/h` : "—"}</Num>
                     {i.wind_toward_deg !== null && (
-                      <span className="inline-flex items-center gap-1 text-moss">
+                      <span className="inline-flex items-center gap-1 text-muted">
                         {t(S.windToward)}
                         <ArrowUp
                           aria-hidden
-                          className="h-4 w-4 text-mist"
+                          className="h-4 w-4 text-text"
                           style={{ transform: `rotate(${i.wind_toward_deg}deg)` }}
                         />
                         <Num>{Math.round(i.wind_toward_deg)}°</Num>
@@ -208,12 +208,12 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
                   <Num>{w.soil_moisture !== null ? `${w.soil_moisture.toFixed(3)} m³/m³` : "—"}</Num>
                 </Row>
               </dl>
-              <p className="mt-2 text-sm text-moss">
+              <p className="mt-2 text-sm text-muted">
                 {t(S.windNote)}. {t(S.weatherSource)}: Open-Meteo
               </p>
             </>
           ) : (
-            <p className="mt-2 text-moss">{t(S.noDataDay)}</p>
+            <p className="mt-2 text-muted">{t(S.noDataDay)}</p>
           )}
         </section>
       </div>

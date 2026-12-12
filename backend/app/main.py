@@ -11,7 +11,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
 from app.database import check_db_health, init_db
-from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, predict, public, ranger
+from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, predict, public, ranger, telegram
 from app.schemas import HealthResponse
 from app.models import ROLE_MANAGER, User
 from app.database import SessionLocal
@@ -70,6 +70,7 @@ app.include_router(auth.router)
 app.include_router(me.router)
 app.include_router(public.router)
 app.include_router(ranger.router)
+app.include_router(telegram.router)
 
 
 def _admin_exists() -> bool:

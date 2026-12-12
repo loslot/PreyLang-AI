@@ -146,6 +146,35 @@ def _get_alert(db: Session, alert_id: int) -> Alert:
     return alert
 
 
+@router.post("/alerts/daily", response_model=AlertOut, status_code=201)
+@limiter.limit(LIMIT_ADMIN)
+def draft_daily_bulletin(request: Request, db: Session = Depends(get_db),
+                         actor: User = Depends(require_admin)) -> AlertOut:
+    """Create a 07:00-style daily news bulletin draft for preview. Nothing is sent."""
+    alert = alert_service.create_daily_bulletin_draft(db)
+    db.add(alert)
+    log_event(db, actor, "daily_bulletin_drafted", None)
+    db.commit()
+    db.refresh(alert)
+    return AlertOut.model_validate(alert)
+
+
+@router.post("/alerts/urgent/{incident_id}", response_model=AlertOut, status_code=201)
+@limiter.limit(LIMIT_ADMIN)
+def draft_urgent_bulletin(request: Request, incident_id: int, db: Session = Depends(get_db),
+                          actor: User = Depends(require_admin)) -> AlertOut:
+    """Create an urgent news bulletin draft for a critical incident. Nothing is sent."""
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    alert = alert_service.create_urgent_bulletin_draft(inc, _weather_for(db, inc))
+    db.add(alert)
+    log_event(db, actor, "urgent_bulletin_drafted", inc.id)
+    db.commit()
+    db.refresh(alert)
+    return AlertOut.model_validate(alert)
+
+
 @router.post("/alerts/{alert_id}/approve", response_model=AlertOut)
 def approve_alert(alert_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> AlertOut:
     alert = _get_alert(db, alert_id)
@@ -154,6 +183,14 @@ def approve_alert(alert_id: int, db: Session = Depends(get_db), actor: User = De
     alert.status = "approved"
     alert.approved_at = datetime.now(timezone.utc)
     log_event(db, actor, "alert_approved", alert.incident_id)
+    if alert.kind == "incident" and alert.incident is not None and alert.incident.risk_level == "CRITICAL":
+        has_urgent = (
+            db.query(Alert.id)
+            .filter(Alert.incident_id == alert.incident_id, Alert.kind == "urgent", Alert.status != "discarded")
+            .first()
+        )
+        if not has_urgent:
+            db.add(alert_service.create_urgent_bulletin_draft(alert.incident, _weather_for(db, alert.incident)))
     db.commit()
     return AlertOut.model_validate(alert)
 
@@ -162,7 +199,7 @@ def approve_alert(alert_id: int, db: Session = Depends(get_db), actor: User = De
 @limiter.limit(LIMIT_ADMIN)
 async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_db),
                      actor: User = Depends(require_admin)) -> AlertOut:
-    """Send an approved alert to the Telegram group."""
+    """Send an approved alert to the Telegram channel (and matching bot subscribers for bulletins)."""
     alert = _get_alert(db, alert_id)
     if alert.status != "approved":
         raise HTTPException(status_code=409, detail="Approve the alert before sending it.")
@@ -173,6 +210,8 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
         alert.error = None
         if alert.incident is not None and alert.incident.status in ("new", "assigned"):
             alert.incident.status = "alerted"
+        if alert.kind in ("daily", "urgent"):
+            await alert_service.notify_subscribers_for_broadcast(db, alert)
         log_event(db, actor, "alert_sent", alert.incident_id)
     except Exception as exc:  # noqa: BLE001
         alert.status = "failed"

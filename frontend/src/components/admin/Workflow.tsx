@@ -79,14 +79,14 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   const current = steps.find((s) => !s.done)?.key ?? null;
 
   const btn = "surface inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium disabled:opacity-50";
-  const primary = `${btn} bg-signal text-night`;
-  const secondary = `${btn} border border-line text-mist`;
+  const primary = `${btn} bg-accent text-bg`;
+  const secondary = `${btn} border border-edge text-text`;
   const spin = (id: string) => busy === id && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />;
 
   return (
     <section className="mt-5" aria-label={t(A.workflow)}>
       <div className="flex items-baseline justify-between">
-        <h3 className="text-base font-semibold text-mist">{t(A.workflow)}</h3>
+        <h3 className="text-base font-semibold text-text">{t(A.workflow)}</h3>
         <span className="label-caps">{t(statusLabel(d.status))}</span>
       </div>
       <ol className="mt-3 grid grid-cols-5 gap-1">
@@ -94,9 +94,9 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
           <li key={s.key} className="flex flex-col gap-1.5">
             <span
               aria-hidden
-              className={`h-1 rounded-full ${s.done ? "bg-signal" : s.key === current ? "bg-mist/60" : "bg-line"}`}
+              className={`h-1 rounded-full ${s.done ? "bg-accent" : s.key === current ? "bg-text/60" : "bg-edge"}`}
             />
-            <span className={`text-[11px] leading-tight ${s.done ? "text-mist" : s.key === current ? "text-mist" : "text-moss"}`}>
+            <span className={`text-[13px] leading-tight ${s.done ? "text-text" : s.key === current ? "text-text" : "text-muted"}`}>
               <span className="font-mono">{i + 1}</span> {t(s.label)}
               {s.done && <span className="sr-only"> ({t(A.done)})</span>}
             </span>
@@ -104,13 +104,13 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
         ))}
       </ol>
 
-      <div className="mt-3 rounded-lg border border-line bg-night p-3">
+      <div className="mt-3 rounded-lg border border-edge bg-bg p-3">
         {!detail ? (
-          <Loader2 aria-hidden className="h-4 w-4 animate-spin text-moss" />
+          <Loader2 aria-hidden className="h-4 w-4 animate-spin text-muted" />
         ) : d.status === "closed" ? (
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-sm text-mist">
-              <Check aria-hidden className="h-4 w-4 text-signal" /> {t(A.status_closed)}
+            <p className="flex items-center gap-2 text-sm text-text">
+              <Check aria-hidden className="h-4 w-4 text-accent" /> {t(A.status_closed)}
             </p>
             <button type="button" className={secondary} disabled={!!busy} onClick={() => act("reopen", () => setIncidentStatus(d.id, "new"))}>
               {spin("reopen")} {t(A.reopen)}
@@ -121,12 +121,12 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             {/* 1. Team */}
             <div className="flex flex-wrap items-center gap-2">
               {d.team_name && (
-                <p className="mr-auto text-sm text-mist">
+                <p className="mr-auto text-sm text-text">
                   {t(A.teams)}: <span className="font-medium">{d.team_name}</span>
                 </p>
               )}
               {teams && teams.length === 0 ? (
-                <p className="text-sm text-moss">{t(A.noTeams)}</p>
+                <p className="text-sm text-muted">{t(A.noTeams)}</p>
               ) : (
                 <>
                   <label className="sr-only" htmlFor={`team-${d.id}`}>
@@ -136,7 +136,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                     id={`team-${d.id}`}
                     value={teamId}
                     onChange={(e) => setTeamId(e.target.value)}
-                    className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-canopy px-2 text-sm text-mist"
+                    className="min-h-11 min-w-0 flex-1 rounded-md border border-edge bg-panel px-2 text-sm text-text"
                   >
                     <option value="">{t(A.chooseTeam)}</option>
                     {teams?.map((tm) => (
@@ -158,14 +158,14 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             </div>
 
             {/* 2-3. Alert */}
-            <div className="border-t border-line pt-3">
+            <div className="border-t border-edge pt-3">
               {!latest || latest.status === "discarded" || latest.status === "failed" ? (
                 <button type="button" className={secondary} disabled={!!busy} onClick={() => act("draft", () => draftAlert(d.id))}>
                   {spin("draft")} {t(A.draftAlert)}
                 </button>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <pre className="scroll-quiet max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-canopy p-2 text-xs leading-relaxed text-moss">
+                  <pre className="scroll-quiet max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-panel p-2 text-[13px] leading-relaxed text-muted">
                     {latest.message_text}
                   </pre>
                   <div className="flex gap-2">
@@ -185,8 +185,8 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                       </button>
                     )}
                     {latest.status === "sent" && (
-                      <p className="flex items-center gap-2 text-sm text-mist">
-                        <Check aria-hidden className="h-4 w-4 text-signal" /> {t(A.status_alerted)}
+                      <p className="flex items-center gap-2 text-sm text-text">
+                        <Check aria-hidden className="h-4 w-4 text-accent" /> {t(A.status_alerted)}
                       </p>
                     )}
                   </div>
@@ -195,24 +195,24 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             </div>
 
             {/* 4. Reports */}
-            <div className="border-t border-line pt-3">
+            <div className="border-t border-edge pt-3">
               {reports.length === 0 ? (
-                <p className="text-sm text-moss">{t(A.waitingReport)}</p>
+                <p className="text-sm text-muted">{t(A.waitingReport)}</p>
               ) : (
                 <ul className="flex flex-col gap-2">
                   {reports.map((r) => (
                     <li key={r.id} className="flex items-start justify-between gap-2 text-sm">
                       <span className="min-w-0">
-                        <span className="text-mist">{t(REPORT_KIND[r.kind] ?? { km: r.kind, en: r.kind })}</span>
-                        {r.note && <span className="block text-moss">{r.note}</span>}
+                        <span className="text-text">{t(REPORT_KIND[r.kind] ?? { km: r.kind, en: r.kind })}</span>
+                        {r.note && <span className="block text-muted">{r.note}</span>}
                         {r.has_photo && (
-                          <a className="text-signal underline" href={`/api/v1/reports/${r.id}/photo`} target="_blank" rel="noreferrer">
+                          <a className="text-accent underline" href={`/api/v1/reports/${r.id}/photo`} target="_blank" rel="noreferrer">
                             photo
                           </a>
                         )}
                       </span>
                       {r.reviewed_at ? (
-                        <Check aria-label={t(A.done)} className="h-4 w-4 shrink-0 text-signal" />
+                        <Check aria-label={t(A.done)} className="h-4 w-4 shrink-0 text-accent" />
                       ) : (
                         <button type="button" className={secondary} disabled={!!busy} onClick={() => act(`rev${r.id}`, () => reviewReport(r.id))}>
                           {spin(`rev${r.id}`)} {t(A.markReviewed)}
@@ -225,7 +225,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             </div>
 
             {/* 5. Close */}
-            <div className="border-t border-line pt-3">
+            <div className="border-t border-edge pt-3">
               <button
                 type="button"
                 className={current === "close" ? primary : secondary}
@@ -239,7 +239,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
           </div>
         )}
         {error && (
-          <p role="alert" className="mt-2 text-sm text-[#FF5147]">
+          <p role="alert" className="mt-2 text-sm text-[#EF4444]">
             {error}
           </p>
         )}

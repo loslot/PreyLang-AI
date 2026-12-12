@@ -47,16 +47,16 @@ function ResetForm() {
 
   if (done) {
     return (
-      <p role="status" className="text-mist">
-        {t(T.done)} <Link href="/login" className="text-signal underline-offset-2 hover:underline">{t(T.login)}</Link>
+      <p role="status" className="text-text">
+        {t(T.done)} <Link href="/login" className="text-accent underline-offset-2 hover:underline">{t(T.login)}</Link>
       </p>
     );
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <PasswordField id="new" label={t(T.newPw)} value={pw} onChange={setPw} autoComplete="new-password" minLength={10} hint={t(T.hint)} />
-      {error && <p role="alert" className="rounded-md border border-[#FF5147]/40 px-3 py-2 text-sm text-mist">{error}</p>}
-      <button type="submit" disabled={busy || !token || pw.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-signal font-medium text-night disabled:opacity-60">
+      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
+      <button type="submit" disabled={busy || !token || pw.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
         {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
       </button>
     </form>
@@ -67,7 +67,7 @@ export default function ResetPasswordPage() {
   const { t } = usePrefs();
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold text-mist">{t(T.title)}</h1>
+      <h1 className="mb-6 text-2xl font-semibold text-text">{t(T.title)}</h1>
       <Suspense>
         <ResetForm />
       </Suspense>

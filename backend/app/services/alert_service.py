@@ -18,7 +18,8 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.models import Alert, Incident, WeatherObservation
+from app.models import Alert, Incident, TelegramSubscriber, WeatherObservation
+from app.services.stats_service import Filters, summarize
 
 logger = logging.getLogger(__name__)
 
@@ -249,12 +250,13 @@ async def create_draft(incident: Incident, weather: Optional[WeatherObservation]
     )
 
 
-async def send_telegram(text: str) -> str:
-    """Send a message to the configured Telegram group. Returns the message id."""
+async def send_telegram(text: str, chat_id: Optional[str] = None) -> str:
+    """Send a message to the configured Telegram channel or a specific chat. Returns the message id."""
     settings = get_settings()
-    token, chat = settings.telegram_bot_token.strip(), settings.telegram_chat_id.strip()
+    token = settings.telegram_bot_token.strip()
+    chat = (chat_id or settings.effective_telegram_channel_id).strip()
     if not token or not chat:
-        raise RuntimeError("Telegram is not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID).")
+        raise RuntimeError("Telegram is not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHANNEL_ID).")
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -264,3 +266,191 @@ async def send_telegram(text: str) -> str:
     if resp.status_code != 200 or not data.get("ok"):
         raise RuntimeError(f"Telegram error {resp.status_code}: {data.get('description', resp.text[:200])}")
     return str(data["result"]["message_id"])
+
+
+def build_daily_bulletin_facts(db) -> Dict[str, Any]:
+    """Build real 24h + trend vs previous 24h facts for the 07:00 ICT daily news bulletin."""
+    now_ict = datetime.now(KH_TZ)
+    s24 = summarize(db, Filters(hours=24), top_n=5)
+    s48 = summarize(db, Filters(hours=48), top_n=5)
+    total_24 = int(s24["total"])
+    prev_24 = max(0, int(s48["total"]) - total_24)
+    diff = total_24 - prev_24
+    n20 = next((s["detections"] for s in s24["by_satellite"] if s["satellite"] == "N20"), 0)
+    n21 = next((s["detections"] for s in s24["by_satellite"] if s["satellite"] == "N21"), 0)
+    return {
+        "kind": "daily",
+        "bulletin_date": now_ict.date().isoformat(),
+        "time_ict": now_ict.strftime("%Y-%m-%d %H:%M ICT"),
+        "total": total_24,
+        "prev_24h": prev_24,
+        "diff": diff,
+        "n20": n20,
+        "n21": n21,
+        "in_protected_areas": int(s24["in_protected_areas"]),
+        "provinces": [p["name"] for p in s24["top_provinces"][:3]],
+        "top_provinces_detail": s24["top_provinces"][:3],
+        "top_areas": [a["name"] for a in s24["top_protected_areas"][:3]],
+        "largest": s24["largest"],
+    }
+
+
+def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, str, str]:
+    """Compose Khmer-first bilingual news bulletin. Returns (km, en, full_message)."""
+    settings = get_settings()
+    map_url = f"{settings.public_web_url.rstrip('/')}/map"
+    bot_url = settings.telegram_bot_url
+
+    if kind == "urgent":
+        place = f.get("protected_area") or "ក្រៅតំបន់ការពារ / outside protected areas"
+        headline_km = f"🚨 ប្រកាសបន្ទាន់៖ ភ្លើងព្រៃកម្រិតខ្ពស់បំផុត នៅ{f.get('protected_area') or 'កម្ពុជា'}"
+        headline_en = f"URGENT BULLETIN: Critical fire detection in {f.get('protected_area') or 'Cambodia'}"
+        km_facts = [
+            f"• ទីកន្លែង៖ {place}",
+            f"• ការរកឃើញ៖ {f['detections']} ចំណុច (ថាមពលភ្លើងខ្ពស់បំផុត {f['max_frp']} MW)",
+            f"• ពេលវេលា៖ {f['date']} {f['time']} (ម៉ោងកម្ពុជា)",
+        ]
+        if f.get("score_pct") is not None:
+            km_facts.append(f"• ឱកាសរកឃើញភ្លើងម្តងទៀតថ្ងៃស្អែក៖ {f['score_pct']}%")
+        en_facts = [
+            f"• Location: {f.get('protected_area') or 'Outside protected areas'}",
+            f"• Detections: {f['detections']} (peak fire power {f['max_frp']} MW)",
+            f"• Time: {f['date']} {f['time']} (Cambodia time)",
+        ]
+        if f.get("score_pct") is not None:
+            en_facts.append(f"• Chance of NASA detection tomorrow: {f['score_pct']}%")
+    else:
+        total = f["total"]
+        diff = f["diff"]
+        trend_km = f"+{diff} ធៀបនឹងម្សិលមិញ" if diff > 0 else (f"{diff} ធៀបនឹងម្សិលមិញ" if diff < 0 else "ស្មើនឹងម្សិលមិញ")
+        trend_en = f"+{diff} vs previous 24 h" if diff > 0 else (f"{diff} vs previous 24 h" if diff < 0 else "unchanged vs previous 24 h")
+        provs = ", ".join(f["provinces"]) if f["provinces"] else "មិនមាន"
+        provs_en = ", ".join(f["provinces"]) if f["provinces"] else "None"
+        areas_km = ", ".join(f["top_areas"]) if f["top_areas"] else "មិនមាន"
+        areas_en = ", ".join(f["top_areas"]) if f["top_areas"] else "None"
+        largest = f.get("largest")
+        largest_km = (
+            f"{largest['frp']:.0f} MW នៅ {largest.get('commune') or largest.get('province') or 'កម្ពុជា'}"
+            if largest else "មិនមាន"
+        )
+        largest_en = (
+            f"{largest['frp']:.0f} MW in {largest.get('commune') or largest.get('province') or 'Cambodia'}"
+            if largest else "None"
+        )
+        headline_km = f"🛰️ ព័ត៌មានភ្លើងព្រៃប្រចាំថ្ងៃ — {f['bulletin_date']}"
+        headline_en = f"Daily Wildfire Bulletin — {f['bulletin_date']}"
+        km_facts = [
+            f"• សរុប ២៤ ម៉ោង៖ {total} ចំណុច (NOAA-20: {f['n20']}, NOAA-21: {f['n21']}) — {trend_km}",
+            f"• ខេត្តច្រើនបំផុត៖ {provs}",
+            f"• ក្នុងតំបន់ការពារ៖ {f['in_protected_areas']} ចំណុច ({areas_km})",
+            f"• ភ្លើងធំបំផុត៖ {largest_km}",
+        ]
+        en_facts = [
+            f"• Last 24 h: {total} detections (NOAA-20: {f['n20']}, NOAA-21: {f['n21']}) — {trend_en}",
+            f"• Top provinces: {provs_en}",
+            f"• In protected areas: {f['in_protected_areas']} ({areas_en})",
+            f"• Largest fire: {largest_en}",
+        ]
+
+    safety_km = "សុវត្ថិភាព៖ កុំព្យាយាមពន្លត់ភ្លើងដោយខ្លួនឯង។ សូមជៀសវាងផ្សែង និងទាក់ទងអាជ្ញាធរមូលដ្ឋានបើមានអាសន្ន។"
+    safety_en = "Safety: Do not try to fight fires yourself. Avoid smoke and contact local authorities in an emergency."
+    src = "NASA FIRMS (NOAA-20/21), Open-Meteo, ODC"
+
+    lines = [
+        headline_km,
+        f"កាលបរិច្ឆេទ៖ {f.get('time_ict') or (f.get('date', '') + ' ' + f.get('time', '') + ' ICT').strip()}",
+        "",
+        *km_facts,
+        "",
+        safety_km,
+        "",
+        f"--- EN: {headline_en} ---",
+        *en_facts,
+        safety_en,
+        "",
+        f"ប្រភព / Sources: {src}",
+        f"ផែនទី / Map: {map_url}",
+    ]
+    if bot_url:
+        lines.append(f"សួរព័ត៌មាន / Ask bot: {bot_url}")
+
+    km_summary = "\n".join([headline_km, *km_facts])
+    en_summary = "\n".join([headline_en, *en_facts])
+    return km_summary, en_summary, "\n".join(lines)
+
+
+def create_daily_bulletin_draft(db) -> Alert:
+    """Create an unapproved daily news bulletin draft for admin review."""
+    facts = build_daily_bulletin_facts(db)
+    km, en, msg = compose_news_bulletin(facts, kind="daily")
+    return Alert(
+        incident_id=None,
+        kind="daily",
+        bulletin_date=datetime.now(KH_TZ).date(),
+        status="draft",
+        summary_km=km,
+        summary_en=en,
+        actions_km=[SAFE_ACTIONS_KM[1], SAFE_ACTIONS_KM[2]],
+        actions_en=[SAFE_ACTIONS_EN[1], SAFE_ACTIONS_EN[2]],
+        message_text=msg,
+        writer="template",
+        validation={"passed": True, "kind": "daily"},
+        facts=facts,
+    )
+
+
+def create_urgent_bulletin_draft(incident: Incident, weather: Optional[WeatherObservation]) -> Alert:
+    """Create an unapproved urgent news bulletin draft for a critical incident."""
+    facts = build_facts(incident, weather)
+    facts["kind"] = "urgent"
+    km, en, msg = compose_news_bulletin(facts, kind="urgent")
+    return Alert(
+        incident_id=incident.id,
+        kind="urgent",
+        bulletin_date=datetime.now(KH_TZ).date(),
+        status="draft",
+        summary_km=km,
+        summary_en=en,
+        actions_km=list(SAFE_ACTIONS_KM),
+        actions_en=list(SAFE_ACTIONS_EN),
+        message_text=msg,
+        writer="template",
+        validation={"passed": True, "kind": "urgent"},
+        facts=facts,
+    )
+
+
+async def notify_subscribers_for_broadcast(db, alert: Alert) -> int:
+    """After admin approves and sends a daily/urgent broadcast, notify matching bot subscribers."""
+    settings = get_settings()
+    token = settings.telegram_bot_token.strip()
+    if not token:
+        return 0
+    subs = db.query(TelegramSubscriber).all()
+    sent = 0
+    facts = alert.facts or {}
+    affected_places = {
+        str(x).lower()
+        for x in [
+            facts.get("protected_area"),
+            *(facts.get("provinces") or []),
+            *(facts.get("top_areas") or []),
+        ]
+        if x
+    }
+    for sub in subs:
+        user_subs = [str(s).lower() for s in (sub.subscriptions or [])]
+        if not user_subs:
+            continue
+        if affected_places and not any(s in p or p in s for s in user_subs for p in affected_places):
+            # For daily bulletins with 0 fires, still send to subscribers if kind == 'daily'
+            if alert.kind != "daily":
+                continue
+        text = alert.summary_km if sub.language == "km" else alert.summary_en
+        text += f"\n\nSources: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC\n{settings.public_web_url.rstrip('/')}/map"
+        try:
+            await send_telegram(text, chat_id=sub.telegram_user_id)
+            sent += 1
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Subscriber notify failed (%s): %s", sub.id, exc)
+    return sent

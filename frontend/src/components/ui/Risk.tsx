@@ -13,11 +13,11 @@ interface RiskStyle {
 
 /** Risk is always shown as colour + icon shape + word (never colour alone). */
 export const RISK: Record<RiskLevel | "NONE", RiskStyle> = {
-  CRITICAL: { color: "#FF5147", label: { km: "ធ្ងន់ធ្ងរ", en: "Critical" }, Icon: OctagonAlert },
-  HIGH: { color: "#F58A3C", label: { km: "ខ្ពស់", en: "High" }, Icon: TriangleAlert },
-  MEDIUM: { color: "#F2C14E", label: { km: "មធ្យម", en: "Medium" }, Icon: CircleAlert },
-  LOW: { color: "#7FB7A3", label: { km: "ទាប", en: "Low" }, Icon: CircleDot },
-  NONE: { color: "#94AEA4", label: { km: "គ្មានពិន្ទុ", en: "No score" }, Icon: CircleDashed },
+  CRITICAL: { color: "#EF4444", label: { km: "ធ្ងន់ធ្ងរ", en: "Critical" }, Icon: OctagonAlert },
+  HIGH: { color: "#F97316", label: { km: "ខ្ពស់", en: "High" }, Icon: TriangleAlert },
+  MEDIUM: { color: "#FB923C", label: { km: "មធ្យម", en: "Medium" }, Icon: CircleAlert },
+  LOW: { color: "#FCD34D", label: { km: "ទាប", en: "Low" }, Icon: CircleDot },
+  NONE: { color: "#A3ADBA", label: { km: "គ្មានពិន្ទុ", en: "No score" }, Icon: CircleDashed },
 };
 
 export function riskStyle(level: RiskLevel | null | undefined): RiskStyle {

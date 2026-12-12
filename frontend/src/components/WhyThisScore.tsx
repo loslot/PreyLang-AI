@@ -16,9 +16,9 @@ export default function WhyThisScore({ explanation }: { explanation: ScoreExplan
   const { t } = usePrefs();
   return (
     <section>
-      <h3 className="text-base font-semibold text-mist">{t(TITLE)}</h3>
+      <h3 className="text-base font-semibold text-text">{t(TITLE)}</h3>
       {!explanation || explanation.top_factors.length === 0 ? (
-        <p className="mt-2 text-sm text-moss">{t(UNAVAILABLE)}</p>
+        <p className="mt-2 text-sm text-muted">{t(UNAVAILABLE)}</p>
       ) : (
         <>
           <ul className="mt-2 flex flex-col gap-1.5">
@@ -26,17 +26,17 @@ export default function WhyThisScore({ explanation }: { explanation: ScoreExplan
               const raises = factor.direction === "raises";
               const Icon = raises ? ArrowUpRight : ArrowDownRight;
               return (
-                <li key={factor.feature} className="flex items-start gap-2.5 rounded-lg bg-night px-3 py-2">
-                  <Icon aria-hidden className={`mt-1 h-4 w-4 shrink-0 ${raises ? "text-mist" : "text-moss"}`} />
+                <li key={factor.feature} className="flex items-start gap-2.5 rounded-lg bg-bg px-3 py-2">
+                  <Icon aria-hidden className={`mt-1 h-4 w-4 shrink-0 ${raises ? "text-text" : "text-muted"}`} />
                   <span>
-                    <span className="text-mist">{t(featureLabel(factor.feature))}</span>{" "}
-                    <span className="text-moss">{t(DIRECTION_LABELS[factor.direction])}</span>
+                    <span className="text-text">{t(featureLabel(factor.feature))}</span>{" "}
+                    <span className="text-muted">{t(DIRECTION_LABELS[factor.direction])}</span>
                   </span>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-2 text-sm text-moss">{t(S.scoreHowNote)}</p>
+          <p className="mt-2 text-sm text-muted">{t(S.scoreHowNote)}</p>
         </>
       )}
     </section>

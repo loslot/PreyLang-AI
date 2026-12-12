@@ -92,15 +92,15 @@ export default function RiskSimulator() {
   }
 
   return (
-    <section className="rounded-lg border border-line bg-canopy p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+    <section className="rounded-lg border border-edge bg-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised text-signal">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised text-accent">
             <Sliders className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-mist">{t(T.title)}</h2>
-            <p className="text-sm text-moss">{t(T.intro)}</p>
+            <h2 className="text-base font-semibold text-text">{t(T.title)}</h2>
+            <p className="text-sm text-muted">{t(T.intro)}</p>
           </div>
         </div>
       </div>
@@ -109,13 +109,13 @@ export default function RiskSimulator() {
         {/* Controls */}
         <div className="space-y-4 lg:col-span-6">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-mist">
+            <label className="mb-1.5 block text-sm font-medium text-text">
               {t(T.location)}
             </label>
             <select
               value={selectedPresetIdx}
               onChange={(e) => setSelectedPresetIdx(Number(e.target.value))}
-              className="w-full rounded-lg border border-line bg-night px-3 py-2 text-sm text-mist "
+              className="w-full rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-text "
             >
               {PRESET_LOCATIONS.map((loc, idx) => (
                 <option key={loc.label.en} value={idx}>
@@ -128,7 +128,7 @@ export default function RiskSimulator() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.temp)}</span>
+                <span className="text-text">{t(T.temp)}</span>
                 <span className="font-semibold text-rose-300">{tempMaxC.toFixed(1)} °C</span>
               </div>
               <input
@@ -144,8 +144,8 @@ export default function RiskSimulator() {
 
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.wind)}</span>
-                <span className="font-semibold text-mist">{windSpeedKmh.toFixed(1)} km/h</span>
+                <span className="text-text">{t(T.wind)}</span>
+                <span className="font-semibold text-text">{windSpeedKmh.toFixed(1)} km/h</span>
               </div>
               <input
                 type="range"
@@ -154,13 +154,13 @@ export default function RiskSimulator() {
                 step={1}
                 value={windSpeedKmh}
                 onChange={(e) => setWindSpeedKmh(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#5EEAD4]"
+                className="mt-1.5 w-full accent-[#7DD3FC]"
               />
             </div>
 
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.soil)}</span>
+                <span className="text-text">{t(T.soil)}</span>
                 <span className="font-semibold text-cyan-300">{soilMoisture.toFixed(2)} m³/m³</span>
               </div>
               <input
@@ -176,8 +176,8 @@ export default function RiskSimulator() {
 
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.frp)}</span>
-                <span className="font-semibold text-signal">{maxFrp.toFixed(0)} MW</span>
+                <span className="text-text">{t(T.frp)}</span>
+                <span className="font-semibold text-accent">{maxFrp.toFixed(0)} MW</span>
               </div>
               <input
                 type="range"
@@ -186,13 +186,13 @@ export default function RiskSimulator() {
                 step={5}
                 value={maxFrp}
                 onChange={(e) => setMaxFrp(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#5EEAD4]"
+                className="mt-1.5 w-full accent-[#7DD3FC]"
               />
             </div>
 
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.rain)}</span>
+                <span className="text-text">{t(T.rain)}</span>
                 <span className="font-semibold text-indigo-300">{precipMm.toFixed(1)} mm</span>
               </div>
               <input
@@ -208,8 +208,8 @@ export default function RiskSimulator() {
 
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-mist">{t(T.count)}</span>
-                <span className="font-semibold text-mist">{fireCount} {t(T.points)}</span>
+                <span className="text-text">{t(T.count)}</span>
+                <span className="font-semibold text-text">{fireCount} {t(T.points)}</span>
               </div>
               <input
                 type="range"
@@ -218,15 +218,15 @@ export default function RiskSimulator() {
                 step={1}
                 value={fireCount}
                 onChange={(e) => setFireCount(Number(e.target.value))}
-                className="mt-1.5 w-full accent-[#5EEAD4]"
+                className="mt-1.5 w-full accent-[#7DD3FC]"
               />
             </div>
           </div>
 
           <div>
             <div className="flex justify-between text-sm">
-              <span className="text-mist">{t(T.ti4)}</span>
-              <span className="font-semibold text-mist">{brightTi4.toFixed(0)} K</span>
+              <span className="text-text">{t(T.ti4)}</span>
+              <span className="font-semibold text-text">{brightTi4.toFixed(0)} K</span>
             </div>
             <input
               type="range"
@@ -235,14 +235,14 @@ export default function RiskSimulator() {
               step={1}
               value={brightTi4}
               onChange={(e) => setBrightTi4(Number(e.target.value))}
-              className="mt-1.5 w-full accent-[#5EEAD4]"
+              className="mt-1.5 w-full accent-[#7DD3FC]"
             />
           </div>
 
           <button
             onClick={handleSimulate}
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-signal px-4 py-3 text-base font-semibold text-night surface disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-base font-semibold text-bg surface disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -253,26 +253,26 @@ export default function RiskSimulator() {
           </button>
 
           {error && (
-            <div className="rounded-lg border border-line bg-night px-3 py-2 text-sm text-mist">
+            <div className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-text">
               {error}
             </div>
           )}
         </div>
 
         {/* Output */}
-        <div className="rounded-lg border border-line bg-night p-4 lg:col-span-6">
+        <div className="rounded-lg border border-edge bg-bg p-4 lg:col-span-6">
           {result ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-sm text-moss">
+                  <div className="text-sm text-muted">
                     {t(SCORE_MEANING)}
                   </div>
                   <div className="mt-0.5 flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-medium text-mist">
+                    <span className="font-mono text-3xl font-medium text-text">
                       {Math.round(result.risk_score * 100)}%
                     </span>
-                    <span className="text-sm text-moss">
+                    <span className="text-sm text-muted">
                       {t(T.dryHeat)}: {Math.round(result.dry_heat_index * 100)}/100
                     </span>
                   </div>
@@ -280,33 +280,33 @@ export default function RiskSimulator() {
                 <RiskBadge level={result.risk_level} size="md" />
               </div>
 
-              <div className="text-sm text-moss">
+              <div className="text-sm text-muted">
                 {t(T.area)}: {result.protected_area_name ?? t(T.outside)}
               </div>
 
               <WhyThisScore explanation={result.explanation} />
 
               {result.advisory && (
-                <div className="space-y-2.5 border-t border-line pt-3">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-signal">
+                <div className="space-y-2.5 border-t border-edge pt-3">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-accent">
                     <Sparkles className="h-3.5 w-3.5" />
                     {t(T.alertText)} ({result.advisory.model_used.startsWith("template") ? t(T.template) : "Gemini"})
                   </div>
-                  <p className="rounded-lg border border-line bg-canopy p-3 text-sm leading-relaxed text-mist">
+                  <p className="rounded-lg border border-edge bg-panel p-3 text-sm leading-relaxed text-text">
                     {result.advisory.alert_khmer}
                   </p>
-                  <p className="text-sm leading-relaxed text-moss">
+                  <p className="text-sm leading-relaxed text-muted">
                     {result.advisory.alert_english}
                   </p>
                 </div>
               )}
 
-              <div className="text-sm text-moss">{t(T.model)}: {result.model_backend}</div>
+              <div className="text-sm text-muted">{t(T.model)}: {result.model_backend}</div>
             </div>
           ) : (
-            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center text-moss">
-              <Sliders className="mb-2 h-8 w-8 text-moss" />
-              <p className="text-sm font-medium text-mist">{t(T.ready)}</p>
+            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center text-muted">
+              <Sliders className="mb-2 h-8 w-8 text-muted" />
+              <p className="text-sm font-medium text-text">{t(T.ready)}</p>
               <p className="mt-1 max-w-xs text-sm">{t(T.readyHint)}</p>
             </div>
           )}

@@ -52,14 +52,14 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
   }
 
   return (
-    <div className="flex h-[92px] items-stretch gap-2 border-t border-line bg-night px-2 md:gap-4 md:px-4">
+    <div className="flex h-[92px] items-stretch gap-2 border-t border-edge bg-bg px-2 md:gap-4 md:px-4">
       <div className="flex flex-col justify-center">
         <button
           type="button"
           onClick={onTogglePlay}
           disabled={selectable.length < 2}
           aria-label={playing ? t(S.pause) : t(S.play)}
-          className="surface grid h-12 w-12 place-items-center rounded-full border border-line text-mist disabled:opacity-40"
+          className="surface grid h-12 w-12 place-items-center rounded-full border border-edge text-text disabled:opacity-40"
         >
           {playing ? <Pause aria-hidden className="h-5 w-5" /> : <Play aria-hidden className="ml-0.5 h-5 w-5" />}
         </button>
@@ -91,13 +91,13 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
                 onKeyDown={(e) => onKey(e, idx)}
                 className="surface group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md pb-1 pt-1.5 disabled:cursor-not-allowed"
               >
-                <span className={`font-mono text-xs ${isSel ? "text-mist" : "text-moss"}`}>
+                <span className={`font-mono text-[13px] ${isSel ? "text-text" : "text-muted"}`}>
                   {noData ? "—" : d.incidents}
                 </span>
                 <span className="relative flex h-8 w-full max-w-16 items-end">
                   <motion.span
                     className={`block w-full origin-bottom rounded-sm ${
-                      noData ? "no-data-hatch" : isSel ? "bg-signal" : "bg-line"
+                      noData ? "no-data-hatch" : isSel ? "bg-accent" : "bg-edge"
                     }`}
                     style={{ height: `${h}%` }}
                     initial={false}
@@ -105,7 +105,7 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
                     transition={{ duration: 0.28, ease: EASE }}
                   />
                 </span>
-                <span className={`max-w-full truncate text-sm leading-tight ${isSel ? "text-mist" : "text-moss"}`}>
+                <span className={`max-w-full truncate text-sm leading-tight ${isSel ? "text-text" : "text-muted"}`}>
                   {formatDay(d.date, lang, "tiny")}
                 </span>
               </button>

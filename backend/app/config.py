@@ -52,8 +52,11 @@ class Settings(BaseSettings):
 
     # Telegram (alerts are only sent after an admin approves them)
     telegram_bot_token: str = ""
-    telegram_chat_id: str = ""
-    # Public channel link shown to users (e.g. https://t.me/your_channel). Empty = not shown.
+    telegram_channel_id: str = ""
+    telegram_chat_id: str = ""  # fallback alias if telegram_channel_id is unset
+    telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
+    # Public channel link shown to users (e.g. https://t.me/PreyLangAI). Empty = not shown.
     telegram_public_url: str = ""
 
     # Field reports
@@ -97,6 +100,15 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def effective_telegram_channel_id(self) -> str:
+        return self.telegram_channel_id.strip() or self.telegram_chat_id.strip()
+
+    @property
+    def telegram_bot_url(self) -> str:
+        u = self.telegram_bot_username.strip().lstrip("@")
+        return f"https://t.me/{u}" if u else ""
 
 
 @lru_cache

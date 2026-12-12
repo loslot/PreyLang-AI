@@ -20,11 +20,11 @@ export function UserShell({ children }: { children: React.ReactNode }) {
   const { me, logout } = useAuth();
   const pathname = usePathname();
   return (
-    <div className="flex min-h-dvh flex-col bg-night pb-16 md:pb-0">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-night px-3 md:px-6">
+    <div className="flex min-h-dvh flex-col bg-bg pb-16 md:pb-0">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-edge bg-bg px-3 md:px-6">
         <Link href="/" className="flex items-center gap-2" aria-label="PreyLang-AI">
           <Logo className="h-7 w-7" />
-          <span className="hidden font-semibold text-mist sm:inline" lang="en">PreyLang-AI</span>
+          <span className="hidden font-semibold text-text sm:inline" lang="en">PreyLang-AI</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={t(U.myAreas)}>
           {NAV.filter((n) => !n.href.includes("#")).map(({ href, label }) => (
@@ -32,28 +32,28 @@ export function UserShell({ children }: { children: React.ReactNode }) {
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
-              className={`surface min-h-10 rounded-md px-3 py-2 text-sm ${pathname === href ? "text-mist" : "text-moss"}`}
+              className={`surface min-h-10 rounded-md px-3 py-2 text-sm ${pathname === href ? "text-text" : "text-muted"}`}
             >
               {t(label)}
             </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {me && <span className="hidden max-w-[12rem] truncate text-sm text-moss lg:inline">{me.name}</span>}
+          {me && <span className="hidden max-w-[12rem] truncate text-sm text-muted lg:inline">{me.name}</span>}
           <LangSwitch />
-          <button type="button" onClick={logout} title={t(A.logout)} className="surface hidden min-h-10 items-center gap-2 rounded-md px-3 text-sm text-moss md:inline-flex">
+          <button type="button" onClick={logout} title={t(A.logout)} className="surface hidden min-h-10 items-center gap-2 rounded-md px-3 text-sm text-muted md:inline-flex">
             <LogOut aria-hidden className="h-4 w-4" /> {t(A.logout)}
           </button>
         </div>
       </header>
       <main className="flex-1">{children}</main>
-      <nav aria-label={t(U.myAreas)} className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-line bg-night md:hidden">
+      <nav aria-label={t(U.myAreas)} className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-edge bg-bg md:hidden">
         {NAV.map(({ href, label, Icon }) => (
           <Link
             key={href}
             href={href}
             aria-current={pathname === href ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] ${pathname === href ? "text-signal" : "text-moss"}`}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${pathname === href ? "text-accent" : "text-muted"}`}
           >
             <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
             {t(label)}

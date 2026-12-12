@@ -9,7 +9,7 @@ import { LangSwitch, Logo } from "@/components/ui/TopBar";
 
 const CellMap = dynamic(() => import("@/components/map/CellMap"), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-canopy" />,
+  loading: () => <div className="h-full w-full bg-panel" />,
 });
 
 const T = {
@@ -45,20 +45,20 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
   }, [wide]);
 
   return (
-    <div className="grid min-h-dvh bg-night md:grid-cols-[minmax(0,1fr)_480px]">
-      <div className="relative hidden border-r border-line md:block">
+    <div className="grid min-h-dvh bg-bg md:grid-cols-[minmax(0,1fr)_480px]">
+      <div className="relative hidden border-r border-edge md:block">
         {wide && <CellMap cells={cells} interactive={false} className="absolute inset-0" />}
-        <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-line bg-night/85 px-3 py-2">
+        <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-edge bg-bg/85 px-3 py-2">
           <p className="label-caps">{t(T.live)}</p>
           {ov?.latest_date ? (
-            <p className="mt-1 text-sm text-mist">
+            <p className="mt-1 text-sm text-text">
               {formatDay(ov.latest_date, lang, "long")} · <span className="font-mono">{cells.length}</span> {t(T.fires)}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-mist">{t(T.noData)}</p>
+            <p className="mt-1 text-sm text-text">{t(T.noData)}</p>
           )}
           {ov?.last_import_finished_at && (
-            <p className="font-mono text-xs text-moss">
+            <p className="font-mono text-[13px] text-muted">
               {t(T.update)} {ov.last_import_finished_at.slice(0, 16).replace("T", " ")} UTC
             </p>
           )}
@@ -68,7 +68,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <Logo className="h-7 w-7" />
-            <span className="font-semibold text-mist" lang="en">PreyLang-AI</span>
+            <span className="font-semibold text-text" lang="en">PreyLang-AI</span>
           </Link>
           <LangSwitch />
         </div>

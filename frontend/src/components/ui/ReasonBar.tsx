@@ -6,10 +6,10 @@ import { EASE } from "@/lib/prefs";
 
 /** Neutral forest shades for the four parts of the priority formula (never risk colours). */
 export const PART_COLORS: Record<string, string> = {
-  model_score: "#EAF6F0",
-  protected_area: "#5EEAD4",
-  fire_power: "#94AEA4",
-  detections: "#3E7268",
+  model_score: "#F2F4F7",
+  protected_area: "#7DD3FC",
+  fire_power: "#A3ADBA",
+  detections: "#3A4656",
 };
 
 const ORDER = ["model_score", "protected_area", "fire_power", "detections"] as const;
@@ -24,7 +24,7 @@ export function ReasonBar({ priority, delay = 0, height = 6 }: { priority: Prior
   return (
     <div
       aria-hidden
-      className="flex w-full overflow-hidden rounded-full bg-night"
+      className="flex w-full overflow-hidden rounded-full bg-bg"
       style={{ height }}
     >
       <motion.div

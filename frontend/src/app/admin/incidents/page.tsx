@@ -66,7 +66,7 @@ export default function IncidentsPage() {
           <Download aria-hidden className="h-4 w-4" /> {t(A.exportExcel)}
         </a>
       </PageHeader>
-      <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3 md:px-6">
+      <div className="flex flex-wrap gap-2 border-b border-edge px-4 py-3 md:px-6">
         <select aria-label={t(S.chooseDay)} className={INPUT} value={day} onChange={(e) => setDay(e.target.value)}>
           {dates.map((d) => (
             <option key={d.date} value={d.date}>
@@ -102,8 +102,8 @@ export default function IncidentsPage() {
 
       <div className="overflow-x-auto px-0 md:px-6">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-moss">
-            <tr className="border-b border-line">
+          <thead className="text-muted">
+            <tr className="border-b border-edge">
               <th className="px-3 py-2 font-medium">{t(S.rank)}</th>
               <th className="px-3 py-2 font-medium">{lang === "km" ? "ទីតាំង" : "Place"}</th>
               <th className="px-3 py-2 font-medium">{t(S.chanceTomorrow)}</th>
@@ -116,7 +116,7 @@ export default function IncidentsPage() {
           <tbody>
             {items === null ? null : shown.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-moss">
+                <td colSpan={7} className="px-3 py-6 text-muted">
                   {items.length === 0 ? t(S.noFiresDay) : t(S.noDataDay)}
                 </td>
               </tr>
@@ -125,24 +125,24 @@ export default function IncidentsPage() {
                 <tr
                   key={i.id}
                   onClick={() => setSelectedId(i.id)}
-                  className={`cursor-pointer border-b border-line/60 hover:bg-raised ${i.id === selectedId ? "bg-raised" : ""}`}
+                  className={`cursor-pointer border-b border-edge/60 hover:bg-raised ${i.id === selectedId ? "bg-raised" : ""}`}
                 >
-                  <td className="px-3 py-2.5 font-mono text-mist">{isRanked ? i.priority_rank : "—"}</td>
+                  <td className="px-3 py-2.5 font-mono text-text">{isRanked ? i.priority_rank : "—"}</td>
                   <td className="px-3 py-2.5">
-                    <button type="button" className="text-left text-mist underline-offset-2 hover:underline" onClick={() => setSelectedId(i.id)}>
+                    <button type="button" className="text-left text-text underline-offset-2 hover:underline" onClick={() => setSelectedId(i.id)}>
                       {placeName(i, t)}
                     </button>
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="flex items-center gap-2">
                       <RiskBadge level={i.risk_level} />
-                      <span className="font-mono text-mist">{i.max_score === null ? "" : `${Math.round(i.max_score * 100)}%`}</span>
+                      <span className="font-mono text-text">{i.max_score === null ? "" : `${Math.round(i.max_score * 100)}%`}</span>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-mist">{Math.round(i.priority_score)}</td>
-                  <td className="px-3 py-2.5 font-mono text-moss">{i.local_time.slice(11) || i.local_time}</td>
-                  <td className="px-3 py-2.5 text-moss">{i.team_name ?? "—"}</td>
-                  <td className="px-3 py-2.5 text-mist">{t(statusLabel(i.status))}</td>
+                  <td className="px-3 py-2.5 font-mono text-text">{Math.round(i.priority_score)}</td>
+                  <td className="px-3 py-2.5 font-mono text-muted">{i.local_time.slice(11) || i.local_time}</td>
+                  <td className="px-3 py-2.5 text-muted">{i.team_name ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-text">{t(statusLabel(i.status))}</td>
                 </tr>
               ))
             )}

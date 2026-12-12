@@ -55,21 +55,21 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
   ];
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-night/80 p-3">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-bg/80 p-3">
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-xl border border-line bg-canopy"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-xl border border-edge bg-panel"
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: DUR.page, ease: EASE }}
       >
-        <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+        <div className="flex items-center gap-2 border-b border-edge px-5 py-3">
           {[0, 1, 2].map((i) => (
-            <span key={i} aria-hidden className={`h-1 flex-1 rounded-full ${i <= step ? "bg-signal" : "bg-line"}`} />
+            <span key={i} aria-hidden className={`h-1 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-edge"}`} />
           ))}
-          <span className="ml-2 font-mono text-xs text-moss">
+          <span className="ml-2 font-mono text-[13px] text-muted">
             {t(T.step)} {step + 1}/3
           </span>
         </div>
@@ -85,8 +85,8 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
             >
               {step === 0 && (
                 <>
-                  <p className="text-sm text-moss">{t(T.hello)}</p>
-                  <h2 id="welcome-title" className="mt-1 text-xl font-semibold text-mist">{t(T.chooseLang)}</h2>
+                  <p className="text-sm text-muted">{t(T.hello)}</p>
+                  <h2 id="welcome-title" className="mt-1 text-xl font-semibold text-text">{t(T.chooseLang)}</h2>
                   <div className="mt-5 grid grid-cols-2 gap-2" role="radiogroup">
                     {langs.map((l) => (
                       <button
@@ -95,10 +95,10 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
                         role="radio"
                         aria-checked={lang === l.v}
                         onClick={() => setLang(l.v)}
-                        className={`surface flex min-h-20 flex-col items-start justify-center rounded-lg border px-4 text-left ${lang === l.v ? "border-signal bg-raised" : "border-line"}`}
+                        className={`surface flex min-h-20 flex-col items-start justify-center rounded-lg border px-4 text-left ${lang === l.v ? "border-accent bg-raised" : "border-edge"}`}
                       >
-                        <span className="text-lg text-mist" lang={l.v}>{l.label}</span>
-                        <span className="text-xs text-moss">{l.sub}</span>
+                        <span className="text-lg text-text" lang={l.v}>{l.label}</span>
+                        <span className="text-[13px] text-muted">{l.sub}</span>
                       </button>
                     ))}
                   </div>
@@ -106,8 +106,8 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
               )}
               {step === 1 && (
                 <>
-                  <h2 id="welcome-title" className="text-xl font-semibold text-mist">{t(T.chooseAreas)}</h2>
-                  <p className="mb-3 mt-1 text-sm text-moss">{t(T.areasHint)}</p>
+                  <h2 id="welcome-title" className="text-xl font-semibold text-text">{t(T.chooseAreas)}</h2>
+                  <p className="mb-3 mt-1 text-sm text-muted">{t(T.areasHint)}</p>
                   <div className="flex min-h-[240px] flex-1 flex-col">
                     <AreaPicker available={available} value={areas} onChange={setAreas} />
                   </div>
@@ -115,28 +115,28 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
               )}
               {step === 2 && (
                 <>
-                  <span className="grid h-12 w-12 place-items-center rounded-full border border-signal text-signal">
+                  <span className="grid h-12 w-12 place-items-center rounded-full border border-accent text-accent">
                     <Check aria-hidden className="h-6 w-6" />
                   </span>
-                  <h2 id="welcome-title" className="mt-4 text-xl font-semibold text-mist">{t(T.done)}</h2>
-                  <p className="mt-1 text-sm text-moss">{t(T.doneText)}</p>
-                  <p className="mt-3 text-sm text-mist">
+                  <h2 id="welcome-title" className="mt-4 text-xl font-semibold text-text">{t(T.done)}</h2>
+                  <p className="mt-1 text-sm text-muted">{t(T.doneText)}</p>
+                  <p className="mt-3 text-sm text-text">
                     {t(U.myAreas)}: <span className="font-mono">{areas.length}</span>
                   </p>
-                  <p className="mt-3 text-xs text-moss">{t(U.missNote)}</p>
+                  <p className="mt-3 text-[13px] text-muted">{t(U.missNote)}</p>
                 </>
               )}
             </motion.div>
           </AnimatePresence>
-          {error && <p role="alert" className="mt-3 text-sm text-mist">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-sm text-text">{error}</p>}
         </div>
-        <div className="flex items-center gap-2 border-t border-line px-5 py-3">
+        <div className="flex items-center gap-2 border-t border-edge px-5 py-3">
           {step > 0 ? (
-            <button type="button" onClick={() => setStep(step - 1)} className="surface min-h-11 rounded-md px-4 text-sm text-moss">
+            <button type="button" onClick={() => setStep(step - 1)} className="surface min-h-11 rounded-md px-4 text-sm text-muted">
               {t(T.back)}
             </button>
           ) : (
-            <button type="button" onClick={() => finish(false)} className="surface min-h-11 rounded-md px-4 text-sm text-moss">
+            <button type="button" onClick={() => finish(false)} className="surface min-h-11 rounded-md px-4 text-sm text-muted">
               {t(T.skip)}
             </button>
           )}
@@ -144,7 +144,7 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
             type="button"
             disabled={busy}
             onClick={() => (step < 2 ? setStep(step + 1) : finish(true))}
-            className="surface ml-auto inline-flex min-h-11 items-center gap-2 rounded-md bg-signal px-5 text-sm font-medium text-night disabled:opacity-60"
+            className="surface ml-auto inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-5 text-sm font-medium text-bg disabled:opacity-60"
           >
             {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
             {step < 2 ? t(T.next) : t(T.start)}

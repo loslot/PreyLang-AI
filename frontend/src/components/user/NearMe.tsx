@@ -60,14 +60,14 @@ export function NearMe({ cells, date, onHere }: {
         type="button"
         onClick={check}
         disabled={busy}
-        className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-signal/60 px-4 font-medium text-mist disabled:opacity-60"
+        className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 font-medium text-text disabled:opacity-60"
       >
-        {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LocateFixed aria-hidden className="h-4 w-4 text-signal" />}
+        {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LocateFixed aria-hidden className="h-4 w-4 text-accent" />}
         {busy ? t(U.checking) : t(U.nearMe)}
       </button>
       <div aria-live="polite">
         {result?.kind === "ok" && (
-          <p className="text-sm text-mist">
+          <p className="text-sm text-text">
             {result.nearest === null ? (
               t(U.noneWithin)
             ) : (
@@ -76,12 +76,12 @@ export function NearMe({ cells, date, onHere }: {
                 <span className="font-mono">{result.within50}</span> {t(U.within50)}
               </>
             )}
-            {date && <span className="block text-xs text-moss">{formatDay(date, lang, "long")}</span>}
+            {date && <span className="block text-[13px] text-muted">{formatDay(date, lang, "long")}</span>}
           </p>
         )}
-        {result?.kind === "error" && <p className="text-sm text-mist">{result.message}</p>}
+        {result?.kind === "error" && <p className="text-sm text-text">{result.message}</p>}
       </div>
-      <p className="text-xs text-moss">{t(U.nearMeNote)}</p>
+      <p className="text-[13px] text-muted">{t(U.nearMeNote)}</p>
     </div>
   );
 }

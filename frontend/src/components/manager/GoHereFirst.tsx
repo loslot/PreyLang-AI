@@ -47,13 +47,13 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                 onClick={() => onSelect(i.id)}
                 aria-current={selected ? "true" : undefined}
                 className={`surface flex w-full items-stretch gap-3 rounded-lg border px-3 py-3 text-left ${
-                  selected ? "border-signal bg-raised" : "border-transparent"
+                  selected ? "border-accent bg-raised" : "border-transparent"
                 }`}
               >
                 {ranked && (
                   <span
                     className={`w-7 shrink-0 pt-0.5 text-right font-mono text-lg font-medium ${
-                      i.priority_rank <= 3 ? "text-mist" : "text-moss"
+                      i.priority_rank <= 3 ? "text-text" : "text-muted"
                     }`}
                   >
                     {i.priority_rank}
@@ -61,10 +61,10 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                 )}
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 font-medium text-mist">{placeName(i, t)}</span>
+                    <span className="min-w-0 font-medium text-text">{placeName(i, t)}</span>
                     <RiskBadge level={i.risk_level} />
                   </span>
-                  <span className="flex flex-wrap items-center gap-x-2 text-sm text-moss">
+                  <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
                     <span className="font-mono">{localHHMM(i)}</span>
                     <span aria-hidden>·</span>
                     <span>
@@ -74,7 +74,7 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                       <>
                         <span aria-hidden>·</span>
                         <span>
-                          {t(S.priority)} <span className="font-mono text-mist">{Math.round(i.priority.total)}</span>
+                          {t(S.priority)} <span className="font-mono text-text">{Math.round(i.priority.total)}</span>
                         </span>
                       </>
                     )}

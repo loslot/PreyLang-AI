@@ -27,11 +27,12 @@ import { ActivityFeed } from "./ActivityFeed";
 import { OverviewCharts } from "./Charts";
 import { StatusLine } from "./StatusLine";
 import { Workflow } from "./Workflow";
+import { FireAnalytics } from "@/components/live/FireAnalytics";
 
 // MapLibre loads only where the map is used.
 const MapView = dynamic(() => import("@/components/manager/MapView"), {
   ssr: false,
-  loading: () => <div className="absolute inset-0 bg-night" />,
+  loading: () => <div className="absolute inset-0 bg-bg" />,
 });
 
 const PLAY_STEP_MS = 1600;
@@ -151,9 +152,9 @@ export default function Overview() {
       <StatusLine data={overview} stale={stale} />
 
       {failed && (
-        <div role="alert" className="flex items-center gap-3 border-b border-line bg-canopy px-4 py-2 text-sm text-mist">
-          <TriangleAlert aria-hidden className="h-4 w-4 text-[#F2C14E]" /> {t(S.serverDown)}
-          <button type="button" onClick={loadTop} className="surface ml-auto inline-flex min-h-9 items-center gap-2 rounded-md border border-line px-3">
+        <div role="alert" className="flex items-center gap-3 border-b border-edge bg-panel px-4 py-2 text-sm text-text">
+          <TriangleAlert aria-hidden className="h-4 w-4 text-[#FB923C]" /> {t(S.serverDown)}
+          <button type="button" onClick={loadTop} className="surface ml-auto inline-flex min-h-9 items-center gap-2 rounded-md border border-edge px-3">
             <RotateCw aria-hidden className="h-4 w-4" /> {t(S.tryAgain)}
           </button>
         </div>
@@ -165,9 +166,9 @@ export default function Overview() {
         {/* Center: large live map */}
         <section className="relative order-1 h-[46vh] min-h-[300px] md:order-2 md:col-start-2 md:row-start-1 md:h-auto">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />
-          <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line bg-night/85 px-3 py-2">
+          <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-edge bg-bg/85 px-3 py-2">
             <p className="label-caps">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
-            <p className="text-sm text-mist">
+            <p className="text-sm text-text">
               <span className="font-mono">{list ? list.total : "—"}</span> {t(S.incidents)}
             </p>
           </div>
@@ -176,17 +177,17 @@ export default function Overview() {
         {/* Left: Go Here First */}
         <aside
           id="go-here-first"
-          className="order-3 flex min-h-[320px] flex-col border-line bg-canopy md:order-1 md:row-span-2 md:row-start-1 md:min-h-0 md:border-r lg:row-span-1"
+          className="order-3 flex min-h-[320px] flex-col border-edge bg-panel md:order-1 md:row-span-2 md:row-start-1 md:min-h-0 md:border-r lg:row-span-1"
         >
-          <header className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
+          <header className="flex items-start justify-between gap-2 border-b border-edge px-4 py-3">
             <div>
-              <h1 className="text-lg font-semibold text-mist">{t(S.goHereFirst)}</h1>
-              <p className="text-xs text-moss">{ranked ? t(S.rankedByPriority) : status && !status.model_loaded ? t(S.modelNotReady) : t(A.question)}</p>
+              <h1 className="text-lg font-semibold text-text">{t(S.goHereFirst)}</h1>
+              <p className="text-[13px] text-muted">{ranked ? t(S.rankedByPriority) : status && !status.model_loaded ? t(S.modelNotReady) : t(A.question)}</p>
             </div>
             {list && list.total > 0 && (
               <a
                 href={exportIncidentsUrl({ date_from: day ?? undefined, date_to: day ?? undefined })}
-                className="surface inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-mist"
+                className="surface inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-edge px-2.5 text-[13px] text-text"
                 download
               >
                 <Download aria-hidden className="h-3.5 w-3.5" /> Excel
@@ -197,9 +198,9 @@ export default function Overview() {
             {!list && !failed ? (
               <ListSkeleton />
             ) : !day ? (
-              <p className="px-4 py-6 text-mist">{t(S.noData)}</p>
+              <p className="px-4 py-6 text-text">{t(S.noData)}</p>
             ) : items.length === 0 ? (
-              <p className="px-4 py-6 text-mist">{t(S.noFiresDay)}</p>
+              <p className="px-4 py-6 text-text">{t(S.noFiresDay)}</p>
             ) : (
               <GoHereFirstList items={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} />
             )}
@@ -207,7 +208,7 @@ export default function Overview() {
         </aside>
 
         {/* Right: live activity */}
-        <aside className="order-4 flex max-h-[420px] min-h-[240px] flex-col border-t border-line bg-canopy md:col-start-2 md:row-start-2 md:max-h-none md:min-h-0 lg:col-start-3 lg:row-start-1 lg:border-l lg:border-t-0">
+        <aside className="order-4 flex max-h-[420px] min-h-[240px] flex-col border-t border-edge bg-panel md:col-start-2 md:row-start-2 md:max-h-none md:min-h-0 lg:col-start-3 lg:row-start-1 lg:border-l lg:border-t-0">
           <ActivityFeed items={activity} onOpenIncident={(id) => items.some((i) => i.id === id) && setSelectedId(id)} />
         </aside>
 
@@ -244,6 +245,7 @@ export default function Overview() {
       </div>
 
       <OverviewCharts data={overview} />
+      <FireAnalytics />
     </div>
   );
 }
