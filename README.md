@@ -124,6 +124,7 @@ To point it elsewhere, set `API_PROXY_TARGET` in `frontend\.env.local` before `n
 ### 7. Run it (every day)
 Use two PowerShell windows (and keep Docker Desktop running).
 
+Docker Desktop - WSL not installed
 **Window 1, backend** (http://localhost:8002):
 ```powershell
 cd backend
