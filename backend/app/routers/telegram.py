@@ -71,6 +71,7 @@ def admin_telegram_status(db: Session = Depends(get_db)) -> Dict[str, Any]:
     return {
         "bot_token_configured": bool(settings.telegram_bot_token.strip()),
         "channel_id_configured": bool(settings.effective_telegram_channel_id),
+        "alert_group_override_configured": bool(settings.telegram_alert_chat_id.strip()),
         "webhook_secret_configured": bool(settings.telegram_webhook_secret.strip()),
         "bot_username": settings.telegram_bot_username.strip() or None,
         "bot_url": settings.telegram_bot_url or None,

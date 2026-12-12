@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { usePrefs } from "@/lib/prefs";
 import { U } from "@/lib/userStrings";
 import { A } from "@/lib/adminStrings";
-import { LangSwitch, Logo } from "@/components/ui/TopBar";
+import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 
 const NAV = [
   { href: "/dashboard", label: U.myAreas, Icon: Home },
@@ -40,6 +40,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {me && <span className="hidden max-w-[12rem] truncate text-sm text-muted lg:inline">{me.name}</span>}
+          <ThemeSwitch />
           <LangSwitch />
           <button type="button" onClick={logout} title={t(A.logout)} className="surface hidden min-h-10 items-center gap-2 rounded-md px-3 text-sm text-muted md:inline-flex">
             <LogOut aria-hidden className="h-4 w-4" /> {t(A.logout)}

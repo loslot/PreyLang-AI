@@ -41,8 +41,18 @@ export async function middleware(req: NextRequest) {
     login.searchParams.set("next", pathname + search);
     return NextResponse.redirect(login);
   }
-  if (wantsAdmin && me.role !== "MANAGER") return NextResponse.redirect(new URL("/dashboard", req.url));
-  if (wantsUser && me.role !== "USER") return NextResponse.redirect(new URL("/admin", req.url));
+  if (wantsAdmin && me.role !== "MANAGER") {
+    const denied = new URL("/access", req.url);
+    denied.searchParams.set("home", "/dashboard");
+    denied.searchParams.set("requested", "admin");
+    return NextResponse.redirect(denied);
+  }
+  if (wantsUser && me.role !== "USER") {
+    const denied = new URL("/access", req.url);
+    denied.searchParams.set("home", "/admin");
+    denied.searchParams.set("requested", "dashboard");
+    return NextResponse.redirect(denied);
+  }
   const res = NextResponse.next();
   res.headers.set("Cache-Control", "private, no-store");
   return res;

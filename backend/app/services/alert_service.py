@@ -82,7 +82,8 @@ def build_facts(incident: Incident, weather: Optional[WeatherObservation]) -> Di
         "risk_level": incident.risk_level,
         "satellites": incident.satellites,
         "wind_from_deg": weather.wind_direction_deg if weather else None,
-        "map_link": f"https://maps.google.com/?q={incident.latitude:.5f},{incident.longitude:.5f}",
+        # Public channel alerts link to the rounded public map, never the ranger's exact point.
+        "map_link": f"{settings.public_web_url.rstrip('/')}/map",
         # Private ranger page (no login): only people in the Telegram group get this link.
         "web_link": f"{settings.public_web_url.rstrip('/')}/r/{ensure_ranger_token(incident)}",
     }
@@ -212,7 +213,7 @@ def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer:
     when = f"{f['date']} {f['time']}".strip()
     lines = [
         "PreyLang-AI ការជូនដំណឹងភ្លើង / Fire alert",
-        f"ទីកន្លែង / Place: {place} ({f['lat']}, {f['lon']})",
+        f"ទីកន្លែង / Place: {place}",
         f"ពេលវេលា / Time: {when} (ម៉ោងកម្ពុជា / Cambodia time)",
         f"ឱកាសរកឃើញភ្លើងថ្ងៃស្អែក / Chance of NASA detection tomorrow: {risk_line_km} / {risk_line_en}",
         "",
@@ -222,7 +223,8 @@ def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer:
         *[f"{i}. {a}" for i, a in enumerate(SAFE_ACTIONS_KM, 1)],
         "",
         f"ផែនទី / Map: {f['map_link']}",
-        f"ព័ត៌មានលម្អិត / Details: {f['web_link']}",
+        *([f"សួរព័ត៌មានជាឯកជន / Chat privately with the bot: {get_settings().telegram_bot_url}?start=channel"]
+          if get_settings().telegram_bot_url else []),
         "",
         f"EN: {summary_en}",
         "Actions: " + " ".join(f"{i}) {a}" for i, a in enumerate(SAFE_ACTIONS_EN, 1)),
@@ -257,6 +259,10 @@ async def send_telegram(text: str, chat_id: Optional[str] = None) -> str:
     chat = (chat_id or settings.effective_telegram_channel_id).strip()
     if not token or not chat:
         raise RuntimeError("Telegram is not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHANNEL_ID).")
+    if chat.startswith(("https://t.me/+", "http://t.me/+", "t.me/+")):
+        raise RuntimeError(
+            "Telegram invite links cannot receive bot messages. Use the group's numeric chat ID (usually starts with -100)."
+        )
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(
             f"https://api.telegram.org/bot{token}/sendMessage",

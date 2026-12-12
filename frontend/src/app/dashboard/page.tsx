@@ -23,6 +23,7 @@ import { AreaPicker } from "@/components/user/AreaPicker";
 import { NearMe } from "@/components/user/NearMe";
 import { Trend } from "@/components/user/Trend";
 import { Welcome } from "@/components/user/Welcome";
+import { ForecastHistory } from "@/components/user/ForecastHistory";
 
 const CellMap = dynamic(() => import("@/components/map/CellMap"), {
   ssr: false,
@@ -193,6 +194,8 @@ export default function UserDashboard() {
           <section className="border-b border-edge px-4 py-5 md:px-6">
             <NearMe cells={cells} date={cellDate} onHere={setHere} />
           </section>
+
+        <ForecastHistory detections={cells.reduce((sum, cell) => sum + cell.detections, 0)} />
         </div>
 
         {/* Safety steps */}

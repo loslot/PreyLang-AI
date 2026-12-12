@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LangSwitch, Logo } from "@/components/ui/TopBar";
+import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
 
@@ -27,6 +27,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
       {link("/map", t(P.map))}
       {link("/about", t(P.about))}
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <ThemeSwitch />
         <LangSwitch />
         <Link href="/login" className="surface inline-flex min-h-10 items-center rounded-md border border-edge bg-bg/70 px-3 text-[14px] text-text">
           {t(P.login)}

@@ -26,7 +26,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Secrets (ADMIN_API_KEY, TELEGRAM_*, GEMINI_API_KEY) come from backend/.env at runtime;
+    # Secrets (TELEGRAM_*, GEMINI_API_KEY) come from backend/.env at runtime;
     # they are never copied into the image (see backend/.dockerignore).
     env_file:
       - ./backend/.env

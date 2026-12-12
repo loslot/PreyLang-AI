@@ -8,6 +8,7 @@ import {
   draftAlert,
   fetchIncidentDetail,
   fetchTeams,
+  notifyTeam,
   reviewReport,
   sendAlert,
   setIncidentStatus,
@@ -36,6 +37,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   const [teamId, setTeamId] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const d = await fetchIncidentDetail(incident.id);
@@ -50,11 +52,21 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
     fetchTeams().then((ts) => setTeams(ts.filter((x) => x.active))).catch(() => setTeams([]));
   }, [load]);
 
+  // Rangers submit from a separate private link, so refresh manager detail while this panel is open.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load().catch(() => undefined);
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
   async function act(id: string, fn: () => Promise<unknown>) {
     setBusy(id);
     setError(null);
+    setNotice(null);
     try {
       await fn();
+      if (id === "notify-team") setNotice(t({ km: "បានផ្ញើការងារទៅក្រុម Telegram", en: "Task sent to the team's Telegram group" }));
       const d = await load();
       onChanged(d);
     } catch (e) {
@@ -105,6 +117,8 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
       </ol>
 
       <div className="mt-3 rounded-lg border border-edge bg-bg p-3">
+        {notice && <p role="status" className="mb-3 text-sm text-accent">{notice}</p>}
+        {error && <p role="alert" className="mb-3 text-sm text-text">{error}</p>}
         {!detail ? (
           <Loader2 aria-hidden className="h-4 w-4 animate-spin text-muted" />
         ) : d.status === "closed" ? (
@@ -156,6 +170,17 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                 </>
               )}
             </div>
+            {d.team_id && (() => {
+              const assignedTeam = teams?.find((tm) => tm.id === d.team_id);
+              return assignedTeam?.telegram_chat_id ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className={secondary} disabled={!!busy} onClick={() => act("notify-team", () => notifyTeam(d.id))}>
+                    {spin("notify-team")} {t({ km: "ផ្ញើទីតាំង និងតំណរាយការណ៍ទៅក្រុម", en: "Send private task to team" })}
+                  </button>
+                  <span className="text-xs text-muted">{assignedTeam.telegram_chat_id}</span>
+                </div>
+              ) : <p className="text-sm text-muted">{t({ km: "បន្ថែម Telegram group chat ID ក្នុងទំព័រក្រុម ដើម្បីផ្ញើការងារ", en: "Add a Telegram group chat ID on Teams to send this task" })}</p>;
+            })()}
 
             {/* 2-3. Alert */}
             <div className="border-t border-edge pt-3">

@@ -25,8 +25,8 @@ import { RiskBadge } from "@/components/ui/Risk";
 const T = {
   title: { km: "ការប្រកាស និង Bot Telegram", en: "Telegram broadcasts & news bot" },
   howItWorks: {
-    km: "១. បង្កើតសេចក្តីព្រាង (ប្រចាំថ្ងៃ 07:00 ICT ឬបន្ទាន់)  ២. ពិនិត្យ និងអនុម័ត  ៣. ផ្ញើទៅឆានែល @PreyLangAI។ គ្មានអ្វីត្រូវបានផ្ញើដោយស្វ័យប្រវត្តិទេ។",
-    en: "1. Draft (07:00 ICT daily or urgent)  2. Preview and approve  3. Send to @PreyLangAI channel. Nothing is sent automatically.",
+    km: "១. បង្កើតសេចក្តីព្រាង  ២. ពិនិត្យ និងអនុម័ត  ៣. ផ្ញើទៅឆានែលលំនាំដើម ឬក្រុមដែលកំណត់ក្នុង TELEGRAM_ALERT_CHAT_ID។",
+    en: "1. Draft  2. Preview and approve  3. Send to the default channel or the group configured in TELEGRAM_ALERT_CHAT_ID.",
   },
   notConfigured: {
     km: "មិនទាន់កំណត់ទេ — ដាក់ TELEGRAM_BOT_TOKEN និង TELEGRAM_CHANNEL_ID ក្នុង backend/.env",
@@ -46,8 +46,8 @@ const T = {
   send: { km: "ផ្ញើទៅ Telegram", en: "Send to Telegram" },
   discard: { km: "បោះបង់", en: "Discard" },
   confirmSend: {
-    km: "ផ្ញើការប្រកាសនេះទៅឆានែល Telegram សាធារណៈមែនទេ? មិនអាចដកវិញបានទេ។",
-    en: "Send this broadcast to the public Telegram channel? This cannot be undone.",
+    km: "ផ្ញើការប្រកាសនេះទៅ Telegram មែនទេ? មិនអាចដកវិញបានទេ។",
+    en: "Send this alert to the configured Telegram destination? This cannot be undone.",
   },
   fire: { km: "ភ្លើង", en: "Fire" },
   writer: { km: "អ្នកសរសេរ", en: "Written by" },
@@ -146,7 +146,7 @@ export default function AlertsPanel() {
       </div>
 
       {/* Config status */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="rounded-[12px] border border-edge bg-panel p-3.5">
           <p className="text-[13px] text-muted">TELEGRAM_BOT_TOKEN</p>
           <p className={`mt-1 text-[15px] font-medium ${botStatus?.bot_token_configured ? "text-success" : "text-muted"}`}>
@@ -158,6 +158,13 @@ export default function AlertsPanel() {
           <p className={`mt-1 text-[15px] font-medium ${botStatus?.channel_id_configured ? "text-success" : "text-muted"}`}>
             {botStatus === null ? "…" : botStatus.channel_id_configured ? t(T.configured) : t(T.missing)}
           </p>
+        </div>
+        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
+          <p className="text-[13px] text-muted">TELEGRAM_ALERT_CHAT_ID</p>
+          <p className={`mt-1 text-[15px] font-medium ${botStatus?.alert_group_override_configured ? "text-success" : "text-muted"}`}>
+            {botStatus === null ? "…" : botStatus.alert_group_override_configured ? t(T.configured) : (lang === "km" ? "ប្រើឆានែលលំនាំដើម" : "Using default channel")}
+          </p>
+          <p className="mt-1 text-[13px] text-muted">{lang === "km" ? "ត្រូវការ chat ID ជាលេខ មិនមែនតំណ invite" : "Numeric chat ID required, not an invite link"}</p>
         </div>
         <div className="rounded-[12px] border border-edge bg-panel p-3.5">
           <p className="text-[13px] text-muted">TELEGRAM_WEBHOOK_SECRET</p>

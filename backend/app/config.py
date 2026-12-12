@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_channel_id: str = ""
     telegram_chat_id: str = ""  # fallback alias if telegram_channel_id is unset
+    telegram_alert_chat_id: str = ""  # optional destination for admin-approved alerts; invite links are not accepted
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
     # Public channel link shown to users (e.g. https://t.me/PreyLangAI). Empty = not shown.
@@ -104,6 +105,10 @@ class Settings(BaseSettings):
     @property
     def effective_telegram_channel_id(self) -> str:
         return self.telegram_channel_id.strip() or self.telegram_chat_id.strip()
+
+    @property
+    def effective_telegram_alert_chat_id(self) -> str:
+        return self.telegram_alert_chat_id.strip() or self.effective_telegram_channel_id
 
     @property
     def telegram_bot_url(self) -> str:

@@ -70,6 +70,9 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                     <span>
                       <span className="font-mono">{i.detection_count}</span> {detectionsWord(i.detection_count, t)}
                     </span>
+                    {i.max_score !== null && (
+                      <span>{t(S.chanceTomorrow)} <span className="font-mono text-text">{Math.round(i.max_score * 100)}%</span></span>
+                    )}
                     {ranked && i.priority && (
                       <>
                         <span aria-hidden>·</span>

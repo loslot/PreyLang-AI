@@ -306,6 +306,9 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     base_area: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     contact: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    leader: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    telegram_chat_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 

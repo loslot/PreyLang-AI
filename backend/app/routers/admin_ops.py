@@ -15,6 +15,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
+from app.config import get_settings
 from app.models import (
     AuditEvent,
     FieldReport,
@@ -29,6 +30,7 @@ from app.schemas import IncidentOut
 from app.security import end_all_sessions, require_admin, role_label
 from app.services.area_service import latest_data_date
 from app.services.audit import log_event
+from app.services.alert_service import ensure_ranger_token, send_telegram
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin dashboard"], dependencies=[Depends(require_admin)])
 
@@ -136,6 +138,9 @@ class TeamIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     base_area: Optional[str] = Field(default=None, max_length=255)
     contact: Optional[str] = Field(default=None, max_length=255)
+    leader: Optional[str] = Field(default=None, max_length=100)
+    phone: Optional[str] = Field(default=None, max_length=64)
+    telegram_chat_id: Optional[str] = Field(default=None, max_length=128)
     active: bool = True
 
 
@@ -145,6 +150,9 @@ class TeamOut(BaseModel):
     name: str
     base_area: Optional[str] = None
     contact: Optional[str] = None
+    leader: Optional[str] = None
+    phone: Optional[str] = None
+    telegram_chat_id: Optional[str] = None
     active: bool
     open_incidents: int = 0
 
@@ -161,9 +169,12 @@ def list_teams(db: Session = Depends(get_db)) -> List[TeamOut]:
 @router.post("/teams", response_model=TeamOut, status_code=201)
 def create_team(body: TeamIn, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> TeamOut:
     name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Team name cannot be blank.")
     if db.query(Team.id).filter(func.lower(Team.name) == name.lower()).first():
         raise HTTPException(status_code=409, detail="A team with this name exists.")
-    team = Team(name=name, base_area=body.base_area, contact=body.contact, active=body.active)
+    team = Team(name=name, base_area=body.base_area, contact=body.contact, leader=body.leader,
+                phone=body.phone, telegram_chat_id=body.telegram_chat_id, active=body.active)
     db.add(team)
     db.flush()
     log_event(db, actor, "team_created", detail=name)
@@ -177,11 +188,33 @@ def update_team(team_id: int, body: TeamIn, db: Session = Depends(get_db),
     team = db.get(Team, team_id)
     if team is None:
         raise HTTPException(status_code=404, detail="Team not found.")
-    team.name = " ".join(body.name.split())
-    team.base_area, team.contact, team.active = body.base_area, body.contact, body.active
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Team name cannot be blank.")
+    if db.query(Team.id).filter(func.lower(Team.name) == name.lower(), Team.id != team_id).first():
+        raise HTTPException(status_code=409, detail="A team with this name exists.")
+    team.name = name
+    team.base_area, team.contact, team.leader = body.base_area, body.contact, body.leader
+    team.phone, team.telegram_chat_id, team.active = body.phone, body.telegram_chat_id, body.active
     log_event(db, actor, "team_updated", detail=team.name)
     db.commit()
     return TeamOut.model_validate(team)
+
+
+@router.delete("/teams/{team_id}", status_code=204)
+def delete_team(team_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> None:
+    team = db.get(Team, team_id)
+    if team is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    open_count = db.query(func.count(Incident.id)).filter(
+        Incident.team_id == team_id, Incident.status != "closed"
+    ).scalar() or 0
+    if open_count:
+        raise HTTPException(status_code=409, detail="Unassign or close this team's open incidents before deleting it.")
+    name = team.name
+    log_event(db, actor, "team_deleted", detail=name)
+    db.delete(team)
+    db.commit()
 
 
 # --------------------------------------------------------------------------- incident workflow
@@ -220,6 +253,38 @@ def assign_team(incident_id: int, body: AssignIn, db: Session = Depends(get_db),
     log_event(db, actor, "team_assigned", inc.id, team.name)
     db.commit()
     return incident_out(db, inc)
+
+
+@router.post("/incidents/{incident_id}/notify-team")
+async def notify_team(incident_id: int, db: Session = Depends(get_db),
+                      actor: User = Depends(require_admin)) -> Dict[str, Any]:
+    """Send the assigned ranger team its private location and one-time report link."""
+    inc = _incident(db, incident_id)
+    if inc.team_id is None:
+        raise HTTPException(status_code=409, detail="Assign a team first.")
+    team = db.get(Team, inc.team_id)
+    if team is None or not team.telegram_chat_id:
+        raise HTTPException(status_code=409, detail="Add this team's Telegram group chat ID first.")
+    settings = get_settings()
+    token = ensure_ranger_token(inc)
+    when = f"{inc.incident_date.isoformat()} {inc.last_time_utc} UTC"
+    area = inc.protected_area_name or "Outside protected areas"
+    message = "\n".join([
+        f"PreyLang-AI ranger task · Incident #{inc.id}",
+        f"Area: {area}",
+        f"Detected: {when}",
+        f"Coordinates: {inc.latitude:.5f}, {inc.longitude:.5f}",
+        f"Satellite detections: {inc.detection_count} · Max FRP: {inc.max_frp:.1f} MW",
+        f"Risk score: {round(inc.max_score * 100)}%" if inc.max_score is not None else "Risk score: unavailable",
+        f"Submit field report: {settings.public_web_url.rstrip('/')}/r/{token}",
+    ])
+    try:
+        message_id = await send_telegram(message, chat_id=team.telegram_chat_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    log_event(db, actor, "team_task_sent", inc.id, team.name)
+    db.commit()
+    return {"sent": True, "message_id": message_id}
 
 
 @router.post("/incidents/{incident_id}/status", response_model=IncidentOut)

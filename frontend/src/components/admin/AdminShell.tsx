@@ -22,7 +22,7 @@ import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
-import { LangSwitch, Logo, MotionSwitch } from "@/components/ui/TopBar";
+import { LangSwitch, Logo, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
 
 interface NavItem {
   href: string;
@@ -120,6 +120,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           </Link>
           <div className="min-w-0 flex-1">{status}</div>
           <MotionSwitch />
+          <ThemeSwitch />
           <LangSwitch />
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">{children}</main>

@@ -22,7 +22,11 @@ export default function ReportsPage() {
   const load = useCallback(() => {
     fetchReports(onlyNew).then(setRows).catch((e) => setError(String(e.message)));
   }, [onlyNew]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
 
   return (
     <>

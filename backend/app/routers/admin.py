@@ -18,6 +18,7 @@ from app.services.import_service import run_import, run_live_import, run_replay_
 from app.services.incident_service import rebuild_incidents
 from app.services.report_service import photo_path
 from app.services.scoring_service import real_detections, score_cells
+from app.services.weather_service import prefetch_weather
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -102,10 +103,20 @@ async def rescore_all(request: Request, db: Session = Depends(get_db)) -> Dict[s
         .with_entities(WildfireHotspot.acq_date, WildfireHotspot.lat_grid, WildfireHotspot.lon_grid)
         .distinct()
     }
+    # Rescore must refresh missing/incomplete observations first. Imports already prefetch in
+    # batches; without this, rescore used cache-only weather and left NOAA-20 rows unscored.
+    scoreable_keys = {
+        (d, la, lo)
+        for d, la, lo in real_detections(db)
+        .filter(WildfireHotspot.satellite == "N20")
+        .with_entities(WildfireHotspot.acq_date, WildfireHotspot.lat_grid, WildfireHotspot.lon_grid)
+        .distinct()
+    }
+    weather_stats = await prefetch_weather(db, scoreable_keys)
     counts, _ = await score_cells(db, keys, allow_fetch=False)
     rebuild_incidents(db, {k[0] for k in keys})
     db.commit()
-    return {"cells": len(keys), "score_status_counts": dict(counts)}
+    return {"cells": len(keys), "score_status_counts": dict(counts), "weather": weather_stats}
 
 
 # --------------------------------------------------------------------------- alerts
@@ -204,7 +215,10 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
     if alert.status != "approved":
         raise HTTPException(status_code=409, detail="Approve the alert before sending it.")
     try:
-        alert.telegram_message_id = await alert_service.send_telegram(alert.message_text)
+        settings = get_settings()
+        alert.telegram_message_id = await alert_service.send_telegram(
+            alert.message_text, chat_id=settings.effective_telegram_alert_chat_id
+        )
         alert.status = "sent"
         alert.sent_at = datetime.now(timezone.utc)
         alert.error = None

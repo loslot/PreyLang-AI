@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Wind } from "lucide-react";
+import { Moon, Sun, Wind } from "lucide-react";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 
@@ -39,6 +39,19 @@ export function LangSwitch() {
         </button>
       ))}
     </div>
+  );
+}
+
+export function ThemeSwitch() {
+  const { theme, toggleTheme } = usePrefs();
+  const label = theme === "dark"
+    ? "Switch to light mode / បើករបៀបភ្លឺ"
+    : "Switch to dark mode / បើករបៀបងងឹត";
+  return (
+    <button type="button" onClick={toggleTheme} aria-label={label} title={label}
+      className="surface grid min-h-10 min-w-10 place-items-center rounded-lg border border-edge text-muted hover:text-text">
+      {theme === "dark" ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
+    </button>
   );
 }
 

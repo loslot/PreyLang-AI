@@ -98,6 +98,13 @@ export default function Landing() {
                     <span className="text-muted">{t(P.firesToday)}</span>
                   </span>
                 )}
+                {ov?.telegram_bot_url && (
+                  <a href={`${ov.telegram_bot_url}?start=website`} target="_blank" rel="noreferrer"
+                    className="surface inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[15px] text-text hover:border-accent/60">
+                    <Send aria-hidden className="h-4 w-4 text-accent" />
+                    {lang === "km" ? "ជជែកឯកជនជាមួយ Bot" : "Chat privately with bot"}
+                  </a>
+                )}
               </div>
             </BlurFade>
 

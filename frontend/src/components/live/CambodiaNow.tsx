@@ -137,6 +137,11 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
               <Send aria-hidden className="h-4 w-4 text-accent" /> {t(L.followTelegram)}
             </a>
           )}
+          {botUrl && (
+            <a href={`${botUrl}?start=map`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-edge px-4 text-[15px] text-text hover:border-accent">
+              <Send aria-hidden className="h-4 w-4 text-accent" /> {lang === "km" ? "ជជែកឯកជនជាមួយ Bot" : "Chat privately with bot"}
+            </a>
+          )}
         </div>
       </section>
     </>

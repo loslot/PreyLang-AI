@@ -9,6 +9,8 @@ export type Lang = "km" | "en";
 interface Prefs {
   lang: Lang;
   setLang: (lang: Lang) => void;
+  theme: "dark" | "light";
+  toggleTheme: () => void;
   t: (label: BiLabel) => string;
   /** True when the OS asks for less motion OR the visible switch is on. */
   reduceMotion: boolean;
@@ -21,22 +23,32 @@ const PrefsContext = createContext<Prefs | null>(null);
 
 const LANG_KEY = "preylang_lang";
 const MOTION_KEY = "preylang_reduce_motion";
+const THEME_KEY = "preylang_theme";
 
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("km");
   const [osReduce, setOsReduce] = useState(false);
   const [reduceMotionSwitch, setSwitch] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
     const saved = window.localStorage.getItem(LANG_KEY);
     if (saved === "en" || saved === "km") setLangState(saved);
     setSwitch(window.localStorage.getItem(MOTION_KEY) === "true");
+    const savedTheme = window.localStorage.getItem(THEME_KEY);
+    const themeQuery = window.matchMedia("(prefers-color-scheme: light)");
+    setTheme(savedTheme === "light" || savedTheme === "dark" ? savedTheme : themeQuery.matches ? "light" : "dark");
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setOsReduce(mq.matches);
     const onChange = (e: MediaQueryListEvent) => setOsReduce(e.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -52,6 +64,14 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(LANG_KEY, next);
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      window.localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  }, []);
+
   const setReduceMotionSwitch = useCallback((on: boolean) => {
     setSwitch(on);
     window.localStorage.setItem(MOTION_KEY, String(on));
@@ -61,12 +81,14 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       lang,
       setLang,
+      theme,
+      toggleTheme,
       t: (label) => label[lang],
       reduceMotion,
       reduceMotionSwitch,
       setReduceMotionSwitch,
     }),
-    [lang, setLang, reduceMotion, reduceMotionSwitch, setReduceMotionSwitch],
+    [lang, setLang, theme, toggleTheme, reduceMotion, reduceMotionSwitch, setReduceMotionSwitch],
   );
 
   return (

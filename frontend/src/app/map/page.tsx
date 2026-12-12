@@ -26,6 +26,7 @@ import { Legend } from "@/components/map/Legend";
 import { MapSearch, loadPlaces, type Place } from "@/components/map/MapSearch";
 import { TimeSlider, type WindowHours } from "@/components/map/TimeSlider";
 import { DEFAULT_LAYERS, type Focus, type LayerKey } from "@/components/map/mapTypes";
+import { SCORE_MEANING } from "@/lib/scoreLabels";
 
 const FireMap = dynamic(() => import("@/components/map/FireMap"), {
   ssr: false,
@@ -102,6 +103,11 @@ function MapScreen() {
     }),
     [detections, start, cursor],
   );
+  const scored = useMemo(
+    () => shown.filter((d) => d.satellite === "N20" && d.score !== null)
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, 5),
+    [shown],
+  );
 
   const focusOn = (f: Focus) => setFocus({ ...f, key: Date.now() });
   const pickPlace = (p: Place) => {
@@ -140,6 +146,28 @@ function MapScreen() {
             else focusOn({ lat: h.lat, lon: h.lon, zoom: 9 });
             if (wide === false) setSheet(false);
           }} />
+      </section>
+      <section className="border-b border-edge px-5 py-4">
+        <h2 className="text-[15px] font-semibold text-text">{t({ km: "ពិន្ទុ AI ថ្ងៃស្អែក (NOAA-20)", en: "Next-day AI scores (NOAA-20)" })}</h2>
+        <p className="mt-1 text-[13px] text-muted">{t(SCORE_MEANING)}</p>
+        {scored.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">{t({ km: "មិនមានពិន្ទុ NOAA-20 ក្នុងរយៈពេលនេះទេ។", en: "No NOAA-20 model scores in this time window." })}</p>
+        ) : (
+          <ol className="mt-2 divide-y divide-edge border-y border-edge">
+            {scored.map((d) => (
+              <li key={d.id}>
+                <button type="button" onClick={() => { setSelected(d.id); if (wide === false) setSheet(false); }}
+                  className="flex min-h-12 w-full items-center gap-3 py-2 text-left hover:bg-raised">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
+                    <span className="num text-[13px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
+                  </span>
+                  <span className="num text-lg font-semibold text-text">{Math.round((d.score ?? 0) * 100)}%</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
       <section className="border-b border-edge px-5 py-4">
         <Legend />

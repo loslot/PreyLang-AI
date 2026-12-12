@@ -189,6 +189,12 @@ function overlayLayers(light: boolean): LayerSpecification[] {
         "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0, 7, 0.9, 9.5, 0.6, 11, 0],
       },
     },
+    // Keep individual detections tappable while the heatmap is visible (zoom 7–10).
+    // This nearly transparent target opens the same details popup, including NOAA-20 score.
+    {
+      id: "fire-hit", type: "circle", source: "fires", minzoom: 7,
+      paint: { "circle-color": "#FB923C", "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 11, 14], "circle-opacity": 0.01 },
+    },
     { id: "fire-footprint", type: "fill", source: "footprints", minzoom: 10, paint: { "fill-color": "#FB923C", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0, 12, 0.12] } },
     { id: "fire-footprint-line", type: "line", source: "footprints", minzoom: 10, paint: { "line-color": "#FB923C", "line-width": 1, "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0, 12, 0.5] } },
     {
@@ -354,7 +360,7 @@ export default function FireMap({
       if (src && BASE_SOURCES.has(src) && ++baseErrors >= 4) setTilesFailed(true);
     });
 
-    const hit = ["fire-dots", "fire-single", "fire-clusters"];
+    const hit = ["fire-dots", "fire-single", "fire-clusters", "fire-hit"];
     map.on("click", (e) => {
       const feats = map.queryRenderedFeatures(e.point, { layers: hit.filter((l) => map.getLayer(l)) });
       const f = feats[0];

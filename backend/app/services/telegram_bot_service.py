@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, get_settings
-from app.models import TelegramQuestionLog, TelegramSubscriber, WildfireHotspot
+from app.models import Alert, TelegramQuestionLog, TelegramSubscriber, WildfireHotspot
 from app.services.firms_service import SATELLITE_LABELS, load_protected_areas
 from app.services.stats_service import Filters, ICT, detected_at, summarize
 
@@ -213,6 +213,9 @@ def _msg_help(lang: str) -> str:
         return (
             "ℹ️ ពាក្យបញ្ជា PreyLang-AI៖\n"
             "/today — សង្ខេបភ្លើងព្រៃ ២៤ ម៉ោងចុងក្រោយ\n"
+            "/status — ស្ថានភាពភ្លើង ២៤ ម៉ោង និងខេត្តកំពូល\n"
+            "/forecast7d — ស្ថានភាពម៉ូដែលព្យាករណ៍\n"
+            "/alerts — ការប្រកាសថ្មីៗ\n"
             "/province <ឈ្មោះខេត្ត> — ស្ថិតិតាមខេត្ត\n"
             "/area <តំបន់ការពារ> — ស្ថិតិតាមតំបន់ការពារ\n"
             "/near — ពិនិត្យភ្លើងក្នុងចម្ងាយ 50 គ.ម (ប្រើទីតាំងម្តង មិនរក្សាទុក)\n"
@@ -226,6 +229,9 @@ def _msg_help(lang: str) -> str:
     return (
         "ℹ️ PreyLang-AI commands:\n"
         "/today — Last 24 h Cambodia fire summary\n"
+        "/status — Current 24 h detections and top provinces\n"
+        "/forecast7d — Available model forecast status\n"
+        "/alerts — Latest alert history\n"
         "/province <name> — Fire summary for a province\n"
         "/area <name> — Summary for a protected area\n"
         "/near — Check detections within 50 km (used once, never stored)\n"
@@ -508,7 +514,17 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
         return None
     chat = msg.get("chat") or {}
     if chat.get("type") not in (None, "private"):
-        return None  # Bot chats privately only; @PreyLangAI channel is broadcasts-only
+        # Group setup helper: report the Bot API destination ID without persisting it.
+        # Other group messages stay ignored; normal chatbot conversations remain private.
+        group_text = str(msg.get("text") or "").strip()
+        command = group_text.split(maxsplit=1)[0].split("@", 1)[0].lower() if group_text else ""
+        if command == "/chatid":
+            return {
+                "method": "sendMessage",
+                "chat_id": str(chat.get("id")),
+                "text": f"This group's Telegram chat ID is: {chat.get('id')}\nUse this numeric ID for TELEGRAM_ALERT_CHAT_ID or the team's chat ID field.",
+            }
+        return None  # @PreyLangAI is broadcasts-only; bot conversations remain private.
 
     user_id = str(msg.get("from", {}).get("id") or chat.get("id") or "")
     chat_id = str(chat.get("id") or user_id)
@@ -623,11 +639,44 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
                 },
             }
 
-        if cmd == "/today":
+        if cmd in ("/today", "/status"):
             facts = _today_facts(db)
             _log_question(db, lang=lang, kind="command", question_text="/today", writer="command", status="ok")
             db.commit()
             return {"method": "sendMessage", "chat_id": chat_id, "text": _template_reply(facts, lang)}
+
+        if cmd in ("/forecast", "/forecast7d"):
+            # The production classifier is explicitly a next-day, same-cell model.
+            # Do not extrapolate it into a seven-day forecast.
+            rows = db.query(WildfireHotspot).filter(
+                WildfireHotspot.confidence != "simulated",
+                WildfireHotspot.satellite == "N20",
+                WildfireHotspot.risk_score.isnot(None),
+                WildfireHotspot.acq_date >= (datetime.now(timezone.utc).date() - timedelta(days=1)),
+            ).all()
+            if rows:
+                mean = round(sum(float(r.risk_score or 0) for r in rows) / len(rows) * 100)
+                body = (f"ℹ️ ម៉ូដែលថ្ងៃស្អែកមាន {len(rows)} ការព្យាករណ៍ NOAA-20; មធ្យម {mean}%。 ម៉ូដែលមិនគាំទ្រការព្យាករណ៍ ៧ ថ្ងៃទេ។"
+                        if lang == "km" else
+                        f"ℹ️ The next-day model has {len(rows)} scored NOAA-20 detections; mean score {mean}%. The model does not support a 7-day forecast.")
+            else:
+                body = ("ℹ️ មិនមានពិន្ទុព្យាករណ៍ NOAA-20 ដែលអាចប្រើបានទេ។ ម៉ូដែលមានតែថ្ងៃបន្ទាប់ និងមិនគាំទ្រ ៧ ថ្ងៃ។"
+                        if lang == "km" else
+                        "ℹ️ No scored NOAA-20 predictions are available. The model covers only the next day, not seven days.")
+            _log_question(db, lang=lang, kind="command", question_text=cmd, writer="command", status="ok")
+            db.commit()
+            return {"method": "sendMessage", "chat_id": chat_id, "text": body}
+
+        if cmd == "/alerts":
+            rows = db.query(Alert).filter(Alert.status == "sent").order_by(Alert.sent_at.desc()).limit(5).all()
+            if not rows:
+                body = "មិនទាន់មានការប្រកាស។" if lang == "km" else "There are no recent alerts."
+            else:
+                lines = [f"• {r.created_at.astimezone(ICT).strftime('%Y-%m-%d %H:%M ICT')} — {r.status}" for r in rows]
+                body = ("ការប្រកាសថ្មីៗ៖\n" if lang == "km" else "Recent alerts:\n") + "\n".join(lines)
+            _log_question(db, lang=lang, kind="command", question_text=cmd, writer="command", status="ok")
+            db.commit()
+            return {"method": "sendMessage", "chat_id": chat_id, "text": body}
 
         if cmd == "/province":
             known = _known_places()

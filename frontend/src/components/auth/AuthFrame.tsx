@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchPublicCells, fetchPublicOverview, type FireCell, type PublicOverview } from "@/lib/api";
 import { formatDay, usePrefs } from "@/lib/prefs";
-import { LangSwitch, Logo } from "@/components/ui/TopBar";
+import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 
 const CellMap = dynamic(() => import("@/components/map/CellMap"), {
   ssr: false,
@@ -45,9 +45,9 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
   }, [wide]);
 
   return (
-    <div className="grid min-h-dvh bg-bg md:grid-cols-[minmax(0,1fr)_480px]">
-      <div className="relative hidden border-r border-edge md:block">
-        {wide && <CellMap cells={cells} interactive={false} className="absolute inset-0" />}
+    <div className="grid min-h-dvh bg-bg md:grid-cols-[minmax(0,1.15fr)_minmax(360px,480px)]">
+      <div className="relative hidden min-h-[620px] overflow-hidden border-r border-edge md:block">
+        {wide && <CellMap cells={cells} interactive={false} intro className="absolute inset-0" />}
         <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-edge bg-bg/85 px-3 py-2">
           <p className="label-caps">{t(T.live)}</p>
           {ov?.latest_date ? (
@@ -70,7 +70,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             <Logo className="h-7 w-7" />
             <span className="font-semibold text-text" lang="en">PreyLang-AI</span>
           </Link>
-          <LangSwitch />
+          <div className="flex items-center gap-2"><ThemeSwitch /><LangSwitch /></div>
         </div>
         <div className="my-auto w-full max-w-sm self-center py-10">{children}</div>
       </main>

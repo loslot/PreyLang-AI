@@ -456,6 +456,7 @@ export interface TelegramQuestionRow {
 export interface TelegramBotStatus {
   bot_token_configured: boolean;
   channel_id_configured: boolean;
+  alert_group_override_configured: boolean;
   webhook_secret_configured: boolean;
   bot_username: string | null;
   bot_url: string | null;
@@ -533,6 +534,9 @@ export interface Team {
   name: string;
   base_area: string | null;
   contact: string | null;
+  leader: string | null;
+  phone: string | null;
+  telegram_chat_id: string | null;
   active: boolean;
   open_incidents: number;
 }
@@ -555,8 +559,11 @@ export const fetchTeams = () => get<Team[]>("/api/v1/admin/teams");
 export const createTeam = (t: Omit<Team, "id" | "open_incidents">) => send<Team>("POST", "/api/v1/admin/teams", t);
 export const updateTeam = (id: number, t: Omit<Team, "id" | "open_incidents">) =>
   send<Team>("PUT", `/api/v1/admin/teams/${id}`, t);
+export const deleteTeam = (id: number) => send<void>("DELETE", `/api/v1/admin/teams/${id}`);
 export const assignTeam = (incidentId: number, teamId: number) =>
   send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/assign`, { team_id: teamId });
+export const notifyTeam = (incidentId: number) =>
+  send<{ sent: boolean; message_id: string }>("POST", `/api/v1/admin/incidents/${incidentId}/notify-team`);
 export const setIncidentStatus = (incidentId: number, status: IncidentStatus, note?: string) =>
   send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/status`, { status, note });
 export const fetchUsers = (q = "", offset = 0) =>
