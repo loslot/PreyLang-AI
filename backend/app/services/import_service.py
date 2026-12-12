@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 UPSERT_KEY = ("acq_date", "acq_time", "latitude", "longitude", "satellite")
 UPDATABLE = ("bright_ti4", "bright_ti5", "frp", "confidence", "daynight", "protected_area_name",
-             "lat_grid", "lon_grid")
+             "lat_grid", "lon_grid", "province", "district", "commune")
 
 # FIRMS folder names for the public 7-day files
 FIRMS_FOLDERS = {
@@ -152,10 +152,13 @@ async def run_import(
         run.cambodia_rows = len(parsed.records)
         run.inserted, run.updated = inserted, updated
         run.scored = status_counts.get("ok", 0)
-        run.unscored = sum(v for k, v in status_counts.items() if k != "ok")
+        run.unscored = sum(v for k, v in status_counts.items() if k not in ("ok", "not_model_satellite"))
         notes = [f"border filter: {border_filter_status()['mode']}"]
         if parsed.other_satellite_rows:
-            notes.append(f"{parsed.other_satellite_rows} rows from other satellites skipped (NOAA-20 only)")
+            notes.append(f"{parsed.other_satellite_rows} rows from other satellites skipped (NOAA-20/21 only)")
+        n21 = sum(1 for r in parsed.records if r["satellite"] == "N21")
+        if n21:
+            notes.append(f"{n21} NOAA-21 rows stored without model score (model uses NOAA-20)")
         if weather_stats["failed_requests"]:
             notes.append(f"{weather_stats['failed_requests']} Open-Meteo requests failed")
         run.message = "; ".join(filter(None, [run.message, *notes]))
@@ -192,29 +195,69 @@ async def _download(name: str) -> bytes:
 
 
 async def run_live_import(db: Session, trigger: str) -> ImportResult:
-    """Download the NASA FIRMS 7-day South-East Asia VIIRS file and import Cambodia detections.
+    """Download the NASA FIRMS 7-day South-East Asia VIIRS files (NOAA-20 and NOAA-21) and import
+    the Cambodia detections. S-NPP is never downloaded. Each satellite file is a separate run, so a
+    failed download of one satellite is logged without hiding the other.
 
-    NOAA-20 only (the satellite the model was trained on). There is no fallback to another
-    satellite: if NOAA-20 has no Cambodia detections, the run says so and nothing is invented.
+    Only NOAA-20 detections are scored by the model (it was trained on NOAA-20); NOAA-21 detections
+    are stored and shown on the map with score_status "not_model_satellite".
     """
     settings = get_settings()
-    primary = settings.firms_primary_source
+    results: List[ImportResult] = []
+    errors: List[str] = []
     async with import_lock:
-        run = ImportRun(trigger=trigger, source=f"NASA FIRMS {SATELLITE_NAMES.get(primary, primary)} VIIRS 7-day South-East Asia",
-                        status="running")
-        db.add(run)
-        db.commit()
-        try:
-            content = await _download(primary)
-        except Exception as exc:
-            run.status = "error"
-            run.message = f"Download failed: {exc}"[:2000]
-            run.finished_at = datetime.now(timezone.utc)
+        for name in settings.firms_source_list:
+            label = SATELLITE_NAMES.get(name, name)
+            run = ImportRun(trigger=trigger, source=f"NASA FIRMS {label} VIIRS 7-day South-East Asia",
+                            status="running")
+            db.add(run)
             db.commit()
-            raise
-        result = await run_import(db, content, run.source, trigger, run=run)
-        db.commit()
-        return result
+            try:
+                content = await _download(name)
+            except Exception as exc:
+                run.status = "error"
+                run.message = f"{label} download failed: {exc}"[:2000]
+                run.finished_at = datetime.now(timezone.utc)
+                db.commit()
+                errors.append(f"{label}: {exc}")
+                continue
+            results.append(await run_import(db, content, run.source, trigger, run=run))
+            db.commit()
+    if not results:
+        raise RuntimeError("; ".join(errors) or "no satellite configured")
+    return _combine(results, errors)
+
+
+def _combine(results: List[ImportResult], errors: List[str]) -> ImportResult:
+    if len(results) == 1 and not errors:
+        return results[0]
+    first = results[0]
+    status: Counter = Counter()
+    for r in results:
+        status.update(r.status_counts)
+    parsed = ParsedFirms(
+        records=[rec for r in results for rec in r.parsed.records],
+        total_rows=sum(r.parsed.total_rows for r in results),
+        invalid_rows=sum(r.parsed.invalid_rows for r in results),
+        outside_cambodia_rows=sum(r.parsed.outside_cambodia_rows for r in results),
+        other_satellite_rows=sum(r.parsed.other_satellite_rows for r in results),
+    )
+    return ImportResult(
+        run_id=results[-1].run_id,
+        source=" + ".join(r.source.replace(" VIIRS 7-day South-East Asia", "") for r in results)
+        + " VIIRS 7-day South-East Asia",
+        parsed=parsed,
+        inserted=sum(r.inserted for r in results),
+        updated=sum(r.updated for r in results),
+        ids=[i for r in results for i in r.ids],
+        status_counts=status,
+        weather_cells_ok=sum(r.weather_cells_ok for r in results),
+        weather_cells_missing=sum(r.weather_cells_missing for r in results),
+        incidents=results[-1].incidents,
+        dates=sorted({d for r in results for d in r.dates}),
+        message="; ".join([*(r.message for r in results if r.message), *(f"failed: {e}" for e in errors)])
+        or first.message,
+    )
 
 
 async def run_replay_import(db: Session) -> ImportResult:

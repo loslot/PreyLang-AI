@@ -34,6 +34,9 @@ class WildfireHotspot(Base):
     confidence: Mapped[str] = mapped_column(String(32), nullable=False)
     daynight: Mapped[str] = mapped_column(String(8), nullable=False)
     protected_area_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
+    province: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    district: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    commune: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     # Model output: chance that NASA detects fire in the same 0.25° cell tomorrow.
     # NULL when the model or its inputs (weather) are unavailable.

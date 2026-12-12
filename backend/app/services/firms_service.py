@@ -215,8 +215,22 @@ class ParsedFirms:
     other_satellite_rows: int = 0
 
 
-# The model was trained on NOAA-20 VIIRS only, so only NOAA-20 detections are imported.
+# Imported: NOAA-20 and NOAA-21 VIIRS (stored as "N20" / "N21"). S-NPP and anything else is skipped.
+# The model was trained on NOAA-20 only, so only N20 detections are scored (see scoring_service).
 NOAA20_CODES = {"N20", "J1", "NOAA-20", "NOAA20", "NOAA_20"}
+NOAA21_CODES = {"N21", "J2", "NOAA-21", "NOAA21", "NOAA_21"}
+MODEL_SATELLITE = "N20"
+SATELLITE_LABELS = {"N20": "NOAA-20", "N21": "NOAA-21"}
+
+
+def normalize_satellite(raw: Any) -> Optional[str]:
+    """'N20' / 'N21' for NOAA-20 / NOAA-21, None for any other satellite."""
+    code = str(raw or "").strip().upper()
+    if code in NOAA20_CODES:
+        return "N20"
+    if code in NOAA21_CODES:
+        return "N21"
+    return None
 
 
 def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedFirms:
@@ -263,8 +277,8 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
             continue
 
         daynight_raw = str(row.get("daynight") or "").strip().upper()[:1]
-        satellite = str(row.get("satellite") or "").strip()[:16]
-        if satellite.upper() not in NOAA20_CODES:
+        satellite = normalize_satellite(row.get("satellite"))
+        if satellite is None:
             other_sat += 1
             continue
 
@@ -283,6 +297,7 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
                 "daynight": daynight_raw if daynight_raw in {"D", "N"} else "U",
                 "satellite": satellite,
                 "protected_area_name": find_protected_area(lat, lon),
+                **find_admin_area(lat, lon),
             }
         )
 
@@ -295,7 +310,59 @@ def parse_firms_csv(csv_bytes: bytes, max_rows: Optional[int] = None) -> ParsedF
     )
 
 
+# ---------------------------------------------------------------------------
+# Provinces / districts / communes (geoBoundaries KHM; see data/SOURCES.md)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _AdminIndex:
+    geometries: List[BaseGeometry] = field(default_factory=list)
+    props: List[Dict[str, Optional[str]]] = field(default_factory=list)
+    tree: Optional[STRtree] = None
+
+
+@lru_cache(maxsize=1)
+def _load_admin_index() -> _AdminIndex:
+    path = _resolve(get_settings().admin_communes_path)
+    if not path.exists():
+        logger.warning("Admin areas file %s missing: province/district/commune will be empty", path)
+        return _AdminIndex()
+    data = _read_geojson(path)
+    idx = _AdminIndex()
+    for feat in data["features"]:
+        geom = shape(feat["geometry"])
+        if not geom.is_valid:
+            geom = geom.buffer(0)
+        idx.geometries.append(geom)
+        idx.props.append(feat.get("properties") or {})
+    idx.tree = STRtree(idx.geometries) if idx.geometries else None
+    return idx
+
+
+EMPTY_ADMIN = {"province": None, "district": None, "commune": None}
+
+
+def find_admin_area(lat: float, lon: float) -> Dict[str, Optional[str]]:
+    """Province, district and commune that contain the point (all None if outside every commune)."""
+    idx = _load_admin_index()
+    if idx.tree is None:
+        return dict(EMPTY_ADMIN)
+    pt = Point(lon, lat)
+    for i in idx.tree.query(pt):
+        if idx.geometries[int(i)].covers(pt):
+            p = idx.props[int(i)]
+            return {"province": p.get("province"), "district": p.get("district"), "commune": p.get("commune")}
+    # Border points can fall in a gap of the simplified communes: use the nearest commune within ~2 km.
+    j = idx.tree.nearest(pt)
+    if j is not None and idx.geometries[int(j)].distance(pt) < 0.02:
+        p = idx.props[int(j)]
+        return {"province": p.get("province"), "district": p.get("district"), "commune": p.get("commune")}
+    return dict(EMPTY_ADMIN)
+
+
 def cache_clear() -> None:
     """Reset cached geography (used by tests)."""
     _load_border.cache_clear()
     _load_protected_area_index.cache_clear()
+    _load_admin_index.cache_clear()

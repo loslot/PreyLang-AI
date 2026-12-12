@@ -40,7 +40,10 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
 - **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
   admin) in `backend/.env`. In `/admin` → *Telegram alerts*: draft → approve → send. Nothing is sent automatically.
 - **Model:** `backend/models/preylangai_model.pkl` (XGBoost, trained on NOAA-20 VIIRS seasons 2021–2024, tested on 2025).
-  Live imports use NOAA-20 only; rows from other satellites are skipped.
+  Live imports bring NOAA-20 **and** NOAA-21 (never S-NPP). The model scores NOAA-20 rows only;
+  NOAA-21 rows appear on the map, labelled, without a model score.
+- **The web app proxies to the API on port 8002.** If you start FastAPI on another port, set
+  `API_PROXY_TARGET` before `npm run dev`, or the map shows no data.
 
 ---
 

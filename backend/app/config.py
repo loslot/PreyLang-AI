@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     requirements_model_path: str = str(BASE_DIR / "models" / "requirements_model.txt")
     protected_areas_path: str = str(BASE_DIR / "data" / "protected_areas.geojson")
     cambodia_border_path: str = str(BASE_DIR / "data" / "cambodia_border.geojson")
+    admin_communes_path: str = str(BASE_DIR / "data" / "admin_communes.geojson")
     
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
@@ -39,8 +40,10 @@ class Settings(BaseSettings):
     firms_url_template: str = (
         "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{folder}/csv/{name}_SouthEast_Asia_7d.csv"
     )
-    # NOAA-20 only: the satellite the model was trained on. No other satellite is imported.
+    # Imported satellites: NOAA-20 (J1) and NOAA-21 (J2). S-NPP is never imported.
+    # The model is trained on NOAA-20 only, so only NOAA-20 rows get a model score.
     firms_primary_source: str = "J1_VIIRS_C2"
+    firms_sources: str = "J1_VIIRS_C2,J2_VIIRS_C2"
     live_import_enabled: bool = True
     live_import_interval_hours: float = 3.0
 
@@ -84,6 +87,12 @@ class Settings(BaseSettings):
     @property
     def cookie_secure(self) -> bool:
         return self.environment.lower() == "production" or self.cookie_secure_override
+
+    @property
+    def firms_source_list(self) -> List[str]:
+        allowed = {"J1_VIIRS_C2", "J2_VIIRS_C2"}
+        out = [s.strip() for s in self.firms_sources.split(",") if s.strip() in allowed]
+        return out or [self.firms_primary_source]
 
     @property
     def cors_origin_list(self) -> List[str]:

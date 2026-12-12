@@ -212,7 +212,7 @@ def test_status_reports_freshness(client):
     assert runs[0]["status"] == "ok" and runs[0]["inserted"] > 0
 
 
-def test_live_import_uses_noaa20_only(client, monkeypatch):
+def test_live_import_uses_noaa20_and_noaa21_never_snpp(client, monkeypatch):
     fixture = (import_service.BASE_DIR / "tests" / "fixtures" / "firms_test.csv").resolve()
     header_only = fixture.read_text().splitlines()[0].encode() + b"\n"
     calls = []
@@ -224,19 +224,48 @@ def test_live_import_uses_noaa20_only(client, monkeypatch):
     monkeypatch.setattr(import_service, "_download", fake_download)
     r = client.post("/api/v1/admin/import/live", headers=ADMIN)
     assert r.status_code == 200, r.text
-    assert calls == ["J1_VIIRS_C2"]  # never another satellite
-    assert "NOAA-20" in r.json()["source"] and r.json()["inserted"] == 0
+    assert calls == ["J1_VIIRS_C2", "J2_VIIRS_C2"]  # never S-NPP
+    src = r.json()["source"]
+    assert "NOAA-20" in src and "NOAA-21" in src and r.json()["inserted"] == 0
 
 
-def test_other_satellites_are_skipped(client):
+def test_snpp_skipped_noaa21_kept_but_not_scored(client, scored):
     from conftest import FIRMS_HEADER
     rows = FIRMS_HEADER + (
         "13.2,105.4,340,300,0.4,0.4,2026-03-14,0635,N,VIIRS,n,2,10,D\n"
         "13.3,105.5,340,300,0.4,0.4,2026-03-14,0636,N20,VIIRS,n,2,10,D\n"
+        "13.31,105.51,341,300,0.4,0.4,2026-03-14,0726,N21,VIIRS,n,2,12,D\n"
     )
     r = client.post("/api/v1/admin/import/csv", files={"file": ("f.csv", rows.encode(), "text/csv")})
     assert r.status_code == 200, r.text
-    assert r.json()["inserted"] == 1 and "other satellites skipped" in r.json()["message"]
+    body = r.json()
+    assert body["inserted"] == 2 and "other satellites skipped" in body["message"]
+    assert body["score_status_counts"].get("not_model_satellite") == 1
+
+    from app.database import SessionLocal
+    from app.models import WildfireHotspot
+    with SessionLocal() as db:
+        n20 = db.query(WildfireHotspot).filter_by(satellite="N20").one()
+        n21 = db.query(WildfireHotspot).filter_by(satellite="N21").one()
+        # The model only sees NOAA-20: the N21 row is not counted in the cell features
+        assert n20.model_features is None or n20.model_features["fire_count"] == 1
+        assert n21.risk_score is None and n21.score_status == "not_model_satellite"
+        assert n20.province is not None and n20.district is not None
+
+    s = client.get("/api/v1/public/summary?from=2026-03-14&to=2026-03-14").json()
+    assert s["total"] == 2
+    assert {b["satellite"]: b["detections"] for b in s["by_satellite"]} == {"N20": 1, "N21": 1}
+    assert s["timeline"][0]["N20"] == 1 and s["timeline"][0]["N21"] == 1
+    assert s["top_provinces"] and s["top_provinces"][0]["detections"] == 2
+    only21 = client.get("/api/v1/public/summary?from=2026-03-14&to=2026-03-14&satellite=N21").json()
+    assert only21["total"] == 1
+
+    det = client.get("/api/v1/public/detections?from=2026-03-14&to=2026-03-14").json()
+    props = [f["properties"] for f in det["features"]]
+    assert {p["satellite_label"] for p in props} == {"NOAA-20", "NOAA-21"}
+    assert all(p["score"] is None for p in props if p["satellite"] == "N21")
+    for forbidden in ("team", "ranger", "reporter", "token", "incident"):
+        assert forbidden not in str(props)
 
 
 def test_live_import_failure_is_logged(client, monkeypatch):

@@ -1,7 +1,10 @@
-"""Public, no-login data at 0.25° cell level only (the model's own grid).
+"""Public, no-login data.
 
-Never returns exact detection points, team, ranger or report data.
-A day without any stored NASA detections is "no data" (null), never zero fires.
+- Raw NASA FIRMS detections (NOAA-20 / NOAA-21) are shown at their real location, because NASA
+  publishes them openly (/detections, /summary).
+- Incidents and model cells stay on the 0.25° grid. Team, ranger, report and incident locations
+  are never returned here.
+- A day without any stored NASA detections is "no data" (null), never zero fires.
 """
 
 from collections import defaultdict
@@ -17,6 +20,7 @@ from app.database import get_db
 from app.models import ImportRun, Incident, WildfireHotspot
 from app.services.area_service import latest_data_date
 from app.services.ml_service import SCORE_MEANING, ml_service, score_to_risk_level
+from app.services.stats_service import Filters, detection_public, query_detections, summarize
 
 router = APIRouter(prefix="/api/v1/public", tags=["public"])
 
@@ -148,3 +152,50 @@ def public_ticker(limit: int = Query(default=20, ge=1, le=60), db: Session = Dep
         if len(items) >= limit:
             break
     return items[:limit]
+
+
+def _filters(date_from: Optional[date], date_to: Optional[date], province: Optional[str], district: Optional[str],
+             commune: Optional[str], satellite: Optional[str], protected_only: bool, hours: Optional[int]) -> Filters:
+    sat = (satellite or "").upper() or None
+    return Filters(date_from=date_from, date_to=date_to, province=province or None, district=district or None,
+                   commune=commune or None, satellite=sat if sat in ("N20", "N21") else None,
+                   protected_only=protected_only, hours=hours)
+
+
+@router.get("/summary")
+def public_summary(
+    date_from: Optional[date] = Query(default=None, alias="from"),
+    date_to: Optional[date] = Query(default=None, alias="to"),
+    province: Optional[str] = Query(default=None, max_length=64),
+    district: Optional[str] = Query(default=None, max_length=64),
+    commune: Optional[str] = Query(default=None, max_length=64),
+    satellite: Optional[str] = Query(default=None, max_length=8),
+    protected_only: bool = False,
+    hours: Optional[int] = Query(default=None, ge=1, le=24 * 31),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """NASA FIRMS NOAA-20 + NOAA-21 detection statistics (default: 7 Cambodia days ending on the latest data)."""
+    return summarize(db, _filters(date_from, date_to, province, district, commune, satellite, protected_only, hours))
+
+
+@router.get("/detections")
+def public_detections(
+    hours: Optional[int] = Query(default=None, ge=1, le=24 * 31),
+    date_from: Optional[date] = Query(default=None, alias="from"),
+    date_to: Optional[date] = Query(default=None, alias="to"),
+    province: Optional[str] = Query(default=None, max_length=64),
+    satellite: Optional[str] = Query(default=None, max_length=8),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Individual NASA detections as GeoJSON points at their real (NASA-published) location."""
+    rows = query_detections(db, _filters(date_from, date_to, province, None, None, satellite, False, hours))
+    feats = []
+    for r in rows:
+        props = detection_public(r)
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [props["lon"], props["lat"]]},
+                      "properties": props})
+    feats.sort(key=lambda f: f["properties"]["time_utc"])
+    info = _freshness(db)
+    return {"type": "FeatureCollection", "features": feats,
+            "latest_detection_utc": info["latest_detection_utc"],
+            "last_import_finished_at": info["last_import_finished_at"], "stale": info["stale"]}

@@ -1,7 +1,9 @@
 """Score stored FIRMS detections, one 0.25-degree cell-day at a time.
 
-Cell features (fire_count, max_frp) are computed from every stored detection in the
-cell-day, so re-imports and partial imports give the same result.
+The model was trained on NOAA-20 VIIRS only. Cell features (fire_count, max_frp) are computed
+from the stored NOAA-20 detections of the cell-day, and only NOAA-20 detections get a score.
+NOAA-21 detections are kept for the map with score_status "not_model_satellite" and no score.
+Re-imports and partial imports give the same result.
 """
 
 from collections import Counter
@@ -11,6 +13,7 @@ from typing import Dict, Iterable, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models import WeatherObservation, WildfireHotspot
+from app.services.firms_service import MODEL_SATELLITE
 from app.services.ml_service import ml_service
 from app.services.weather_service import fetch_weather_for_grid
 
@@ -55,6 +58,16 @@ async def score_cells(
             )
             .all()
         )
+        if not detections:
+            continue
+        for det in detections:
+            if det.satellite != MODEL_SATELLITE:
+                det.risk_score = det.risk_level = det.model_features = det.score_explanation = None
+                det.model_version = None
+                det.score_status = "not_model_satellite"
+                det.scored_at = now
+                status_counts["not_model_satellite"] += 1
+        detections = [d for d in detections if d.satellite == MODEL_SATELLITE]
         if not detections:
             continue
 
