@@ -30,7 +30,7 @@ const T = {
   },
   notConfigured: {
     km: "មិនទាន់កំណត់ទេ — ដាក់ TELEGRAM_BOT_TOKEN និង TELEGRAM_CHANNEL_ID ក្នុង backend/.env",
-    en: "Not configured — set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID in backend/.env",
+    en: "Not configured — set TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, and TELEGRAM_WEBHOOK_SECRET in backend/.env",
   },
   draftDaily: { km: "បង្កើតព្រាងព័ត៌មានប្រចាំថ្ងៃ", en: "Draft daily news bulletin" },
   draftUrgent: { km: "ព្រាងប្រកាសបន្ទាន់", en: "Draft urgent bulletin" },
@@ -146,17 +146,23 @@ export default function AlertsPanel() {
       </div>
 
       {/* Config status */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-[12px] border border-edge bg-panel p-3.5">
           <p className="text-[13px] text-muted">TELEGRAM_BOT_TOKEN</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.bot_token_configured ? "text-success" : "text-fire-medium"}`}>
+          <p className={`mt-1 text-[15px] font-medium ${botStatus?.bot_token_configured ? "text-success" : "text-muted"}`}>
             {botStatus === null ? "…" : botStatus.bot_token_configured ? t(T.configured) : t(T.missing)}
           </p>
         </div>
         <div className="rounded-[12px] border border-edge bg-panel p-3.5">
           <p className="text-[13px] text-muted">TELEGRAM_CHANNEL_ID</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.channel_id_configured ? "text-success" : "text-fire-medium"}`}>
+          <p className={`mt-1 text-[15px] font-medium ${botStatus?.channel_id_configured ? "text-success" : "text-muted"}`}>
             {botStatus === null ? "…" : botStatus.channel_id_configured ? t(T.configured) : t(T.missing)}
+          </p>
+        </div>
+        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
+          <p className="text-[13px] text-muted">TELEGRAM_WEBHOOK_SECRET</p>
+          <p className={`mt-1 text-[15px] font-medium ${botStatus?.webhook_secret_configured ? "text-success" : "text-muted"}`}>
+            {botStatus === null ? "…" : botStatus.webhook_secret_configured ? t(T.configured) : t(T.missing)}
           </p>
         </div>
         <div className="rounded-[12px] border border-edge bg-panel p-3.5">
