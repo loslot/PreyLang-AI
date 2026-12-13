@@ -106,6 +106,9 @@ export const A = {
   blocked: { km: "បានបិទសិទ្ធិ", en: "Blocked" },
   active: { km: "សកម្ម", en: "Active" },
   you: { km: "អ្នក", en: "you" },
+
+  // Redesign labels. Khmer: NEEDS REVIEW BY A NATIVE SPEAKER before the final.
+  liveWord: { km: "ផ្ទាល់", en: "Live" },
 } satisfies Record<string, BiLabel>;
 
 export const STATUS_ORDER = ["new", "assigned", "alerted", "reviewing", "closed"] as const;
