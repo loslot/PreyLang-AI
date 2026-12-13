@@ -9,9 +9,9 @@ export function Logo({ className = "" }: { className?: string }) {
   // A leaf inside a ring: forest + signal. Never fire colours.
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <circle cx="16" cy="16" r="14" fill="none" stroke="#7DD3FC" strokeWidth="2" />
-      <path d="M16 25c0-6 0-9 5-14-6 1-10 5-10 10 0 2 2 4 5 4z" fill="#7DD3FC" />
-      <path d="M16 25V15" stroke="#07090C" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="var(--color-accent)" strokeWidth="2" />
+      <path d="M16 25c0-6 0-9 5-14-6 1-10 5-10 10 0 2 2 4 5 4z" fill="var(--color-accent)" />
+      <path d="M16 25V15" stroke="var(--color-bg)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -23,7 +23,7 @@ export function LangSwitch() {
     { value: "en", label: "EN" },
   ];
   return (
-    <div role="group" aria-label={t(S.language)} className="flex rounded-lg border border-edge p-0.5">
+    <div role="group" aria-label={t(S.language)} className="flex shrink-0 overflow-hidden rounded-[10px] border border-edge">
       {options.map((o) => (
         <button
           key={o.value}
@@ -31,8 +31,8 @@ export function LangSwitch() {
           lang={o.value}
           aria-pressed={lang === o.value}
           onClick={() => setLang(o.value)}
-          className={`surface min-h-10 min-w-11 rounded-md px-2.5 text-sm font-medium ${
-            lang === o.value ? "bg-text text-bg" : "text-muted"
+          className={`min-h-[38px] min-w-11 px-3 text-[13px] font-semibold transition-colors ${
+            lang === o.value ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"
           }`}
         >
           {o.label}
@@ -49,8 +49,8 @@ export function ThemeSwitch() {
     : "Switch to dark mode / បើករបៀបងងឹត";
   return (
     <button type="button" onClick={toggleTheme} aria-label={label} title={label}
-      className="surface grid min-h-10 min-w-10 place-items-center rounded-lg border border-edge text-muted hover:text-text">
-      {theme === "dark" ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
+      className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[10px] border border-edge bg-panel text-text transition-colors hover:bg-raised">
+      {theme === "dark" ? <Sun aria-hidden className="h-[18px] w-[18px]" /> : <Moon aria-hidden className="h-[18px] w-[18px]" />}
     </button>
   );
 }
@@ -63,20 +63,20 @@ export function MotionSwitch() {
       role="switch"
       aria-checked={reduceMotionSwitch}
       onClick={() => setReduceMotionSwitch(!reduceMotionSwitch)}
-      className="surface flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm text-muted"
+      className="flex min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-2 text-[13px] text-muted hover:text-text"
       title={t(S.reduceMotion)}
     >
       <Wind aria-hidden className="h-4 w-4 md:hidden" />
       <span className="sr-only md:not-sr-only">{t(S.reduceMotion)}</span>
       <span
         aria-hidden
-        className={`relative h-5 w-9 rounded-full border transition-opacity ${
-          reduceMotionSwitch ? "border-accent bg-accent" : "border-edge bg-bg"
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200 ${
+          reduceMotionSwitch ? "bg-accent" : "bg-edge"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-3.5 w-3.5 rounded-full transition-transform duration-150 ease-forest ${
-            reduceMotionSwitch ? "translate-x-4.5 bg-bg" : "translate-x-0.5 bg-muted"
+          className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-forest ${
+            reduceMotionSwitch ? "translate-x-4" : "translate-x-0"
           }`}
         />
       </span>

@@ -4,29 +4,46 @@
 /* "Calm night observatory". Fire is the only warm colour: fire-* is used ONLY for fire / risk,
    never for buttons or decoration. accent = buttons, links, focus. */
 @theme {
-  --color-bg: #07090c;
-  --color-panel: #0d1117;
-  --color-raised: #141a22;
-  --color-edge: #232b36;
-  --color-text: #f2f4f7;
-  --color-muted: #a3adba;
-  --color-faint: #6b7686;
-  --color-accent: #7dd3fc;
-  --color-success: #4ade80;
+  /* Forest green. Default surface is dark; html[data-theme="light"] swaps the values. */
+  --color-bg: #121d18;
+  --color-panel: #1c2b24;
+  --color-raised: #213a2d;
+  --color-edge: #2b3f35;
+  --color-text: #e8f0ec;
+  --color-muted: #9db2a7;
+  --color-faint: #6f857a;
+  --color-accent: #3dbb7e;
+  --color-on-accent: #0e1a14;
+  --color-secondary: #2dd4bf;
+  --color-secondary-soft: #1d3a37;
+  --color-success: #3dbb7e;
+  --color-danger: #f87171;
+  --color-warn: #fb923c;
+  --color-warn-soft: #3a2a1c;
+  --color-danger-soft: #3a2323;
+  --color-indigo: #a5b4fc;
+  --color-indigo-soft: #262b4a;
+  --color-amber: #f6c744;
+  --color-amber-soft: #3a311c;
+  --color-closed-soft: #26302b;
 
-  --color-fire-low: #fcd34d;
+  --color-fire: #fb923c;
+  --color-fire-low: #f6c744;
   --color-fire-medium: #fb923c;
-  --color-fire-high: #f97316;
+  --color-fire-high: #f87171;
   --color-fire-critical: #ef4444;
 
   --font-sans: var(--font-inter), var(--font-kantumruy), system-ui, sans-serif;
   --font-khmer: var(--font-kantumruy), "Noto Sans Khmer", sans-serif;
   --font-mono: var(--font-jetbrains), var(--font-kantumruy), ui-monospace, "SFMono-Regular", monospace;
 
-  --radius-card: 12px;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 10px 28px -18px rgb(0 0 0 / 0.6);
 
   --ease-forest: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Admin overview: 3-column layout from 1200px (sorted after md / lg). */
+  --breakpoint-wide: 75rem;
 }
 
 :root {
@@ -36,16 +53,33 @@
 /* Theme tokens stay stable for Tailwind utilities while the user switches surfaces. */
 html[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #f4f7fa;
+  --color-bg: #f7faf8;
   --color-panel: #ffffff;
-  --color-raised: #e9eef3;
-  --color-edge: #cbd5df;
-  --color-text: #17212d;
-  --color-muted: #475569;
-  --color-faint: #64748b;
-  --color-accent: #0369a1;
-  --color-success: #15803d;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 24px -12px rgb(15 23 42 / 0.18);
+  --color-raised: #e8f2ec;
+  --color-edge: #dce7e0;
+  --color-text: #17241e;
+  --color-muted: #5a6b62;
+  --color-faint: #7c8c84;
+  --color-accent: #17603c;
+  --color-on-accent: #ffffff;
+  --color-secondary: #115e59;
+  --color-secondary-soft: #e3f1ef;
+  --color-success: #17603c;
+  --color-danger: #b91c1c;
+  --color-warn: #c2410c;
+  --color-warn-soft: #fdf1e7;
+  --color-danger-soft: #fdecec;
+  --color-indigo: #4338ca;
+  --color-indigo-soft: #eef2ff;
+  --color-amber: #b7791f;
+  --color-amber-soft: #fef6e4;
+  --color-closed-soft: #eef1ef;
+  --color-fire: #ea580c;
+  --color-fire-low: #b7791f;
+  --color-fire-medium: #c2410c;
+  --color-fire-high: #dc2626;
+  --color-fire-critical: #b91c1c;
+  --shadow-card: 0 1px 2px rgb(16 40 28 / 0.06), 0 10px 28px -18px rgb(16 40 28 / 0.35);
 }
 
 html {
@@ -103,8 +137,8 @@ body {
 /* Thin instrument grid behind panels: lines, not gradients. */
 .grid-lines {
   background-image:
-    linear-gradient(to right, rgb(35 43 54 / 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(35 43 54 / 0.45) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--color-edge) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-edge) 45%, transparent) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -321,3 +355,10 @@ html[data-reduce-motion="true"] *::after {
 /* Bars draw once (transform only). */
 @keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .bar-grow { transform-origin: left; animation: bar-grow 600ms var(--ease-forest) both; }
+
+/* Admin: page content fades up once (off with reduce motion, see rules above). */
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fade-up 350ms var(--ease-forest) both; }
+
+/* Admin: soft accent glow behind the page icon tile. */
+.accent-glow { box-shadow: 0 8px 20px -10px var(--color-accent); }

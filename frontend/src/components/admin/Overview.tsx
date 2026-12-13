@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
-import { Download, RotateCw, TriangleAlert } from "lucide-react";
+import { Download, Flame, LayoutGrid, Navigation, RotateCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   exportIncidentsUrl,
@@ -20,19 +20,20 @@ import { A } from "@/lib/adminStrings";
 import { formatDay, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { GoHereFirstList, ListSkeleton } from "@/components/manager/GoHereFirst";
-import { IncidentPanel } from "@/components/manager/IncidentPanel";
 import { TimeRiver, type RiverDay } from "@/components/manager/TimeRiver";
 import type { MapPadding } from "@/components/manager/MapView";
 import { ActivityFeed } from "./ActivityFeed";
 import { OverviewCharts } from "./Charts";
+import { IncidentDrawer } from "./IncidentDrawer";
+import { BTN_OUTLINE, btn, PageHeader } from "./PageHeader";
 import { StatusLine } from "./StatusLine";
-import { Workflow } from "./Workflow";
+import { Card, CardHeader, EmptyState } from "./ui";
 import { FireAnalytics } from "@/components/live/FireAnalytics";
 
 // MapLibre loads only where the map is used.
 const MapView = dynamic(() => import("@/components/manager/MapView"), {
   ssr: false,
-  loading: () => <div className="absolute inset-0 bg-bg" />,
+  loading: () => <div className="absolute inset-0 bg-raised" />,
 });
 
 const PLAY_STEP_MS = 1600;
@@ -53,7 +54,6 @@ function useMedia(q: string): boolean {
 export default function Overview() {
   const { t, lang } = usePrefs();
   const mobile = useMedia("(max-width: 767px)");
-  const wide = useMedia("(min-width: 1024px)");
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [status, setStatus] = useState<StatusResponse | null>(null);
@@ -137,115 +137,107 @@ export default function Overview() {
   }, [loadTop]);
 
   const padding: MapPadding = useMemo(
-    () =>
-      mobile
-        ? { top: 12, bottom: 12, left: 12, right: 12 }
-        : { top: 24, bottom: 24, left: 24, right: (selected ? (wide ? 120 : 420) : 0) + 24 },
-    [mobile, wide, selected],
+    () => (mobile ? { top: 12, bottom: 12, left: 12, right: 12 } : { top: 72, bottom: 48, left: 24, right: 24 }),
+    [mobile],
   );
 
   const stale = Boolean(status?.stale);
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col lg:h-[calc(100dvh-56px)] lg:min-h-[680px]">
-      <StatusLine data={overview} stale={stale} />
+    <>
+      <PageHeader icon={LayoutGrid} title={t(A.overview)} sub={t(A.subOverview)}>
+        {list && list.total > 0 && (
+          <a href={exportIncidentsUrl({ date_from: day ?? undefined, date_to: day ?? undefined })} className={BTN_OUTLINE} download>
+            <Download aria-hidden className="h-[18px] w-[18px]" /> Excel
+          </a>
+        )}
+      </PageHeader>
 
       {failed && (
-        <div role="alert" className="flex items-center gap-3 border-b border-edge bg-panel px-4 py-2 text-sm text-text">
-          <TriangleAlert aria-hidden className="h-4 w-4 text-[#FB923C]" /> {t(S.serverDown)}
-          <button type="button" onClick={loadTop} className="surface ml-auto inline-flex min-h-9 items-center gap-2 rounded-md border border-edge px-3">
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-text">
+          <TriangleAlert aria-hidden className="h-4 w-4 text-warn" /> {t(S.serverDown)}
+          <button type="button" onClick={loadTop} className={`${btn("default", "sm")} ml-auto`}>
             <RotateCw aria-hidden className="h-4 w-4" /> {t(S.tryAgain)}
           </button>
         </div>
       )}
 
-      <div
-        className="relative grid grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-[560px_360px_auto] lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)_auto]"
-      >
-        {/* Center: large live map */}
-        <section className="relative order-1 h-[46vh] min-h-[300px] md:order-2 md:col-start-2 md:row-start-1 md:h-auto">
+      <StatusLine data={overview} stale={stale} />
+
+      <div className="fade-up mt-5 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_300px] wide:grid-cols-[300px_minmax(0,1fr)_290px]">
+        {/* Map: full width on top below 1200px, centre column above */}
+        <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] wide:order-none wide:h-auto wide:min-h-[480px] wide:[grid-column:2/3] wide:[grid-row:1]">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />
-          <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-edge bg-bg/85 px-3 py-2">
-            <p className="label-caps">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
-            <p className="text-sm text-text">
-              <span className="font-mono">{list ? list.total : "—"}</span> {t(S.incidents)}
+          <div className="pointer-events-none absolute left-3.5 top-3.5 rounded-xl border border-edge bg-panel px-3 py-2 shadow-card">
+            <p className="label-caps !text-[11px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
+            <p className="text-[13px] font-semibold text-text">
+              <span className="num">{list ? list.total : "—"}</span> {t(A.firesWord)}
             </p>
+          </div>
+          <div className="pointer-events-none absolute bottom-9 right-3.5 flex gap-3 rounded-xl border border-edge bg-panel px-3 py-2 text-xs text-text shadow-card">
+            {([["--color-fire-low", A.low], ["--color-fire-medium", A.medium], ["--color-fire-high", A.high]] as const).map(([c, l]) => (
+              <span key={c} className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-[9px] w-[9px] rounded-full" style={{ background: `var(${c})` }} />
+                {t(l)}
+              </span>
+            ))}
           </div>
         </section>
 
-        {/* Left: Go Here First */}
-        <aside
+        {/* Go Here First */}
+        <Card
+          as="aside"
           id="go-here-first"
-          className="order-3 flex min-h-[320px] flex-col border-edge bg-panel md:order-1 md:row-span-2 md:row-start-1 md:min-h-0 md:border-r lg:row-span-1"
+          className="flex max-h-[520px] min-h-[320px] flex-col overflow-hidden wide:[grid-column:1/2] wide:[grid-row:1]"
         >
-          <header className="flex items-start justify-between gap-2 border-b border-edge px-4 py-3">
-            <div>
-              <h1 className="text-lg font-semibold text-text">{t(S.goHereFirst)}</h1>
-              <p className="text-[13px] text-muted">{ranked ? t(S.rankedByPriority) : status && !status.model_loaded ? t(S.modelNotReady) : t(A.question)}</p>
-            </div>
-            {list && list.total > 0 && (
-              <a
-                href={exportIncidentsUrl({ date_from: day ?? undefined, date_to: day ?? undefined })}
-                className="surface inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-edge px-2.5 text-[13px] text-text"
-                download
-              >
-                <Download aria-hidden className="h-3.5 w-3.5" /> Excel
-              </a>
-            )}
-          </header>
-          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto pt-2 md:max-h-none">
+          <CardHeader
+            icon={Navigation}
+            title={t(S.goHereFirst)}
+            sub={ranked ? t(S.rankedByPriority) : status && !status.model_loaded ? `${t(S.modelNotReady)} — ${t(A.goHereFirstSub)}` : t(A.question)}
+          />
+          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
             {!list && !failed ? (
               <ListSkeleton />
             ) : !day ? (
-              <p className="px-4 py-6 text-text">{t(S.noData)}</p>
+              <EmptyState icon={Flame} title={t(S.noData)} />
             ) : items.length === 0 ? (
-              <p className="px-4 py-6 text-text">{t(S.noFiresDay)}</p>
+              <EmptyState icon={Flame} title={t(S.noFiresDay)} />
             ) : (
               <GoHereFirstList items={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} />
             )}
           </div>
-        </aside>
+        </Card>
 
-        {/* Right: live activity */}
-        <aside className="order-4 flex max-h-[420px] min-h-[240px] flex-col border-t border-edge bg-panel md:col-start-2 md:row-start-2 md:max-h-none md:min-h-0 lg:col-start-3 lg:row-start-1 lg:border-l lg:border-t-0">
+        {/* Live activity */}
+        <Card as="aside" className="flex max-h-[520px] min-h-[280px] flex-col overflow-hidden wide:[grid-column:3/4] wide:[grid-row:1]">
           <ActivityFeed items={activity} onOpenIncident={(id) => items.some((i) => i.id === id) && setSelectedId(id)} />
-        </aside>
-
-        <AnimatePresence>
-          {selected && (
-            <IncidentPanel
-              key="panel"
-              incident={selected}
-              ranked={ranked}
-              mobile={mobile}
-              onClose={() => setSelectedId(null)}
-              className="fixed inset-x-0 bottom-16 top-[18vh] z-30 rounded-t-xl md:absolute md:inset-x-auto md:bottom-[92px] md:right-0 md:top-0 md:z-20 md:w-[420px] md:rounded-none"
-              actions={<Workflow incident={selected} onChanged={replace} />}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* 7-day time bar */}
-        {river.length > 0 && (
-          <div className="order-2 md:order-5 md:col-span-full md:row-start-3 lg:row-start-2">
-            <TimeRiver
-              days={river}
-              selected={day}
-              onSelect={(d) => {
-                setSelectedId(null);
-                setDay(d);
-              }}
-              playing={playing}
-              onTogglePlay={() => setPlaying((p) => !p)}
-            />
-          </div>
-        )}
+        </Card>
       </div>
-      </div>
+
+      {/* 7-day time river */}
+      {river.length > 0 && (
+        <Card className="fade-up mt-4">
+          <TimeRiver
+            days={river}
+            selected={day}
+            onSelect={(d) => {
+              setSelectedId(null);
+              setDay(d);
+            }}
+            playing={playing}
+            onTogglePlay={() => setPlaying((p) => !p)}
+          />
+        </Card>
+      )}
 
       <OverviewCharts data={overview} />
-      <FireAnalytics />
-    </div>
+      <FireAnalytics bare />
+
+      <AnimatePresence>
+        {selected && (
+          <IncidentDrawer key="drawer" incident={selected} ranked={ranked} place={null} onClose={() => setSelectedId(null)} onChanged={replace} />
+        )}
+      </AnimatePresence>
+    </>
   );
 }

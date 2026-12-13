@@ -7,15 +7,16 @@ import { A, statusLabel } from "@/lib/adminStrings";
 import { EASE, formatDay, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 
-// One series per chart -> one hue (action), never a risk colour. "No data" days are hatched.
-const BAR = "#7DD3FC";
+// Accent for counts, secondary for areas; the latest day (today) is the only fire-orange bar. "No data" days are hatched.
+const ACCENT = "var(--color-accent)";
+const SECONDARY = "var(--color-secondary)";
 
 function ChartFrame({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <figure className="flex min-w-0 flex-col border-edge p-4 md:border-r md:last:border-r-0">
-      <figcaption className="mb-3 flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-text">{title}</span>
-        {sub && <span className="text-[13px] text-muted">{sub}</span>}
+    <figure className="m-0 flex min-w-0 flex-col rounded-card border border-edge bg-panel p-5 shadow-card">
+      <figcaption className="mb-2 flex items-baseline justify-between gap-2">
+        <span className="text-base font-semibold text-text">{title}</span>
+        {sub && <span className="text-xs text-muted">{sub}</span>}
       </figcaption>
       {children}
     </figure>
@@ -31,7 +32,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
   const cur = data[shown];
   return (
     <ChartFrame title={t(A.firesPerDay)} sub={t(A.last7)}>
-      <p className="mb-2 h-5 text-[13px] text-muted" aria-live="polite">
+      <p className="mb-2 h-5 truncate text-xs text-muted" aria-live="polite">
         {cur && (
           <>
             {formatDay(cur.date, lang, "short")} ·{" "}
@@ -46,7 +47,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
           </>
         )}
       </p>
-      <div className="relative flex h-36 items-end gap-1.5 border-b border-edge" onMouseLeave={() => setHover(null)}>
+      <div className="relative flex h-36 items-end gap-2 border-b border-edge" onMouseLeave={() => setHover(null)}>
         {[0.5, 1].map((f) => (
           <span key={f} aria-hidden className="absolute inset-x-0 border-t border-dashed border-edge/60" style={{ bottom: `${f * 100}%` }} />
         ))}
@@ -64,8 +65,12 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
               aria-label={`${formatDay(d.date, lang, "short")}: ${noData ? t(S.noDataDay) : `${d.fires} ${t(S.incidents)}`}`}
             >
               <motion.span
-                className={`block w-full origin-bottom rounded-t ${noData ? "no-data-hatch opacity-50" : ""}`}
-                style={{ height: `${h}%`, background: noData ? undefined : BAR, opacity: noData ? undefined : hover === null || hover === i ? 0.9 : 0.4 }}
+                className={`block w-full origin-bottom rounded-t-md rounded-b-[2px] ${noData ? "no-data-hatch opacity-50" : ""}`}
+                style={{
+                  height: `${h}%`,
+                  background: noData ? undefined : i === data.length - 1 ? "var(--color-fire)" : ACCENT,
+                  opacity: noData ? undefined : hover === null || hover === i ? 1 : 0.45,
+                }}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ duration: 0.4, ease: EASE, delay: i * 0.04 }}
@@ -74,9 +79,9 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
           );
         })}
       </div>
-      <div className="mt-1 flex gap-1.5">
+      <div className="mt-1 flex gap-2">
         {data.map((d) => (
-          <span key={d.date} className="flex-1 truncate text-center text-[13px] text-muted">
+          <span key={d.date} className="flex-1 truncate text-center text-[11px] text-muted">
             {formatDay(d.date, lang, "tiny")}
           </span>
         ))}
@@ -86,25 +91,25 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
 }
 
 /** Horizontal bars with the label on the left and the value on the right. */
-function HBars({ rows }: { rows: { key: string; label: string; value: number }[] }) {
+function HBars({ rows, color }: { rows: { key: string; label: string; value: number }[]; color: string }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col">
       {rows.map((r, i) => (
-        <li key={r.key} className="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-2 text-sm">
-          <span className="truncate text-muted" title={r.label}>
+        <li key={r.key} className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_44px] items-center gap-2.5 py-[5px] text-[13px]">
+          <span className="truncate text-text" title={r.label}>
             {r.label}
           </span>
-          <span className="h-2 overflow-hidden rounded-full bg-bg">
+          <span className="h-2 overflow-hidden rounded-full bg-raised">
             <motion.span
               className="block h-full origin-left rounded-full"
-              style={{ width: `${(r.value / max) * 100}%`, background: BAR, opacity: r.value ? 0.85 : 0 }}
+              style={{ width: `${(r.value / max) * 100}%`, background: color, opacity: r.value ? 1 : 0 }}
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: 0.4, ease: EASE, delay: i * 0.04 }}
             />
           </span>
-          <span className="text-right font-mono text-text">{r.value}</span>
+          <span className="num text-right text-text">{r.value}</span>
         </li>
       ))}
     </ul>
@@ -116,10 +121,10 @@ export function FiresByAreaChart({ data }: { data: AdminOverview["fires_by_area"
   const top = data.slice(0, 7);
   const rest = data.slice(7).reduce((n, r) => n + r.fires, 0);
   const rows = top.map((r) => ({ key: r.area ?? "_none", label: r.area ?? t(A.noArea), value: r.fires }));
-  if (rest) rows.push({ key: "_other", label: t({ km: "ផ្សេងទៀត", en: "Other areas" }), value: rest });
+  if (rest) rows.push({ key: "_other", label: t(A.otherAreas), value: rest });
   return (
     <ChartFrame title={t(A.firesByArea)} sub={t(A.last7)}>
-      <HBars rows={rows} />
+      <HBars rows={rows} color={SECONDARY} />
     </ChartFrame>
   );
 }
@@ -128,7 +133,7 @@ export function StatusChart({ data }: { data: AdminOverview["incidents_by_status
   const { t } = usePrefs();
   return (
     <ChartFrame title={t(A.byStatus)} sub={t(A.last7)}>
-      <HBars rows={data.map((r) => ({ key: r.status, label: t(statusLabel(r.status)), value: r.count }))} />
+      <HBars rows={data.map((r) => ({ key: r.status, label: t(statusLabel(r.status)), value: r.count }))} color={ACCENT} />
     </ChartFrame>
   );
 }
@@ -141,9 +146,9 @@ export function OverviewCharts({ data }: { data: AdminOverview | null }) {
   const byArea = data.fires_by_area.length ? data.fires_by_area : null;
   const byStatus = data.incidents_by_status.some((s) => s.count > 0) ? data.incidents_by_status : null;
   const charts = [perDay, byArea, byStatus].filter(Boolean).length;
-  if (!charts) return <p className="px-4 py-6 text-sm text-muted">{t(A.chartsHidden)}</p>;
+  if (!charts) return <p className="mt-4 text-sm text-muted">{t(A.chartsHidden)}</p>;
   return (
-    <div className={`grid border-t border-edge ${charts === 3 ? "lg:grid-cols-3" : charts === 2 ? "md:grid-cols-2" : ""}`}>
+    <div className="fade-up mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
       {perDay && <FiresPerDayChart data={perDay} />}
       {byArea && <FiresByAreaChart data={byArea} />}
       {byStatus && <StatusChart data={byStatus} />}

@@ -1,6 +1,30 @@
 "use client";
 
-import { Bot, Loader2, MessageSquareWarning, Newspaper, Send, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Ban,
+  Bot,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Clock3,
+  ExternalLink,
+  Flame,
+  Inbox,
+  KeyRound,
+  Loader2,
+  MapPin,
+  Megaphone,
+  MessageSquareText,
+  MessageSquareWarning,
+  Newspaper,
+  Send,
+  TriangleAlert,
+  Users,
+  Webhook,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   approveAlert,
@@ -20,7 +44,9 @@ import {
 } from "@/lib/api";
 import { formatDay, usePrefs } from "@/lib/prefs";
 import { cambodiaTime } from "@/lib/time";
-import { RiskBadge } from "@/components/ui/Risk";
+import { PriorityBadge, ScoreBadge } from "@/components/admin/IncidentBadges";
+import { BTN_PRIMARY, btn } from "@/components/admin/PageHeader";
+import { Banner, Card, CardHeader, Chip, EmptyState, Segmented, StatCard, TABLE, TD, TH, THEAD, TR, type ChipVariant } from "@/components/admin/ui";
 
 const T = {
   title: { km: "ការប្រកាស និង Bot Telegram", en: "Telegram broadcasts & news bot" },
@@ -62,14 +88,45 @@ const T = {
   botConfig: { km: "ស្ថានភាពការកំណត់", en: "Configuration status" },
   configured: { km: "បានកំណត់", en: "Configured" },
   missing: { km: "មិនទាន់កំណត់", en: "Not configured" },
+  stepDraft: { km: "បង្កើតសេចក្តីព្រាង", en: "Draft" },
+  stepApprove: { km: "ពិនិត្យ និងអនុម័ត", en: "Preview & approve" },
+  stepSend: { km: "ផ្ញើទៅ Telegram", en: "Send to Telegram" },
+  howTitle: { km: "របៀបដំណើរការ", en: "How it works" },
+  setup: { km: "ការកំណត់ Telegram", en: "Telegram setup" },
+  all: { km: "ទាំងអស់", en: "All" },
+  priority: { km: "អាទិភាព", en: "Priority" },
+  place: { km: "ទីតាំង", en: "Place" },
+  chance: { km: "ឱកាសភ្លើងថ្ងៃស្អែក", en: "Chance of fire" },
+  time: { km: "ម៉ោង", en: "Time" },
+  actions: { km: "សកម្មភាព", en: "Actions" },
+  defaultChannel: { km: "ប្រើឆានែលលំនាំដើម", en: "Using default channel" },
+  numericId: { km: "ត្រូវការ chat ID ជាលេខ មិនមែនតំណ invite", en: "Numeric chat ID required, not an invite link" },
 };
 
-const STATUS_LABEL: Record<AlertStatus, { km: string; en: string; color: string }> = {
-  draft: { km: "សេចក្តីព្រាង", en: "Draft", color: "#A3ADBA" },
-  approved: { km: "បានអនុម័ត", en: "Approved", color: "#FB923C" },
-  sent: { km: "បានផ្ញើ", en: "Sent", color: "#7DD3FC" },
-  failed: { km: "បរាជ័យ", en: "Failed", color: "#EF4444" },
-  discarded: { km: "បានបោះបង់", en: "Discarded", color: "#6B7686" },
+function ConfigCard({ Icon, name, ok, okText, badText, note }: { Icon: LucideIcon; name: string; ok: boolean | null; okText: string; badText: string; note?: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-edge p-3">
+      <span aria-hidden className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-raised text-muted">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-mono text-xs text-text" title={name}>{name}</p>
+        <p className={`mt-0.5 inline-flex items-center gap-1.5 text-[13px] ${ok ? "text-accent" : ok === null ? "text-muted" : "text-warn"}`}>
+          {ok === null ? "…" : ok ? <CircleCheck aria-hidden className="h-3.5 w-3.5" /> : <CircleAlert aria-hidden className="h-3.5 w-3.5" />}
+          {ok === null ? "" : ok ? okText : badText}
+        </p>
+        {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
+      </div>
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<AlertStatus, { km: string; en: string; variant: ChipVariant }> = {
+  draft: { km: "សេចក្តីព្រាង", en: "Draft", variant: "new" },
+  approved: { km: "បានអនុម័ត", en: "Approved", variant: "team" },
+  sent: { km: "បានផ្ញើ", en: "Sent", variant: "sent" },
+  failed: { km: "បរាជ័យ", en: "Failed", variant: "bad" },
+  discarded: { km: "បានបោះបង់", en: "Discarded", variant: "closed" },
 };
 
 const KIND_LABEL: Record<string, { km: string; en: string }> = {
@@ -124,242 +181,289 @@ export default function AlertsPanel() {
   const activeIncidents = new Set(
     alerts.filter((a) => ACTIVE.includes(a.status) && a.incident_id !== null && (a.kind ?? "incident") === "incident").map((a) => a.incident_id),
   );
-  const small = "surface inline-flex min-h-10 items-center gap-1.5 rounded-[12px] border border-edge px-3 text-[14px] text-text disabled:opacity-50";
   const spin = (key: string) => busy === key && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />;
+  const [filter, setFilter] = useState<AlertStatus | "">("");
+  const counts = alerts.reduce<Record<string, number>>((m, a) => ({ ...m, [a.status]: (m[a.status] ?? 0) + 1 }), {});
+  const shownAlerts = filter ? alerts.filter((a) => a.status === filter) : alerts;
+  const steps = [T.stepDraft, T.stepApprove, T.stepSend];
+  const icon = "h-4 w-4";
 
   return (
-    <section className="pt-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[22px] font-semibold text-text">{t(T.title)}</h2>
-          <p className="mt-1 text-[14px] text-muted">{t(T.howItWorks)}</p>
+    <section className="fade-up flex flex-col gap-4">
+      {/* How it works + daily bulletin */}
+      <Card className="flex flex-wrap items-center gap-4 p-5">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-text">{t(T.title)}</h2>
+          <ol className="mt-2.5 flex flex-wrap items-center gap-2" aria-label={t(T.howTitle)}>
+            {steps.map((s, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-edge py-1 pl-1 pr-3 text-[13px] text-text">
+                  <span aria-hidden className="num grid h-[22px] w-[22px] place-items-center rounded-full bg-accent text-xs text-on-accent">
+                    {i + 1}
+                  </span>
+                  {t(s)}
+                </span>
+                {i < steps.length - 1 && <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />}
+              </li>
+            ))}
+          </ol>
+          <p className="sr-only">{t(T.howItWorks)}</p>
         </div>
-        <button
-          type="button"
-          disabled={!!busy}
-          onClick={() => act("daily", () => draftDailyBulletin())}
-          className="surface inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[14px] font-medium text-accent hover:border-accent disabled:opacity-50"
-        >
-          {spin("daily") || <Newspaper aria-hidden className="h-4 w-4" />}
+        <button type="button" disabled={!!busy} onClick={() => act("daily", () => draftDailyBulletin())} className={`${BTN_PRIMARY} sm:ml-auto`}>
+          {spin("daily") || <Newspaper aria-hidden className="h-[18px] w-[18px]" />}
           {t(T.draftDaily)}
         </button>
+      </Card>
+
+      {/* Stats + config */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <StatCard label={t(T.subscribers)} value={botStatus ? botStatus.subscriber_count.toLocaleString("en-US") : "—"} icon={Users} tone="green" />
+          <StatCard
+            label="Bot"
+            icon={Bot}
+            tone="teal"
+            value={
+              botStatus?.bot_url ? (
+                <a href={botStatus.bot_url} target="_blank" rel="noreferrer" lang="en" className="inline-flex items-center gap-1 font-sans text-sm font-semibold text-text underline-offset-2 hover:underline">
+                  @{botStatus.bot_username} <ExternalLink aria-hidden className="h-3.5 w-3.5 text-muted" />
+                </a>
+              ) : (
+                <span className="font-sans text-sm font-semibold">{t(T.missing)}</span>
+              )
+            }
+          />
+        </div>
+
+        <Card className="p-5">
+          <div className="mb-3 flex items-center gap-2.5">
+            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-[9px] bg-raised text-accent">
+              <KeyRound className="h-[18px] w-[18px]" />
+            </span>
+            <h2 className="text-base font-semibold text-text">{t(T.setup)}</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <ConfigCard Icon={KeyRound} name="TELEGRAM_BOT_TOKEN" ok={botStatus && botStatus.bot_token_configured} okText={t(T.configured)} badText={t(T.missing)} />
+            <ConfigCard Icon={Megaphone} name="TELEGRAM_CHANNEL_ID" ok={botStatus && botStatus.channel_id_configured} okText={t(T.configured)} badText={t(T.missing)} />
+            <ConfigCard Icon={Users} name="TELEGRAM_ALERT_CHAT_ID" ok={botStatus && botStatus.alert_group_override_configured} okText={t(T.configured)} badText={t(T.defaultChannel)} note={t(T.numericId)} />
+            <ConfigCard Icon={Webhook} name="TELEGRAM_WEBHOOK_SECRET" ok={botStatus && botStatus.webhook_secret_configured} okText={t(T.configured)} badText={t(T.missing)} />
+          </div>
+        </Card>
       </div>
 
-      {/* Config status */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="text-[13px] text-muted">TELEGRAM_BOT_TOKEN</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.bot_token_configured ? "text-success" : "text-muted"}`}>
-            {botStatus === null ? "…" : botStatus.bot_token_configured ? t(T.configured) : t(T.missing)}
-          </p>
-        </div>
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="text-[13px] text-muted">TELEGRAM_CHANNEL_ID</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.channel_id_configured ? "text-success" : "text-muted"}`}>
-            {botStatus === null ? "…" : botStatus.channel_id_configured ? t(T.configured) : t(T.missing)}
-          </p>
-        </div>
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="text-[13px] text-muted">TELEGRAM_ALERT_CHAT_ID</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.alert_group_override_configured ? "text-success" : "text-muted"}`}>
-            {botStatus === null ? "…" : botStatus.alert_group_override_configured ? t(T.configured) : (lang === "km" ? "ប្រើឆានែលលំនាំដើម" : "Using default channel")}
-          </p>
-          <p className="mt-1 text-[13px] text-muted">{lang === "km" ? "ត្រូវការ chat ID ជាលេខ មិនមែនតំណ invite" : "Numeric chat ID required, not an invite link"}</p>
-        </div>
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="text-[13px] text-muted">TELEGRAM_WEBHOOK_SECRET</p>
-          <p className={`mt-1 text-[15px] font-medium ${botStatus?.webhook_secret_configured ? "text-success" : "text-muted"}`}>
-            {botStatus === null ? "…" : botStatus.webhook_secret_configured ? t(T.configured) : t(T.missing)}
-          </p>
-        </div>
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="flex items-center gap-1.5 text-[13px] text-muted"><Users aria-hidden className="h-3.5 w-3.5" /> {t(T.subscribers)}</p>
-          <p className="num mt-1 text-[22px] font-semibold text-text">
-            {botStatus ? botStatus.subscriber_count.toLocaleString("en-US") : "—"}
-          </p>
-        </div>
-        <div className="rounded-[12px] border border-edge bg-panel p-3.5">
-          <p className="flex items-center gap-1.5 text-[13px] text-muted"><Bot aria-hidden className="h-3.5 w-3.5" /> Bot</p>
-          <p className="mt-1 truncate text-[15px] text-text" lang="en">
-            {botStatus?.bot_url ? (
-              <a href={botStatus.bot_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                @{botStatus.bot_username}
-              </a>
-            ) : (
-              <span className="text-muted">{t(T.missing)}</span>
-            )}
-          </p>
-        </div>
-      </div>
-
-      {telegramReady === false && (
-        <p role="alert" className="mt-3 rounded-[12px] border border-edge bg-panel px-4 py-2.5 text-[14px] text-text">
-          {t(T.notConfigured)}
-        </p>
-      )}
+      {telegramReady === false && <Banner>{t(T.notConfigured)}</Banner>}
       {error && (
-        <p role="alert" className="mt-3 rounded-[12px] border border-edge bg-panel px-4 py-2.5 text-[14px] text-fire-critical">
+        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {t(T.error)}: {error}
         </p>
       )}
 
       {/* Priority fires to draft incident alerts or urgent bulletins */}
-      <h3 className="mt-6 text-[16px] font-semibold text-text">
-        {t(T.topFires)}
-        {day && <span className="ml-2 font-normal text-muted">· {formatDay(day, lang, "long")}</span>}
-      </h3>
-      {fires.length === 0 ? (
-        <p className="mt-2 text-[14px] text-muted">{t(T.noFires)}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-edge rounded-[12px] border border-edge bg-panel">
-          {fires.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-              <span className="num text-text">#{f.priority_rank}</span>
-              <RiskBadge level={f.risk_level} />
-              <span className="min-w-0 flex-1 text-[15px] text-text">
-                {f.protected_area_name ?? t(T.outside)}
-                <span className="text-[13px] text-muted">
-                  {" "}
-                  · {f.detection_count} {t(T.detections)} · {f.local_time}
-                </span>
-              </span>
-              <button
-                type="button"
-                className={small}
-                disabled={!!busy || activeIncidents.has(f.id)}
-                onClick={() => act(`draft-${f.id}`, () => draftAlert(f.id))}
-              >
-                {spin(`draft-${f.id}`)}
-                {activeIncidents.has(f.id) ? t(T.hasAlert) : t(T.draft)}
-              </button>
-              {f.risk_level === "CRITICAL" && (
-                <button
-                  type="button"
-                  className={small}
-                  disabled={!!busy}
-                  onClick={() => act(`urgent-${f.id}`, () => draftUrgentBulletin(f.id))}
-                >
-                  {spin(`urgent-${f.id}`)}
-                  {t(T.draftUrgent)}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <Card className="overflow-hidden">
+        <CardHeader
+          icon={Flame}
+          iconClass="bg-warn-soft text-fire"
+          title={t(T.topFires)}
+          right={day && <Chip variant="closed">{formatDay(day, lang, "long")}</Chip>}
+        />
+        {fires.length === 0 ? (
+          <EmptyState icon={Flame} title={t(T.noFires)} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className={`${TABLE} min-w-[820px]`}>
+              <thead className={THEAD}>
+                <tr>
+                  <th scope="col" className={`${TH} w-12`}>#</th>
+                  <th scope="col" className={TH}>{t(T.place)}</th>
+                  <th scope="col" className={TH}>{t(T.chance)}</th>
+                  <th scope="col" className={TH}>{t(T.priority)}</th>
+                  <th scope="col" className={TH}>{t(T.time)}</th>
+                  <th scope="col" className={`${TH} text-right`}>{t(T.actions)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fires.map((f) => {
+                  const has = activeIncidents.has(f.id);
+                  return (
+                    <tr key={f.id} className={TR}>
+                      <td className={`${TD} num`}>{f.priority_rank}</td>
+                      <td className={TD}>
+                        <span className="flex items-center gap-1.5">
+                          <MapPin aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
+                          <span>
+                            {f.protected_area_name ?? <span className="text-muted">{t(T.outside)}</span>}
+                            <span className="block text-xs text-muted">
+                              <span className="num">{f.detection_count}</span> {t(T.detections)}
+                            </span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className={TD}><ScoreBadge level={f.risk_level} score={f.max_score} /></td>
+                      <td className={TD}><PriorityBadge score={f.priority_score} showLabel /></td>
+                      <td className={`${TD} num text-muted`}>{f.local_time.length > 10 ? f.local_time.slice(11, 16) : f.local_time}</td>
+                      <td className={TD}>
+                        <span className="flex items-center justify-end gap-1.5">
+                          {f.risk_level === "CRITICAL" && (
+                            <button type="button" className={btn("danger", "sm")} disabled={!!busy} onClick={() => act(`urgent-${f.id}`, () => draftUrgentBulletin(f.id))}>
+                              {spin(`urgent-${f.id}`) || <Zap aria-hidden className={icon} />}
+                              {t(T.draftUrgent)}
+                            </button>
+                          )}
+                          {has ? (
+                            <Chip variant="new" icon={Check}>{t(T.hasAlert)}</Chip>
+                          ) : (
+                            <button type="button" className={btn("outline", "sm")} disabled={!!busy} onClick={() => act(`draft-${f.id}`, () => draftAlert(f.id))}>
+                              {spin(`draft-${f.id}`) || <Megaphone aria-hidden className={icon} />}
+                              {t(T.draft)}
+                            </button>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       {/* Broadcasts & drafts */}
-      <h3 className="mt-7 text-[16px] font-semibold text-text">{t(T.alerts)}</h3>
-      {alerts.length === 0 ? (
-        <p className="mt-2 text-[14px] text-muted">{t(T.noAlerts)}</p>
-      ) : (
-        <ul className="mt-2 space-y-3">
-          {alerts.map((a) => {
-            const st = STATUS_LABEL[a.status];
-            const kindLabel = KIND_LABEL[a.kind ?? "incident"] ?? KIND_LABEL.incident;
-            return (
-              <li key={a.id} className="rounded-[12px] border border-edge bg-panel p-4">
-                <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                  <span className="rounded-md border px-2 py-0.5 font-medium" style={{ borderColor: `${st.color}66`, color: st.color }}>
-                    {st[lang]}
-                  </span>
-                  <span className="rounded-md border border-edge bg-bg px-2 py-0.5 text-muted">
-                    {t(kindLabel)}
-                  </span>
-                  <span className="text-muted">
-                    #{a.id} {a.incident_id ? `· ${t(T.fire)} ${a.incident_id}` : ""} · {t(T.writer)}: {a.writer}
-                  </span>
-                  {a.sent_at && (
-                    <span className="num text-muted">
-                      · {t(T.sentAt)} {cambodiaTime(a.sent_at, lang)} ICT
-                    </span>
-                  )}
-                </div>
-                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-[8px] border border-edge bg-bg p-3 font-sans text-[14px] leading-relaxed text-text">
-                  {a.message_text}
-                </pre>
-                {a.error && (
-                  <p className="mt-2 text-[14px] text-fire-critical">
-                    {t(T.error)}: {a.error}
-                  </p>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(a.status === "draft" || a.status === "failed") && (
-                    <button type="button" className={small} disabled={!!busy} onClick={() => act(`approve-${a.id}`, () => approveAlert(a.id))}>
-                      {spin(`approve-${a.id}`)}
-                      {t(T.approve)}
-                    </button>
-                  )}
-                  {a.status === "approved" && (
-                    <button
-                      type="button"
-                      className={`${small} border-accent bg-accent font-medium text-bg`}
-                      disabled={!!busy || telegramReady === false}
-                      onClick={() => {
-                        if (window.confirm(t(T.confirmSend))) act(`send-${a.id}`, () => sendAlert(a.id));
-                      }}
-                    >
-                      {spin(`send-${a.id}`) || <Send aria-hidden className="h-4 w-4" />}
-                      {t(T.send)}
-                    </button>
-                  )}
-                  {a.status !== "sent" && a.status !== "discarded" && (
-                    <button type="button" className={small} disabled={!!busy} onClick={() => act(`discard-${a.id}`, () => discardAlert(a.id))}>
-                      {spin(`discard-${a.id}`)}
-                      {t(T.discard)}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <Card>
+        <CardHeader icon={Megaphone} title={t(T.alerts)} right={<Chip variant="closed"><span className="num">{alerts.length}</span></Chip>} />
+        <div className="p-5">
+          <Segmented<AlertStatus | "">
+            label={t(T.alerts)}
+            value={filter}
+            onChange={setFilter}
+            options={(["", "draft", "approved", "sent", "failed", "discarded"] as const).map((k) => ({
+              value: k,
+              label: k ? STATUS_LABEL[k][lang] : t(T.all),
+              count: k ? counts[k] ?? 0 : alerts.length,
+            }))}
+          />
+          {shownAlerts.length === 0 ? (
+            <EmptyState icon={Inbox} title={t(T.noAlerts)} />
+          ) : (
+            <ul className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {shownAlerts.map((a) => {
+                const st = STATUS_LABEL[a.status];
+                const kindLabel = KIND_LABEL[a.kind ?? "incident"] ?? KIND_LABEL.incident;
+                const KindIcon = a.kind === "daily" ? Newspaper : a.kind === "urgent" ? Zap : Flame;
+                return (
+                  <li key={a.id} className="flex flex-col rounded-xl border border-l-[3px] border-edge border-l-accent p-3.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Chip variant={st.variant}>{st[lang]}</Chip>
+                      <Chip variant="none" icon={KindIcon}>{t(kindLabel)}</Chip>
+                      <span className="num ml-auto text-xs text-muted">#{a.id}</span>
+                    </div>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                      {a.incident_id && (
+                        <span className="inline-flex items-center gap-1"><Flame aria-hidden className="h-3.5 w-3.5" /> {t(T.fire)} <span className="num">{a.incident_id}</span></span>
+                      )}
+                      <span>{t(T.writer)}: {a.writer}</span>
+                      <span className="num">{cambodiaTime(a.created_at, lang)} ICT</span>
+                      {a.sent_at && (
+                        <span className="inline-flex items-center gap-1 text-accent"><Send aria-hidden className="h-3.5 w-3.5" /> {t(T.sentAt)} <span className="num">{cambodiaTime(a.sent_at, lang)} ICT</span></span>
+                      )}
+                    </p>
+                    <pre className="scroll-quiet mt-2.5 max-h-52 overflow-auto whitespace-pre-wrap rounded-xl bg-raised px-3.5 py-3 font-sans text-[13px] leading-relaxed text-text">
+                      {a.message_text}
+                    </pre>
+                    {a.error && (
+                      <p className="mt-2 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+                        <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                        {t(T.error)}: {a.error}
+                      </p>
+                    )}
+                    {(a.status === "draft" || a.status === "failed" || a.status === "approved") && (
+                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                        <button type="button" className={btn("danger", "sm")} disabled={!!busy} onClick={() => act(`discard-${a.id}`, () => discardAlert(a.id))}>
+                          {spin(`discard-${a.id}`) || <Ban aria-hidden className={icon} />}
+                          {t(T.discard)}
+                        </button>
+                        {(a.status === "draft" || a.status === "failed") && (
+                          <button type="button" className={btn("primary", "sm")} disabled={!!busy} onClick={() => act(`approve-${a.id}`, () => approveAlert(a.id))}>
+                            {spin(`approve-${a.id}`) || <Check aria-hidden className={icon} />}
+                            {t(T.approve)}
+                          </button>
+                        )}
+                        {a.status === "approved" && (
+                          <button
+                            type="button"
+                            className={btn("primary", "sm")}
+                            disabled={!!busy || telegramReady === false}
+                            onClick={() => {
+                              if (window.confirm(t(T.confirmSend))) act(`send-${a.id}`, () => sendAlert(a.id));
+                            }}
+                          >
+                            {spin(`send-${a.id}`) || <Send aria-hidden className={icon} />}
+                            {t(T.send)}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Card>
 
       {/* Bot Q&A monitoring (no personal data) */}
-      <h3 className="mt-8 text-[16px] font-semibold text-text">{t(T.botSection)}</h3>
-      <div className="mt-3 grid gap-5 lg:grid-cols-2">
-        <div className="rounded-[12px] border border-edge bg-panel p-4">
-          <h4 className="text-[14px] font-semibold text-text">{t(T.recentQ)}</h4>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-text">
+            <MessageSquareText aria-hidden className="h-[18px] w-[18px] text-accent" /> {t(T.recentQ)}
+          </h2>
           {!botStatus || botStatus.recent_questions.length === 0 ? (
-            <p className="mt-3 text-[14px] text-muted">{t(T.noQuestions)}</p>
+            <p className="mt-2 text-[13px] text-muted">{t(T.noQuestions)}</p>
           ) : (
-            <ul className="mt-3 divide-y divide-edge text-[13px]">
+            <ul className="mt-3 flex flex-col gap-2">
               {botStatus.recent_questions.map((q) => (
-                <li key={q.id} className="py-2">
-                  <div className="flex items-center justify-between gap-2 text-muted">
-                    <span className="num">{cambodiaTime(q.created_at, lang)} ICT · {q.language.toUpperCase()}</span>
+                <li key={q.id} className="rounded-xl border border-edge px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock3 aria-hidden className="h-3.5 w-3.5" />
+                      <span className="num">{cambodiaTime(q.created_at, lang)} ICT</span>
+                      <Chip variant="closed">{q.language.toUpperCase()}</Chip>
+                    </span>
                     <span>{q.writer} · {q.status}</span>
                   </div>
-                  <p className="mt-0.5 text-[14px] text-text">{q.question_text}</p>
+                  <p className="mt-1 text-sm text-text">{q.question_text}</p>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Card>
 
-        <div className="rounded-[12px] border border-edge bg-panel p-4">
-          <h4 className="flex items-center gap-1.5 text-[14px] font-semibold text-text">
-            <MessageSquareWarning aria-hidden className="h-4 w-4 text-fire-medium" />
-            {t(T.failedQ)}
-          </h4>
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-text">
+            <MessageSquareWarning aria-hidden className="h-[18px] w-[18px] text-accent" /> {t(T.failedQ)}
+          </h2>
           {!botStatus || botStatus.failed_replies.length === 0 ? (
-            <p className="mt-3 text-[14px] text-muted">{t(T.noFailed)}</p>
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-accent">
+              <CircleCheck aria-hidden className="h-4 w-4" /> {t(T.noFailed)}
+            </p>
           ) : (
-            <ul className="mt-3 divide-y divide-edge text-[13px]">
+            <ul className="mt-3 flex flex-col gap-2">
               {botStatus.failed_replies.map((q) => (
-                <li key={q.id} className="py-2">
-                  <div className="flex items-center justify-between gap-2 text-muted">
-                    <span className="num">{cambodiaTime(q.created_at, lang)} ICT</span>
-                    <span className="text-fire-medium">{q.status}</span>
+                <li key={q.id} className="rounded-xl border border-warn/30 bg-warn-soft px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock3 aria-hidden className="h-3.5 w-3.5" />
+                      <span className="num">{cambodiaTime(q.created_at, lang)} ICT</span>
+                    </span>
+                    <Chip variant="warn">{q.status}</Chip>
                   </div>
-                  <p className="mt-0.5 text-[14px] text-text">{q.question_text}</p>
-                  {q.error_reason && <p className="text-[12px] text-faint">{q.error_reason}</p>}
+                  <p className="mt-1 text-sm text-text">{q.question_text}</p>
+                  {q.error_reason && <p className="mt-1 text-xs text-muted">{q.error_reason}</p>}
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </div>
     </section>
   );
