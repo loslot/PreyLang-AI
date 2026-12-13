@@ -87,16 +87,16 @@ export function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className={`${CARD} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-[18px] ${className}`}>
+    <div className={`${CARD} relative overflow-hidden px-4 py-3 sm:px-5 sm:py-3.5 ${className}`}>
       <p className="relative truncate text-[13px] text-muted">{label}</p>
       {loading ? (
-        <span className="mt-2 block h-9 w-20 animate-pulse rounded-lg bg-raised" />
+        <span className="mt-1.5 block h-7 w-16 animate-pulse rounded-lg bg-raised" />
       ) : (
-        <p className={`num relative mt-1 truncate text-[26px] font-bold leading-tight sm:text-[34px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+        <p className={`num relative mt-0.5 truncate text-[22px] font-bold leading-tight sm:text-[26px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
       )}
       {sub && <p className="relative mt-0.5 truncate text-xs text-muted">{sub}</p>}
       {Icon && (
-        <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-14 w-14 -translate-y-1/2 text-accent opacity-[0.12] sm:block" strokeWidth={1.4} />
+        <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.12] sm:block" strokeWidth={1.4} />
       )}
     </div>
   );
