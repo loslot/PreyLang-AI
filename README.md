@@ -128,7 +128,7 @@ Use two PowerShell windows (and keep Docker Desktop running).
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --port 8002
+uvicorn app.main:app --reload --port 8005
 ```
 
 **Window 2, frontend** (http://localhost:3000):
