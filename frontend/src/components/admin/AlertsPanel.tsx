@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   Ban,
   Bot,
   Check,
@@ -202,7 +203,7 @@ export default function AlertsPanel() {
                   </span>
                   {t(s)}
                 </span>
-                {i < steps.length - 1 && <span aria-hidden className="h-px w-5 bg-edge" />}
+                {i < steps.length - 1 && <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />}
               </li>
             ))}
           </ol>
