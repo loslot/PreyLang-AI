@@ -75,7 +75,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
               <th scope="col" className={TH}>{t(A.place)}</th>
               <th scope="col" className={TH}>{t(A.sanctuary)}</th>
               <th scope="col" className={TH}>{t(S.chanceTomorrow)}</th>
-              <th scope="col" className={TH}>{t(S.priority)}</th>
+              <th scope="col" className={`${TH} text-center`}>{t(S.priority)}</th>
               <th scope="col" className={TH}>{t(S.localTime)}</th>
               <th scope="col" className={`${TH} text-center`}>{t(A.teams)}</th>
               <th scope="col" className={TH}>{t(A.status)}</th>
@@ -126,7 +126,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                     <td className={TD}>
                       <ScoreBadge level={i.risk_level} score={i.max_score} />
                     </td>
-                    <td className={TD}>
+                    <td className={`${TD} text-center`}>
                       <PriorityBadge score={i.priority_score} showLabel />
                     </td>
                     <td className={TD}>
