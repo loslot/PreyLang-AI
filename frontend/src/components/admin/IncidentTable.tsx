@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock3, MapPin, MoreHorizontal, CircleUserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, MapPin, Users } from "lucide-react";
 import type { Incident } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
 import type { District } from "@/lib/places";
@@ -8,6 +8,8 @@ import { usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { placeName } from "@/components/manager/GoHereFirst";
 import { KEEP_DRAWER_OPEN } from "./IncidentDrawer";
+import { btn } from "./PageHeader";
+import { Chip, TABLE, TD, TH, THEAD, TR, TableSkeleton } from "./ui";
 import { PriorityBadge, ScoreBadge, StatusBadge } from "./IncidentBadges";
 
 type T = ReturnType<typeof usePrefs>["t"];
@@ -47,8 +49,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
   const { t } = usePrefs();
   const keep = { [KEEP_DRAWER_OPEN]: "" };
 
-  const th = "whitespace-nowrap px-4 py-4 text-[15px] font-semibold text-text";
-  const action = (i: Incident, sel = false) => (
+  const action = (i: Incident) => (
     <button
       type="button"
       {...keep}
@@ -57,11 +58,9 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
         onSelect(i.id);
       }}
       aria-label={`${t(A.openDetails)}: ${placeName(i, t)}`}
-      className={`surface grid h-8 w-10 place-items-center rounded-lg transition-colors ${
-        sel ? "bg-accent/15 text-accent" : "bg-raised/70 text-text hover:bg-accent/10 hover:text-accent"
-      }`}
+      className={btn("default", "sm")}
     >
-      <MoreHorizontal aria-hidden className="h-5 w-5" />
+      <ChevronRight aria-hidden className="h-4 w-4" />
     </button>
   );
 
@@ -69,34 +68,28 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
     <>
       {/* Tablet and desktop: table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[980px] text-left text-sm">
-          <thead className="bg-raised/40">
-            <tr className="border-b border-edge">
-              <th scope="col" className={`${th} w-12`}>#</th>
-              <th scope="col" className={th}>{t(A.place)}</th>
-              <th scope="col" className={th}>{t(A.sanctuary)}</th>
-              <th scope="col" className={`${th} text-center`}>{t(S.chanceTomorrow)}</th>
-              <th scope="col" className={`${th} text-center`}>{t(S.priority)}</th>
-              <th scope="col" className={th}>{t(S.localTime)}</th>
-              <th scope="col" className={th}>{t(A.teams)}</th>
-              <th scope="col" className={th}>{t(A.status)}</th>
-              <th scope="col" className={`${th} text-center`}>{t(A.action)}</th>
+        <table className={`${TABLE} min-w-[1000px]`}>
+          <thead className={THEAD}>
+            <tr>
+              <th scope="col" className={`${TH} w-12`}>#</th>
+              <th scope="col" className={TH}>{t(A.place)}</th>
+              <th scope="col" className={TH}>{t(A.sanctuary)}</th>
+              <th scope="col" className={TH}>{t(S.chanceTomorrow)}</th>
+              <th scope="col" className={TH}>{t(S.priority)}</th>
+              <th scope="col" className={TH}>{t(S.localTime)}</th>
+              <th scope="col" className={TH}>{t(A.teams)}</th>
+              <th scope="col" className={TH}>{t(A.status)}</th>
+              <th scope="col" className={TH}>
+                <span className="sr-only">{t(A.action)}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              Array.from({ length: 6 }, (_, k) => (
-                <tr key={k} className="border-b border-edge/60">
-                  {Array.from({ length: COLS }, (_, c) => (
-                    <td key={c} className="px-4 py-4">
-                      <span className="block h-3.5 animate-pulse rounded bg-raised" style={{ width: `${50 + ((k + c) % 4) * 12}%` }} />
-                    </td>
-                  ))}
-                </tr>
-              ))
+              <TableSkeleton rows={6} cols={COLS} />
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={COLS} className="px-4 py-14 text-center">
+                <td colSpan={COLS} className="px-4 py-10 text-center">
                   {empty}
                 </td>
               </tr>
@@ -109,57 +102,53 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                     {...keep}
                     onClick={() => onSelect(i.id)}
                     aria-selected={sel}
-                    className={`group cursor-pointer border-b border-edge/60 transition-colors last:border-0 ${
-                      sel ? "bg-accent/[0.07] shadow-[inset_3px_0_0_var(--color-accent)]" : "even:bg-raised/25 hover:bg-raised/60"
-                    }`}
+                    className={`${TR} cursor-pointer ${sel ? "bg-raised/70 shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}
                   >
-                    <td className="px-4 py-3 text-[15px] font-semibold text-text">{ranked ? i.priority_rank : offset + idx}</td>
-                    <td className="px-4 py-3">
+                    <td className={`${TD} num text-muted`}>{ranked ? i.priority_rank : offset + idx}</td>
+                    <td className={TD}>
                       <button
                         type="button"
                         {...keep}
                         title={placeLine(i, places.get(i.id))}
-                        className="inline-flex items-center gap-2 text-left text-[15px] text-text underline-offset-2 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-left font-medium text-text underline-offset-2 hover:underline"
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelect(i.id);
                         }}
                       >
-                        <MapPin aria-hidden className="h-4 w-4 shrink-0 text-text" fill="currentColor" stroke="var(--color-panel)" />
+                        <MapPin aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
                         {places.get(i.id)?.name ?? placeLine(i, places.get(i.id))}
                       </button>
                     </td>
-                    <td className="max-w-[18rem] px-4 py-3 text-[15px]">
+                    <td className={`${TD} max-w-[18rem]`}>
                       <Sanctuary i={i} t={t} />
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className={TD}>
                       <ScoreBadge level={i.risk_level} score={i.max_score} />
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className={TD}>
                       <PriorityBadge score={i.priority_score} showLabel />
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-2 font-mono text-[15px] text-text">
-                        <Clock3 aria-hidden className="h-4 w-4 text-muted" />
+                    <td className={TD}>
+                      <span className="num inline-flex items-center gap-1.5 text-muted">
+                        <Clock3 aria-hidden className="h-[15px] w-[15px] text-accent" />
                         {hhmm(i)}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-2 text-text">
-                        <CircleUserRound aria-hidden className="h-5 w-5 text-muted" strokeWidth={1.75} />
-                        {i.team_name ? (
-                          <span>{i.team_name}</span>
-                        ) : (
+                    <td className={TD}>
+                      {i.team_name ? (
+                        <Chip variant="team" icon={Users}>{i.team_name}</Chip>
+                      ) : (
+                        <span className="text-muted">
+                          <span aria-hidden>—</span>
                           <span className="sr-only">{t(A.unassigned)}</span>
-                        )}
-                      </span>
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={TD}>
                       <StatusBadge status={i.status} />
                     </td>
-                    <td className="px-4 py-2 text-center">
-                      <span className="inline-flex justify-center">{action(i, sel)}</span>
-                    </td>
+                    <td className={TD}>{action(i)}</td>
                   </tr>
                 );
               })
@@ -196,9 +185,9 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       onSelect(i.id);
                     }
                   }}
-                  className={`flex cursor-pointer gap-3 p-4 transition-colors ${sel ? "bg-accent/10" : "active:bg-raised/60"}`}
+                  className={`flex cursor-pointer gap-3 p-4 transition-colors ${sel ? "bg-raised" : "active:bg-raised/60"}`}
                 >
-                  <span className="mt-0.5 grid h-7 min-w-7 place-items-center rounded-md bg-raised px-1.5 font-mono text-xs font-semibold text-text">
+                  <span className="mt-0.5 grid h-[26px] min-w-[26px] place-items-center rounded-lg bg-raised px-1.5 font-mono text-xs font-bold text-accent">
                     {ranked ? i.priority_rank : offset + idx}
                   </span>
                   <div className="min-w-0 flex-1">

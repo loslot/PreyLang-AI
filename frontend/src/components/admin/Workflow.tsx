@@ -11,8 +11,9 @@ import {
   RotateCcw,
   Send,
   Trash2,
+  CircleCheckBig,
+  UserPlus,
   Users,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -34,6 +35,7 @@ import {
 import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
+import { btn, INPUT, SelectChevron } from "./PageHeader";
 import { StatusBadge } from "./IncidentBadges";
 
 const REPORT_KIND: Record<string, BiLabel> = {
@@ -45,46 +47,32 @@ const REPORT_KIND: Record<string, BiLabel> = {
 
 type Step = { key: string; label: BiLabel; done: boolean };
 
-const BTN = "surface inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
-const PRIMARY = `${BTN} bg-accent text-bg shadow-sm`;
-const SECONDARY = `${BTN} border border-edge bg-panel text-text shadow-sm`;
+const PRIMARY = btn("primary");
+const SECONDARY = btn("default");
 
-/** Five-step progress: vertical in narrow containers (phones), horizontal once there is room. */
+/** Five-step vertical stepper: done = filled accent with a tick, current = accent outline, rest muted. */
 function Stepper({ steps, current }: { steps: Step[]; current: string | null }) {
   const { t } = usePrefs();
   return (
-    <ol className="mt-5 flex flex-col @sm:flex-row">
+    <ol className="mt-2">
       {steps.map((s, i) => {
         const isCurrent = s.key === current;
         const last = i === steps.length - 1;
         return (
-          <li
-            key={s.key}
-            aria-current={isCurrent ? "step" : undefined}
-            className="relative flex items-center gap-3 pb-4 last:pb-0 @sm:flex-1 @sm:flex-col @sm:items-center @sm:gap-2 @sm:pb-0 @sm:text-center"
-          >
+          <li key={s.key} aria-current={isCurrent ? "step" : undefined} className="relative flex gap-3 py-2.5">
             {!last && (
-              <span
-                aria-hidden
-                className={`absolute left-[11px] top-6 h-[calc(100%-24px)] w-0.5 @sm:left-[calc(50%+12px)] @sm:top-[11px] @sm:h-0.5 @sm:w-[calc(100%-24px)] ${
-                  s.done ? "bg-accent" : "bg-edge"
-                }`}
-              />
+              <span aria-hidden className={`absolute bottom-[-8px] left-[13px] top-[40px] w-0.5 ${s.done ? "bg-accent" : "bg-edge"}`} />
             )}
             <span
               aria-hidden
-              className={`relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold transition-colors ${
-                s.done
-                  ? "bg-accent text-bg"
-                  : isCurrent
-                    ? "bg-accent text-bg ring-4 ring-accent/20"
-                    : "border-[3px] border-edge bg-panel"
+              className={`num relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition-colors ${
+                s.done ? "border-accent bg-accent text-on-accent" : isCurrent ? "border-accent bg-panel text-accent" : "border-edge bg-panel text-muted"
               }`}
             >
-              {s.done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : isCurrent ? i + 1 : null}
+              {s.done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
             </span>
-            <span className={`text-[13px] leading-tight ${isCurrent ? "font-semibold text-text" : s.done ? "font-medium text-text" : "text-text/80"}`}>
-              {i + 1}. {t(s.label)}
+            <span className={`pt-[3px] text-sm ${isCurrent ? "font-semibold text-text" : s.done ? "text-text" : "text-muted"}`}>
+              {t(s.label)}
               {s.done && <span className="sr-only"> ({t(A.done)})</span>}
             </span>
           </li>
@@ -96,13 +84,13 @@ function Stepper({ steps, current }: { steps: Step[]; current: string | null }) 
 
 function Card({ Icon, title, done, children }: { Icon: LucideIcon; title: string; done?: boolean; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-edge bg-raised/40 p-4">
+    <div className="rounded-[14px] border border-edge bg-panel p-4">
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-panel text-accent shadow-sm">
+        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-raised text-accent">
           <Icon className="h-4 w-4" />
         </span>
         <h4 className="flex-1 text-sm font-semibold text-text">{title}</h4>
-        {done && <Check aria-hidden className="h-4 w-4 text-success" strokeWidth={3} />}
+        {done && <Check aria-hidden className="h-4 w-4 text-accent" strokeWidth={3} />}
       </div>
       <div className="mt-3">{children}</div>
     </div>
@@ -178,27 +166,92 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   const canDraft = !latest || latest.status === "discarded" || latest.status === "failed";
 
   return (
-    <section className="@container mt-6" aria-label={t(A.workflow)}>
+    <section className="mt-5" aria-label={t(A.workflow)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-bold text-text">
-          <Zap aria-hidden className="h-5 w-5 text-accent" fill="currentColor" />
-          {t(A.workflow)}
-        </h3>
+        <h3 className="text-base font-semibold text-text">{t(A.workflow)}</h3>
         <span className="flex items-center gap-2 text-xs text-muted">
           <span className="sr-only">{t(A.currentStatus)}</span>
-          <StatusBadge status={d.status} className="uppercase tracking-wide" />
+          <StatusBadge status={d.status} />
         </span>
       </div>
 
       <Stepper steps={steps} current={d.status === "closed" ? null : current} />
 
+      {/* One full-width button for the next step */}
+      {detail && (
+        <div className="mt-4">
+          {d.status === "closed" ? (
+            <button type="button" className={`${SECONDARY} w-full`} disabled={!!busy} onClick={() => act("reopen", () => setIncidentStatus(d.id, "new"))}>
+              {spin("reopen") || <RotateCcw aria-hidden className="h-4 w-4" />} {t(A.reopen)}
+            </button>
+          ) : current === "assign" ? (
+            teams && teams.length > 0 ? (
+              <div className="flex flex-col gap-2.5">
+                <label className="sr-only" htmlFor={`next-team-${d.id}`}>
+                  {t(A.chooseTeam)}
+                </label>
+                <span className="relative block">
+                  <select id={`next-team-${d.id}`} value={teamId} onChange={(e) => setTeamId(e.target.value)} className={`${INPUT} appearance-none pr-10`}>
+                    <option value="">{t(A.chooseTeam)}</option>
+                    {teams.map((tm) => (
+                      <option key={tm.id} value={tm.id}>
+                        {tm.name}
+                      </option>
+                    ))}
+                  </select>
+                  <SelectChevron />
+                </span>
+                <button type="button" className={`${PRIMARY} w-full`} disabled={!teamId || !!busy} onClick={() => act("assign", () => assignTeam(d.id, Number(teamId)))}>
+                  {spin("assign") || <UserPlus aria-hidden className="h-4 w-4" />} {t(A.stepAssign)}
+                </button>
+              </div>
+            ) : (
+              <Link href="/admin/teams" className={`${SECONDARY} w-full`}>
+                <Users aria-hidden className="h-4 w-4" /> {t(A.manageTeams)}
+              </Link>
+            )
+          ) : current === "approve" ? (
+            canDraft ? (
+              <button type="button" className={`${PRIMARY} w-full`} disabled={!!busy} onClick={() => act("draft", () => draftAlert(d.id))}>
+                {spin("draft") || <FilePenLine aria-hidden className="h-4 w-4" />} {latest ? t(A.redraft) : t(A.draftAlert)}
+              </button>
+            ) : latest?.status === "draft" ? (
+              <button type="button" className={`${PRIMARY} w-full`} disabled={!!busy} onClick={() => act("approve", () => approveAlert(latest.id))}>
+                {spin("approve") || <Check aria-hidden className="h-4 w-4" />} {t(A.stepApprove)}
+              </button>
+            ) : null
+          ) : current === "send" && latest?.status === "approved" ? (
+            <button
+              type="button"
+              className={`${PRIMARY} w-full`}
+              disabled={!!busy}
+              onClick={() => window.confirm(t(A.confirmSend)) && act("send", () => sendAlert(latest.id))}
+            >
+              {spin("send") || <Send aria-hidden className="h-4 w-4" />} {t(A.sendTelegram)}
+            </button>
+          ) : current === "review" ? (
+            unreviewed[0] ? (
+              <button type="button" className={`${PRIMARY} w-full`} disabled={!!busy} onClick={() => act(`rev${unreviewed[0].id}`, () => reviewReport(unreviewed[0].id))}>
+                {spin(`rev${unreviewed[0].id}`) || <ClipboardCheck aria-hidden className="h-4 w-4" />} {t(A.markReviewed)}
+              </button>
+            ) : (
+              <p className="rounded-[10px] bg-raised px-3 py-2.5 text-center text-sm text-muted">{t(A.waitingReport)}</p>
+            )
+          ) : current === "close" && !confirmClose ? (
+            <button type="button" className={`${PRIMARY} w-full`} disabled={!!busy} onClick={() => setConfirmClose(true)}>
+              <CircleCheckBig aria-hidden className="h-4 w-4" /> {t(A.close)}
+            </button>
+          ) : null}
+        </div>
+      )}
+
       {notice && (
-        <p role="status" className="mt-4 rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
+        <p role="status" className="mt-4 rounded-[10px] bg-raised px-3 py-2 text-sm text-accent">
           {notice}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-[#ef4444]/10 px-3 py-2 text-sm text-[#dc2626]">
+        <p role="alert" className="mt-4 rounded-[10px] bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -206,18 +259,13 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
       {!detail ? (
         <div className="mt-4 flex flex-col gap-3" aria-busy="true" aria-label={t(A.loading)}>
           {[0, 1, 2].map((k) => (
-            <div key={k} className="h-24 animate-pulse rounded-xl border border-edge bg-raised/60" />
+            <div key={k} className="h-24 animate-pulse rounded-[14px] border border-edge bg-raised/60" />
           ))}
         </div>
       ) : d.status === "closed" ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge bg-panel p-4 shadow-[var(--shadow-card)]">
-          <p className="flex items-center gap-2 text-sm font-medium text-text">
-            <Check aria-hidden className="h-4 w-4 text-success" strokeWidth={3} /> {t(A.status_closed)}
-          </p>
-          <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => act("reopen", () => setIncidentStatus(d.id, "new"))}>
-            {spin("reopen") || <RotateCcw aria-hidden className="h-4 w-4" />} {t(A.reopen)}
-          </button>
-        </div>
+        <p className="mt-3 flex items-center gap-2 text-sm font-medium text-text">
+          <Check aria-hidden className="h-4 w-4 text-accent" strokeWidth={3} /> {t(A.status_closed)}
+        </p>
       ) : (
         <div className="mt-4 flex flex-col gap-3">
           {/* 1. Team */}
@@ -236,6 +284,8 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                   <Users aria-hidden className="h-4 w-4" /> {t(A.manageTeams)}
                 </Link>
               </div>
+            ) : d.team_id === null ? (
+              <p className="text-sm text-muted">{t(A.unassigned)}</p>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor={`team-${d.id}`}>
@@ -245,7 +295,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                   id={`team-${d.id}`}
                   value={teamId}
                   onChange={(e) => setTeamId(e.target.value)}
-                  className="min-h-10 min-w-0 flex-1 rounded-lg border border-edge bg-panel px-2.5 text-sm text-text"
+                  className="min-h-10 min-w-0 flex-1 rounded-[10px] border border-edge bg-panel px-2.5 text-sm text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 >
                   <option value="">{t(A.chooseTeam)}</option>
                   {teams.map((tm) => (
@@ -295,7 +345,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <pre className="scroll-quiet max-h-44 overflow-auto whitespace-pre-wrap rounded-lg border border-edge bg-bg p-3 font-sans text-[13px] leading-relaxed text-text">
+                <pre className="scroll-quiet max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-raised p-3 font-sans text-[13px] leading-relaxed text-text">
                   {latest.message_text}
                 </pre>
                 <div className="flex flex-wrap items-center gap-2">
@@ -321,7 +371,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                   )}
                   {latest.status === "sent" && (
                     <p className="flex items-center gap-2 text-sm font-medium text-text">
-                      <Check aria-hidden className="h-4 w-4 text-success" strokeWidth={3} /> {t(A.status_alerted)}
+                      <Check aria-hidden className="h-4 w-4 text-accent" strokeWidth={3} /> {t(A.status_alerted)}
                     </p>
                   )}
                   <Link href="/admin/alerts" className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline">
@@ -339,7 +389,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             ) : (
               <ul className="flex flex-col gap-2">
                 {reports.map((r) => (
-                  <li key={r.id} className="flex items-start justify-between gap-2 rounded-lg bg-bg px-3 py-2 text-sm">
+                  <li key={r.id} className="flex items-start justify-between gap-2 rounded-[10px] bg-raised px-3 py-2 text-sm">
                     <span className="min-w-0">
                       <span className="font-medium text-text">{t(REPORT_KIND[r.kind] ?? { km: r.kind, en: r.kind })}</span>
                       {r.note && <span className="block text-muted">{r.note}</span>}
@@ -350,7 +400,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                       )}
                     </span>
                     {r.reviewed_at ? (
-                      <Check aria-label={t(A.done)} className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={3} />
+                      <Check aria-label={t(A.done)} className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={3} />
                     ) : (
                       <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => act(`rev${r.id}`, () => reviewReport(r.id))}>
                         {spin(`rev${r.id}`)} {t(A.markReviewed)}
@@ -363,7 +413,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
 
             <div className="mt-3 border-t border-edge pt-3">
               {confirmClose ? (
-                <div role="alertdialog" aria-label={t(A.close)} className="rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/5 p-3">
+                <div role="alertdialog" aria-label={t(A.close)} className="rounded-[10px] border border-danger/30 bg-danger-soft p-3">
                   <p className="text-sm text-text">{t(A.confirmClose)}</p>
                   <div className="mt-3 flex flex-wrap justify-end gap-2">
                     <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => setConfirmClose(false)} autoFocus>
@@ -371,7 +421,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                     </button>
                     <button
                       type="button"
-                      className={`${BTN} bg-[#dc2626] text-white`}
+                      className={btn("danger")}
                       disabled={!!busy}
                       onClick={() => act("close", () => setIncidentStatus(d.id, "closed")).then(() => setConfirmClose(false))}
                     >
