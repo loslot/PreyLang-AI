@@ -41,6 +41,9 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 10px 28px -18px rgb(0 0 0 / 0.6);
 
   --ease-forest: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Admin overview: 3-column layout from 1200px (sorted after md / lg). */
+  --breakpoint-wide: 75rem;
 }
 
 :root {
