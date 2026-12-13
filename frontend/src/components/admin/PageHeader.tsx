@@ -16,15 +16,15 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="fade-up mb-5 flex flex-wrap items-center gap-4">
+    <header className="fade-up mb-8 flex flex-wrap items-center gap-4 sm:gap-5">
       {Icon && (
-        <span aria-hidden className="accent-glow grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-accent text-on-accent sm:h-[52px] sm:w-[52px]">
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-raised text-accent sm:h-12 sm:w-12">
           <Icon className="h-6 w-6" strokeWidth={1.9} />
         </span>
       )}
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold leading-tight tracking-tight text-text sm:text-[28px]">{title}</h1>
-        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+        {sub && <p className="mt-1.5 text-sm leading-relaxed text-muted">{sub}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{children}</div>}
     </header>

@@ -116,7 +116,7 @@ export default function SystemPage() {
 
       <section className="fade-up" aria-labelledby="sys-health">
         <h2 id="sys-health" className="mb-2.5 text-base font-semibold text-text">{t(T.health)}</h2>
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-4">
           {status === null
             ? Array.from({ length: 5 }, (_, k) => <div key={k} className="h-[88px] animate-pulse rounded-[14px] border border-edge bg-panel" />)
             : health.map(([k, v, tone, hint]) => (
@@ -132,9 +132,9 @@ export default function SystemPage() {
         </dl>
       </section>
 
-      <section className="fade-up mt-7" aria-labelledby="sys-import">
+      <section className="fade-up mt-10" aria-labelledby="sys-import">
         <h2 id="sys-import" className="mb-2.5 text-base font-semibold text-text">{t(T.importTitle)}</h2>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-4">
           {actions.map(({ id, label, hint, Icon, onClick }) => (
             <button
               key={id}
@@ -168,7 +168,7 @@ export default function SystemPage() {
       </section>
 
       {result && (
-        <Card role="status" className="fade-up mt-6 p-5">
+        <Card role="status" className="fade-up mt-8 p-6">
           <h3 className="font-semibold text-text">
             {t(T.result)}: {result.label}
           </h3>
@@ -189,7 +189,7 @@ export default function SystemPage() {
         </Card>
       )}
 
-      <section className="fade-up mt-7" aria-labelledby="sys-runs">
+      <section className="fade-up mt-10" aria-labelledby="sys-runs">
         <h2 id="sys-runs" className="mb-2.5 text-base font-semibold text-text">{t(T.runs)}</h2>
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">

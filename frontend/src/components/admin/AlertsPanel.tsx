@@ -189,7 +189,7 @@ export default function AlertsPanel() {
   const icon = "h-4 w-4";
 
   return (
-    <section className="fade-up flex flex-col gap-4">
+    <section className="fade-up flex flex-col gap-6">
       {/* How it works + daily bulletin */}
       <Card className="flex flex-wrap items-center gap-4 p-5">
         <div className="min-w-0">

@@ -24,6 +24,7 @@ import { A } from "@/lib/adminStrings";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { LangSwitch, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
+import { KhmerTextileBackdrop } from "@/components/public/KhmerTextile";
 import { ToastProvider } from "./ui";
 
 interface NavItem {
@@ -91,7 +92,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
             PreyLang-AI
           </span>
         </Link>
-        <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-3">
+        <ul className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
           {ADMIN_NAV.map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
             const count = href === "/admin/incidents" && newCount ? newCount : null;
@@ -124,7 +125,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
             );
           })}
         </ul>
-        <div className="flex items-center gap-2.5 border-t border-edge p-3.5 md:flex-col lg:flex-row">
+        <div className="flex items-center gap-3 border-t border-edge p-4 md:flex-col lg:flex-row">
           {me && (
             <>
               <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent font-semibold text-on-accent">
@@ -149,7 +150,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
       </nav>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-edge bg-bg/85 px-3.5 backdrop-blur-md md:gap-3 md:px-6">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-edge bg-bg/95 px-4 md:gap-3 md:px-8 xl:px-10">
           <Link href="/" className="md:hidden" aria-label="PreyLang-AI">
             <span aria-hidden className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent text-on-accent">
               <Trees className="h-[18px] w-[18px]" strokeWidth={1.9} />
@@ -169,7 +170,10 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           <LangSwitch />
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1440px] px-3.5 pb-24 pt-4 md:p-6">{children}</div>
+          <div className="relative min-h-full">
+            {pathname === "/admin" && <KhmerTextileBackdrop soft />}
+            <div className="relative mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8 xl:px-10">{children}</div>
+          </div>
         </main>
       </div>
 
