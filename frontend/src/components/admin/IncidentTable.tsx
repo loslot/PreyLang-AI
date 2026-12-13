@@ -260,21 +260,20 @@ export function Pagination({
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   const btn =
-    "surface inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-sm font-medium text-text disabled:cursor-not-allowed disabled:opacity-40";
-  const edged = `${btn} border border-edge bg-panel`;
+    "num inline-flex h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <nav aria-label="Pagination" className="flex flex-col items-center justify-between gap-3 border-t border-edge px-5 py-4 sm:flex-row">
-      <p className="text-[15px] text-muted" aria-live="polite">
-        {t(A.showing)} {from} – {to} {t(A.of)} {total} {noun ?? t(A.incidentsWord)}
+    <nav aria-label="Pagination" className="flex flex-wrap items-center gap-2.5 border-t border-edge px-4 py-3 text-[13px] text-muted">
+      <p aria-live="polite">
+        {t(A.showing)} <span className="num">{from}–{to}</span> {t(A.of)} <span className="num">{total}</span> {noun ?? t(A.incidentsWord)}
       </p>
-      <div className="flex items-center gap-1.5">
-        <button type="button" className={edged} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t(A.prevPage)}>
+      <div className="ml-auto flex items-center gap-1">
+        <button type="button" className={`${btn} border-edge bg-panel text-text hover:bg-raised`} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t(A.prevPage)}>
           <ChevronLeft aria-hidden className="h-4 w-4" />
         </button>
         {pageList(page, pages).map((p, k) =>
           p === "…" ? (
-            <span key={`e${k}`} aria-hidden className="px-1.5 text-muted">
+            <span key={`e${k}`} aria-hidden className={`${btn} border-edge bg-panel opacity-40`}>
               …
             </span>
           ) : (
@@ -284,13 +283,13 @@ export function Pagination({
               onClick={() => onPage(p)}
               aria-current={p === page ? "page" : undefined}
               aria-label={`Page ${p}`}
-              className={`${btn} ${p === page ? "bg-accent text-bg shadow-sm" : "hover:bg-raised"}`}
+              className={`${btn} ${p === page ? "border-accent bg-accent text-on-accent" : "border-edge bg-panel text-text hover:bg-raised"}`}
             >
               {p}
             </button>
           ),
         )}
-        <button type="button" className={edged} disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t(A.nextPage)}>
+        <button type="button" className={`${btn} border-edge bg-panel text-text hover:bg-raised`} disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t(A.nextPage)}>
           <ChevronRight aria-hidden className="h-4 w-4" />
         </button>
       </div>
