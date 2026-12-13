@@ -166,7 +166,7 @@ export default function Overview() {
 
       <div className="fade-up mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_300px] min-[1200px]:grid-cols-[300px_minmax(0,1fr)_290px]">
         {/* Map: full width on top below 1200px, centre column above */}
-        <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:col-span-full md:h-[440px] min-[1200px]:order-none min-[1200px]:col-span-1 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:h-auto min-[1200px]:min-h-[480px]">
+        <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] min-[1200px]:order-none min-[1200px]:h-auto min-[1200px]:min-h-[480px] min-[1200px]:[grid-column:2/3] min-[1200px]:[grid-row:1]">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />
           <div className="pointer-events-none absolute left-3.5 top-3.5 rounded-xl border border-edge bg-panel px-3 py-2 shadow-card">
             <p className="label-caps !text-[11px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
@@ -188,7 +188,7 @@ export default function Overview() {
         <Card
           as="aside"
           id="go-here-first"
-          className="flex max-h-[520px] min-h-[320px] flex-col overflow-hidden min-[1200px]:col-start-1 min-[1200px]:row-start-1"
+          className="flex max-h-[520px] min-h-[320px] flex-col overflow-hidden min-[1200px]:[grid-column:1/2] min-[1200px]:[grid-row:1]"
         >
           <CardHeader
             icon={Navigation}
@@ -209,7 +209,7 @@ export default function Overview() {
         </Card>
 
         {/* Live activity */}
-        <Card as="aside" className="flex max-h-[520px] min-h-[280px] flex-col overflow-hidden min-[1200px]:col-start-3 min-[1200px]:row-start-1">
+        <Card as="aside" className="flex max-h-[520px] min-h-[280px] flex-col overflow-hidden min-[1200px]:[grid-column:3/4] min-[1200px]:[grid-row:1]">
           <ActivityFeed items={activity} onOpenIncident={(id) => items.some((i) => i.id === id) && setSelectedId(id)} />
         </Card>
       </div>
