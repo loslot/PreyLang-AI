@@ -225,11 +225,11 @@ export default function AlertsPanel() {
             tone="teal"
             value={
               botStatus?.bot_url ? (
-                <a href={botStatus.bot_url} target="_blank" rel="noreferrer" lang="en" className="inline-flex items-center gap-1 font-sans text-base font-semibold text-text underline-offset-2 hover:underline">
+                <a href={botStatus.bot_url} target="_blank" rel="noreferrer" lang="en" className="inline-flex items-center gap-1 font-sans text-sm font-semibold text-text underline-offset-2 hover:underline">
                   @{botStatus.bot_username} <ExternalLink aria-hidden className="h-3.5 w-3.5 text-muted" />
                 </a>
               ) : (
-                <span className="font-sans text-base font-semibold">{t(T.missing)}</span>
+                <span className="font-sans text-sm font-semibold">{t(T.missing)}</span>
               )
             }
           />

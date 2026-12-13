@@ -164,7 +164,7 @@ export default function Overview() {
 
       <StatusLine data={overview} stale={stale} />
 
-      <div className="fade-up mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_300px] wide:grid-cols-[300px_minmax(0,1fr)_290px]">
+      <div className="fade-up mt-5 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_300px] wide:grid-cols-[300px_minmax(0,1fr)_290px]">
         {/* Map: full width on top below 1200px, centre column above */}
         <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] wide:order-none wide:h-auto wide:min-h-[480px] wide:[grid-column:2/3] wide:[grid-row:1]">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />

@@ -87,16 +87,16 @@ export function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className={`${CARD} relative overflow-hidden px-4 py-3 sm:px-5 sm:py-3.5 ${className}`}>
+    <div className={`${CARD} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-4 ${className}`}>
       <p className="relative truncate text-[13px] text-muted">{label}</p>
       {loading ? (
         <span className="mt-1.5 block h-7 w-16 animate-pulse rounded-lg bg-raised" />
       ) : (
-        <p className={`num relative mt-0.5 truncate text-[22px] font-bold leading-tight sm:text-[26px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+        <p className={`num relative mt-1 truncate text-[22px] font-bold leading-tight sm:text-[26px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
       )}
-      {sub && <p className="relative mt-0.5 truncate text-xs text-muted">{sub}</p>}
+      {sub && <p className="relative mt-1.5 truncate text-xs text-muted">{sub}</p>}
       {Icon && (
-        <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.12] sm:block" strokeWidth={1.4} />
+        <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.22] sm:block" strokeWidth={1.4} />
       )}
     </div>
   );
@@ -124,18 +124,18 @@ export function StatCard({
 }) {
   return (
     <div className={`relative flex items-center gap-3.5 overflow-hidden rounded-card border border-edge px-5 py-[18px] ${TONE[tone]}`}>
-      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-panel">
-        <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+      <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-[14px] bg-panel">
+        <Icon className="h-7 w-7" strokeWidth={1.9} />
       </span>
       <div className="relative min-w-0">
-        <p className="truncate text-[13px]">{label}</p>
+        <p className="truncate text-base font-semibold">{label}</p>
         {loading ? (
-          <span className="mt-1 block h-7 w-12 animate-pulse rounded bg-panel/70" />
+          <span className="mt-1 block h-5 w-12 animate-pulse rounded bg-panel/70" />
         ) : (
-          <div className="num truncate text-[26px] font-bold leading-tight text-text">{value}</div>
+          <div className="num mt-0.5 truncate text-lg font-bold leading-tight text-text">{value}</div>
         )}
       </div>
-      <Icon aria-hidden className="absolute right-3 h-[54px] w-[54px] opacity-[0.18]" strokeWidth={1.3} />
+      <Icon aria-hidden className="absolute right-4 h-10 w-10 opacity-[0.18]" strokeWidth={1.3} />
     </div>
   );
 }

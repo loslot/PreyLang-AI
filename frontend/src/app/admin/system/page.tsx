@@ -19,7 +19,7 @@ import { Card, Chip, EmptyState, TABLE, TD, TH, THEAD, TR } from "@/components/a
 
 const T = {
   title: { km: "ប្រព័ន្ធ", en: "System" },
-  health: { km: "ស្ថានភាពប្រព័ន្ធ", en: "System health" },
+  health: { km: "ស្ថានភាពប្រព័ន្ធ", en: "System Health" },
   model: { km: "គំរូ", en: "Model" },
   border: { km: "ព្រំដែន", en: "Border filter" },
   liveImport: { km: "នាំចូលស្វ័យប្រវត្តិ", en: "Live import" },
@@ -48,6 +48,13 @@ const RUN_COLUMNS = [
 ];
 
 type Result = { label: string; lines: [string, string | number][] } | { label: string; error: string };
+
+/** "load_error" -> "Load error", "ok" -> "OK": readable status values, first letter capital. */
+function niceValue(v: string): string {
+  if (v.toLowerCase() === "ok") return "OK";
+  const s = v.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 export default function SystemPage() {
   const { t } = usePrefs();
@@ -111,10 +118,10 @@ export default function SystemPage() {
             ? Array.from({ length: 5 }, (_, k) => <div key={k} className="h-[88px] animate-pulse rounded-[14px] border border-edge bg-panel" />)
             : health.map(([k, v, tone, hint]) => (
                 <div key={k} className="rounded-[14px] border border-edge bg-panel px-4 py-3.5">
-                  <dt className="text-xs text-muted">{k}</dt>
+                  <dt className="text-sm font-semibold text-text">{k}</dt>
                   <dd className="mt-1 flex items-center gap-2 font-mono text-sm font-medium text-text">
                     <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
-                    <span className="truncate" title={v}>{v}</span>
+                    <span className="truncate" title={v}>{niceValue(v)}</span>
                   </dd>
                   <dd className="mt-1 text-xs text-muted">{hint}</dd>
                 </div>
