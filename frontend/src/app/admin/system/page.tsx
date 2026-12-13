@@ -21,8 +21,8 @@ const T = {
   title: { km: "ប្រព័ន្ធ", en: "System" },
   health: { km: "ស្ថានភាពប្រព័ន្ធ", en: "System Health" },
   model: { km: "គំរូ", en: "Model" },
-  border: { km: "ព្រំដែន", en: "Border filter" },
-  liveImport: { km: "នាំចូលស្វ័យប្រវត្តិ", en: "Live import" },
+  border: { km: "ព្រំដែន", en: "Border Filter" },
+  liveImport: { km: "នាំចូលស្វ័យប្រវត្តិ", en: "Live Import" },
   data: { km: "ទិន្នន័យ", en: "Data" },
   none: { km: "មិនទាន់មានការនាំចូលទេ", en: "No imports yet" },
   importTitle: { km: "នាំចូលទិន្នន័យ NASA", en: "Import NASA data" },
@@ -49,11 +49,14 @@ const RUN_COLUMNS = [
 
 type Result = { label: string; lines: [string, string | number][] } | { label: string; error: string };
 
-/** "load_error" -> "Load error", "ok" -> "OK": readable status values, first letter capital. */
+/** Every word starts with a capital: "load_error" -> "Load Error", "every 3 h" -> "Every 3 h" (units stay), "ok" -> "OK". */
 function niceValue(v: string): string {
   if (v.toLowerCase() === "ok") return "OK";
-  const s = v.replace(/_/g, " ");
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return v
+    .replace(/_/g, " ")
+    .split(" ")
+    .map((w) => (w === "h" || !w ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
 }
 
 export default function SystemPage() {
@@ -123,7 +126,7 @@ export default function SystemPage() {
                     <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
                     <span className="truncate" title={v}>{niceValue(v)}</span>
                   </dd>
-                  <dd className="mt-1 text-xs text-muted">{hint}</dd>
+                  <dd className="mt-1 text-xs text-muted">{niceValue(hint)}</dd>
                 </div>
               ))}
         </dl>
