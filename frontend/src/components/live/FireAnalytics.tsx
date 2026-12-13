@@ -63,7 +63,8 @@ const EMPTY_FILTERS: SummaryFilters = {
   protected_only: false,
 };
 
-export function FireAnalytics({ className = "" }: { className?: string }) {
+/** bare: no outer band or padding (the admin shell already provides them). */
+export function FireAnalytics({ className = "", bare = false }: { className?: string; bare?: boolean }) {
   const { t, lang, reduceMotion } = usePrefs();
   const online = useOnline();
   const [places, setPlaces] = useState<Place[]>([]);
@@ -133,48 +134,50 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
   );
 
   const selectCls =
-    "min-h-11 rounded-[12px] border border-edge bg-bg px-3 text-[14px] text-text focus:border-accent focus:outline-none";
+    "min-h-11 w-full rounded-[10px] border border-edge bg-panel px-3 text-[15px] text-text transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
+  const card = "rounded-card border border-edge bg-panel shadow-card";
+  const fieldLabel = "flex flex-col gap-1.5 text-[13px] font-medium text-text";
 
   const n20 = summary?.by_satellite.find((s) => s.satellite === "N20")?.detections ?? 0;
   const n21 = summary?.by_satellite.find((s) => s.satellite === "N21")?.detections ?? 0;
 
   return (
-    <section className={`border-t border-edge bg-bg px-4 py-8 md:px-6 ${className}`}>
-      <div className="mx-auto max-w-[1400px]">
+    <section className={bare ? `mt-9 ${className}` : `border-t border-edge bg-bg px-4 py-8 md:px-6 ${className}`}>
+      <div className={bare ? "" : "mx-auto max-w-[1400px]"}>
         {/* Header + Export */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-[24px] font-semibold text-text md:text-[32px]">{t(T.title)}</h2>
-            <p className="mt-1 text-[14px] text-muted">{t(T.sub)}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[22px] font-semibold tracking-tight text-text md:text-[26px]">{t(T.title)}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">{t(T.sub)}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
             {summary?.last_import_utc && (
-              <span className="text-[13px] text-muted">
+              <span className="text-xs text-muted">
                 {t(T.lastUpdate)}:{" "}
-                <span className="num text-text">{cambodiaTime(summary.last_import_utc, lang)} ICT</span>
+                <span className="num">{cambodiaTime(summary.last_import_utc, lang)} ICT</span>
               </span>
             )}
             <a
               href={exportDetectionsUrl(filters)}
               download
-              className="surface inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 text-[15px] font-medium text-accent hover:border-accent"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] border border-accent/45 bg-panel px-4 text-sm font-medium text-accent transition-[background-color,transform] hover:bg-raised active:scale-[0.97]"
             >
-              <Download aria-hidden className="h-4 w-4" />
+              <Download aria-hidden className="h-[18px] w-[18px]" />
               {t(T.excel)}
             </a>
           </div>
         </div>
 
         {!online && (
-          <p role="status" className="mt-4 flex items-center gap-2 rounded-[12px] border border-edge bg-panel px-4 py-2.5 text-[14px] text-muted">
+          <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-edge bg-panel px-4 py-2.5 text-[14px] text-muted">
             <WifiOff aria-hidden className="h-4 w-4" /> {t(T.offline)}
           </p>
         )}
 
         {/* Filters */}
-        <div className="mt-5 grid gap-3 rounded-[12px] border border-edge bg-panel p-4 sm:grid-cols-2 lg:grid-cols-6">
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.from)}</span>
+        <div className={`${card} mt-4 grid gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:p-5`}>
+          <label className={fieldLabel}>
+            <span>{t(T.from)}</span>
             <input
               type="date"
               value={filters.from ?? ""}
@@ -182,8 +185,8 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
               className={`${selectCls} num`}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.to)}</span>
+          <label className={fieldLabel}>
+            <span>{t(T.to)}</span>
             <input
               type="date"
               value={filters.to ?? ""}
@@ -191,8 +194,8 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
               className={`${selectCls} num`}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.province)}</span>
+          <label className={fieldLabel}>
+            <span>{t(T.province)}</span>
             <select
               value={filters.province ?? ""}
               onChange={(e) => setFilters((f) => ({ ...f, province: e.target.value, district: "", commune: "" }))}
@@ -204,8 +207,8 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.district)}</span>
+          <label className={fieldLabel}>
+            <span>{t(T.district)}</span>
             <select
               value={filters.district ?? ""}
               onChange={(e) => setFilters((f) => ({ ...f, district: e.target.value, commune: "" }))}
@@ -217,8 +220,8 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.commune)}</span>
+          <label className={fieldLabel}>
+            <span>{t(T.commune)}</span>
             <select
               value={filters.commune ?? ""}
               onChange={(e) => setFilters((f) => ({ ...f, commune: e.target.value }))}
@@ -230,8 +233,8 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t(T.satellite)}</span>
+          <label className={fieldLabel}>
+            <span>{t(T.satellite)}</span>
             <select
               value={filters.satellite ?? ""}
               onChange={(e) => setFilters((f) => ({ ...f, satellite: e.target.value as SatelliteCode | "" }))}
@@ -244,19 +247,19 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-6">
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[14px] text-text">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-text">
               <input
                 type="checkbox"
                 checked={Boolean(filters.protected_only)}
                 onChange={(e) => setFilters((f) => ({ ...f, protected_only: e.target.checked }))}
-                className="h-4 w-4 accent-[#7DD3FC]"
+                className="h-4 w-4 accent-[var(--color-accent)]"
               />
               {t(T.protectedOnly)}
             </label>
             <button
               type="button"
               onClick={() => setFilters(EMPTY_FILTERS)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-[12px] border border-edge px-3 text-[14px] text-muted hover:text-text"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-edge bg-panel px-2.5 text-[13px] font-medium text-text transition-[background-color,transform] hover:bg-raised active:scale-[0.97]"
             >
               <RotateCcw aria-hidden className="h-3.5 w-3.5" />
               {t(T.reset)}
@@ -265,7 +268,7 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
         </div>
 
         {error && !summary && (
-          <div role="alert" className="mt-5 flex items-center justify-between gap-3 rounded-[12px] border border-edge bg-panel p-4">
+          <div role="alert" className={`${card} mt-4 flex items-center justify-between gap-3 p-4`}>
             <span className="flex items-center gap-2 text-[15px] text-text">
               <TriangleAlert aria-hidden className="h-4 w-4 text-fire-medium" />
               {t(T.error)}
@@ -273,7 +276,7 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
             <button
               type="button"
               onClick={() => load(filters)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-[12px] border border-edge px-3 text-[14px] text-accent"
+              className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-accent/45 px-3 text-sm font-medium text-accent hover:bg-raised"
             >
               <RotateCw aria-hidden className="h-4 w-4" />
               {t(T.retry)}
@@ -282,7 +285,7 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
         )}
 
         {/* 4 KPI cards */}
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           {[
             {
               label: t(T.totalAlerts),
@@ -293,55 +296,55 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
             { label: t(T.communesAffected), val: summary?.communes_affected ?? null },
             { label: t(T.inProtected), val: summary?.in_protected_areas ?? null, green: true },
           ].map((k, idx) => (
-            <div key={idx} className="rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
-              <p className="flex items-center gap-1.5 text-[14px] text-muted">
-                {k.green && <ShieldCheck aria-hidden className="h-4 w-4 text-success" />}
+            <div key={idx} className={`${card} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-[18px]`}>
+              <p className="flex items-center gap-1.5 truncate text-[13px] text-muted">
+                {k.green && <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                 {k.label}
               </p>
               {loading && !summary ? (
-                <div className="mt-3 h-11 w-24 animate-pulse rounded-[8px] bg-raised" />
+                <div className="mt-2 h-9 w-24 animate-pulse rounded-lg bg-raised" />
               ) : (
-                <p className="num mt-2 text-[40px] font-semibold leading-none text-text md:text-[44px]">
+                <p className="num mt-1 text-[26px] font-bold leading-tight text-text sm:text-[34px]">
                   <RollingNumber value={k.val} />
                 </p>
               )}
-              {k.sub && <p className="mt-2 text-[13px] text-faint num">{k.sub}</p>}
+              {k.sub && <p className="num mt-0.5 truncate text-xs text-muted">{k.sub}</p>}
             </div>
           ))}
         </div>
 
         {/* Empty state when filters match 0 detections */}
         {!loading && summary && summary.total === 0 ? (
-          <div className="mt-5 rounded-[12px] border border-edge bg-panel p-8 text-center text-[15px] text-muted">
+          <div className={`${card} mt-4 p-8 text-center text-[15px] text-muted`}>
             {t(T.noData)}
           </div>
         ) : (
           <>
             {/* Row 1: Alerts Over Time + Alerts by Satellite */}
-            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
+            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(min(100%,280px),1fr)]">
+              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-[16px] font-semibold text-text">{t(T.overTime)}</h3>
+                  <h3 className="text-base font-semibold text-text">{t(T.overTime)}</h3>
                   <div className="flex items-center gap-4 text-[13px] text-muted">
                     <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-accent" /> NOAA-20
+                      <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-success" /> NOAA-21
+                      <span aria-hidden className="h-2 w-2 rounded-full bg-fire" /> NOAA-21
                     </span>
                   </div>
                 </div>
                 {loading && !summary ? (
-                  <div className="mt-4 h-56 animate-pulse rounded-[8px] bg-raised" />
+                  <div className="mt-4 h-56 animate-pulse rounded-lg bg-raised" />
                 ) : (
                   <TimelineChart data={summary?.timeline ?? []} lang={lang} reduceMotion={reduceMotion} />
                 )}
               </div>
 
-              <div className="rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
-                <h3 className="text-[16px] font-semibold text-text">{t(T.bySat)}</h3>
+              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
+                <h3 className="text-base font-semibold text-text">{t(T.bySat)}</h3>
                 {loading && !summary ? (
-                  <div className="mt-4 h-56 animate-pulse rounded-[8px] bg-raised" />
+                  <div className="mt-4 h-56 animate-pulse rounded-lg bg-raised" />
                 ) : (
                   <SatelliteDonut n20={n20} n21={n21} reduceMotion={reduceMotion} />
                 )}
@@ -349,11 +352,11 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
             </div>
 
             {/* Row 2: Top 10 Districts + Top 10 Communes */}
-            <div className="mt-5 grid gap-5 lg:grid-cols-2">
-              <div className="rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
-                <h3 className="text-[16px] font-semibold text-text">{t(T.topDistricts)}</h3>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
+                <h3 className="text-base font-semibold text-text">{t(T.topDistricts)}</h3>
                 {loading && !summary ? (
-                  <div className="mt-4 h-64 animate-pulse rounded-[8px] bg-raised" />
+                  <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
                   <ul className="mt-4 flex flex-col gap-2.5">
                     {(summary?.top_districts ?? []).map((d, i) => {
@@ -370,17 +373,17 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
                                 commune: "",
                               }))
                             }
-                            className="flex w-full flex-col gap-1 rounded-[8px] px-2 py-1 text-left hover:bg-raised"
+                            className="flex w-full flex-col gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-raised"
                           >
                             <span className="flex items-baseline justify-between gap-2 text-[14px]">
                               <span className="truncate text-text" lang="en">
-                                <span className="num mr-2 text-faint">{i + 1}</span>
+                                <span className="num mr-2 text-muted">{i + 1}</span>
                                 {d.name}
-                                {d.province && <span className="ml-1.5 text-[13px] text-faint">({d.province})</span>}
+                                {d.province && <span className="ml-1.5 text-xs text-muted">({d.province})</span>}
                               </span>
                               <span className="num shrink-0 text-text">{d.detections.toLocaleString("en-US")}</span>
                             </span>
-                            <span className="block h-1.5 overflow-hidden rounded-full bg-bg">
+                            <span className="block h-1.5 overflow-hidden rounded-full bg-raised">
                               <motion.span
                                 className="block h-full origin-left rounded-full bg-accent"
                                 style={{ width: `${(d.detections / max) * 100}%` }}
@@ -398,28 +401,28 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
                 )}
               </div>
 
-              <div className="rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
-                <h3 className="text-[16px] font-semibold text-text">{t(T.topCommunes)}</h3>
+              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
+                <h3 className="text-base font-semibold text-text">{t(T.topCommunes)}</h3>
                 {loading && !summary ? (
-                  <div className="mt-4 h-64 animate-pulse rounded-[8px] bg-raised" />
+                  <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-[14px]">
-                      <thead>
+                    <table className="w-full min-w-[420px] border-collapse text-left text-sm">
+                      <thead className="bg-[color-mix(in_srgb,var(--color-raised)_55%,var(--color-panel))]">
                         <tr className="border-b border-edge text-[13px] text-muted">
-                          <th className="py-2 pr-3 font-medium">{t(T.colCommune)}</th>
-                          <th className="py-2 pr-3 font-medium">{t(T.colDistrict)}</th>
-                          <th className="py-2 pr-3 text-right font-medium">{t(T.colAlerts)}</th>
-                          <th className="py-2 text-right font-medium">{t(T.colFrp)}</th>
+                          <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{t(T.colCommune)}</th>
+                          <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{t(T.colDistrict)}</th>
+                          <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">{t(T.colAlerts)}</th>
+                          <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">{t(T.colFrp)}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-edge">
                         {(summary?.top_communes ?? []).map((c) => (
-                          <tr key={`${c.name}-${c.district ?? ""}-${c.province ?? ""}`} className="hover:bg-raised/60">
-                            <td className="py-2 pr-3 text-text" lang="en">{c.name}</td>
-                            <td className="py-2 pr-3 text-muted" lang="en">{c.district ?? "—"}</td>
-                            <td className="num py-2 pr-3 text-right text-text">{c.detections.toLocaleString("en-US")}</td>
-                            <td className="num py-2 text-right text-muted">{c.frp.toFixed(1)}</td>
+                          <tr key={`${c.name}-${c.district ?? ""}-${c.province ?? ""}`} className="transition-colors hover:bg-raised/50">
+                            <td className="px-3 py-2.5 text-text" lang="en">{c.name}</td>
+                            <td className="px-3 py-2.5 text-secondary" lang="en">{c.district ?? "—"}</td>
+                            <td className="num px-3 py-2.5 text-right text-text">{c.detections.toLocaleString("en-US")}</td>
+                            <td className="num px-3 py-2.5 text-right text-text">{c.frp.toFixed(1)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -431,18 +434,18 @@ export function FireAnalytics({ className = "" }: { className?: string }) {
 
             {/* Row 3: Top Protected Areas */}
             {(summary?.top_protected_areas.length ?? 0) > 0 && (
-              <div className="mt-5 rounded-[12px] border border-edge bg-panel p-5 shadow-[var(--shadow-card)]">
-                <h3 className="text-[16px] font-semibold text-text">{t(T.topProtected)}</h3>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mt-4 rounded-card border border-edge bg-panel p-5 shadow-card">
+                <h3 className="text-base font-semibold text-text">{t(T.topProtected)}</h3>
+                <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,190px),1fr))] gap-3">
                   {summary?.top_protected_areas.slice(0, 10).map((a) => (
-                    <div key={a.name} className="rounded-[12px] border border-edge bg-bg p-3.5">
-                      <p className="truncate text-[14px] font-medium text-text" lang="en" title={a.name}>
+                    <div key={a.name} className="rounded-xl border border-edge bg-[color-mix(in_srgb,var(--color-raised)_35%,var(--color-panel))] px-3.5 py-3">
+                      <p className="truncate text-[13px] font-medium text-text" lang="en" title={a.name}>
                         {a.name}
                       </p>
-                      <p className="num mt-1 text-[20px] font-semibold text-success">
+                      <p className="num text-2xl font-bold leading-tight text-accent">
                         {a.detections.toLocaleString("en-US")}
                       </p>
-                      <p className="num text-[12px] text-faint">{a.frp.toFixed(0)} MW</p>
+                      <p className="num text-[11px] text-muted">{Math.round(a.frp).toLocaleString("en-US")} MW</p>
                     </div>
                   ))}
                 </div>
@@ -491,6 +494,10 @@ function TimelineChart({
   };
 
   const active = hover !== null ? data[hover] : data[data.length - 1];
+  // Soft area under NOAA-20 (only when every day has a value, so the shape stays honest).
+  const area20 = data.every((r) => r.N20 !== null)
+    ? `${pathFor("N20")} L ${xAt(data.length - 1).toFixed(1)} ${yAt(0).toFixed(1)} L ${xAt(0).toFixed(1)} ${yAt(0).toFixed(1)} Z`
+    : null;
 
   return (
     <div className="mt-3">
@@ -502,8 +509,8 @@ function TimelineChart({
               <span>{lang === "km" ? "គ្មានទិន្នន័យ" : "No data"}</span>
             ) : (
               <>
-                <span className="num text-accent">NOAA-20: {active.N20 ?? 0}</span> ·{" "}
-                <span className="num text-success">NOAA-21: {active.N21 ?? 0}</span>
+                <span className="num text-secondary">NOAA-20: {active.N20 ?? 0}</span> ·{" "}
+                <span className="num text-fire">NOAA-21: {active.N21 ?? 0}</span>
               </>
             )}
           </>
@@ -514,17 +521,18 @@ function TimelineChart({
           const y = padT + plotH * (1 - f);
           return (
             <g key={f}>
-              <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="#232B36" strokeDasharray={f > 0 ? "3 3" : undefined} />
-              <text x={padL - 6} y={y + 4} textAnchor="end" fill="#6B7686" fontSize="11" className="num">
+              <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="var(--color-edge)" strokeDasharray="3 4" />
+              <text x={padL - 6} y={y + 4} textAnchor="end" fill="var(--color-muted)" fontSize="11" className="num">
                 {Math.round(maxY * f)}
               </text>
             </g>
           );
         })}
+        {area20 && <path d={area20} fill="var(--color-secondary)" opacity={0.08} />}
         <motion.path
           d={pathFor("N20")}
           fill="none"
-          stroke="#7DD3FC"
+          stroke="var(--color-secondary)"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -536,7 +544,7 @@ function TimelineChart({
         <motion.path
           d={pathFor("N21")}
           fill="none"
-          stroke="#4ADE80"
+          stroke="var(--color-fire)"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -551,10 +559,10 @@ function TimelineChart({
           return (
             <g key={row.date} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={x - 14} y={padT} width={28} height={plotH + 20} fill="transparent" />
-              {row.N20 !== null && <circle cx={x} cy={yAt(row.N20)} r={hover === i ? 4.5 : 3} fill="#7DD3FC" />}
-              {row.N21 !== null && <circle cx={x} cy={yAt(row.N21)} r={hover === i ? 4.5 : 3} fill="#4ADE80" />}
+              {row.N20 !== null && <circle cx={x} cy={yAt(row.N20)} r={hover === i ? 4.5 : 3.5} fill="var(--color-panel)" stroke="var(--color-secondary)" strokeWidth={2} />}
+              {row.N21 !== null && <circle cx={x} cy={yAt(row.N21)} r={hover === i ? 4.5 : 3.5} fill="var(--color-panel)" stroke="var(--color-fire)" strokeWidth={2} />}
               {showTick && (
-                <text x={x} y={h - 6} textAnchor="middle" fill="#6B7686" fontSize="11" className="num">
+                <text x={x} y={h - 6} textAnchor="middle" fill="var(--color-muted)" fontSize="11" className="num">
                   {row.date.slice(5)}
                 </text>
               )}
@@ -577,7 +585,7 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
     <div className="mt-4 flex flex-col items-center gap-4">
       <div className="relative h-40 w-40">
         <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-          <circle cx={70} cy={70} r={r} fill="none" stroke="#141A22" strokeWidth={18} />
+          <circle cx={70} cy={70} r={r} fill="none" stroke="var(--color-raised)" strokeWidth={16} />
           {total > 0 && (
             <>
               <motion.circle
@@ -585,8 +593,8 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
                 cy={70}
                 r={r}
                 fill="none"
-                stroke="#4ADE80"
-                strokeWidth={18}
+                stroke="var(--color-fire)"
+                strokeWidth={16}
                 strokeDasharray={`${c} ${c}`}
                 initial={reduceMotion ? false : { strokeDashoffset: c }}
                 whileInView={{ strokeDashoffset: 0 }}
@@ -598,8 +606,8 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
                 cy={70}
                 r={r}
                 fill="none"
-                stroke="#7DD3FC"
-                strokeWidth={18}
+                stroke="var(--color-secondary)"
+                strokeWidth={16}
                 strokeDasharray={`${dash20} ${c}`}
                 initial={reduceMotion ? false : { strokeDashoffset: dash20 }}
                 whileInView={{ strokeDashoffset: 0 }}
@@ -616,18 +624,18 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
       </div>
 
       <div className="grid w-full grid-cols-2 gap-2 text-[14px]">
-        <div className="rounded-[10px] border border-edge bg-bg p-3">
-          <span className="flex items-center gap-1.5 text-[13px] text-muted">
-            <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-accent" /> NOAA-20
+        <div className="rounded-xl border border-edge px-3 py-2.5">
+          <span className="flex items-center gap-1.5 text-xs text-text">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
           </span>
           <p className="num mt-1 text-[18px] font-semibold text-text">
             {n20.toLocaleString("en-US")}{" "}
             <span className="text-[13px] font-normal text-muted">({total ? Math.round((n20 / total) * 100) : 0}%)</span>
           </p>
         </div>
-        <div className="rounded-[10px] border border-edge bg-bg p-3">
-          <span className="flex items-center gap-1.5 text-[13px] text-muted">
-            <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-success" /> NOAA-21
+        <div className="rounded-xl border border-edge px-3 py-2.5">
+          <span className="flex items-center gap-1.5 text-xs text-text">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-fire" /> NOAA-21
           </span>
           <p className="num mt-1 text-[18px] font-semibold text-text">
             {n21.toLocaleString("en-US")}{" "}

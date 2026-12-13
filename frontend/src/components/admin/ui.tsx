@@ -74,7 +74,9 @@ export function Kpi({
   hot = false,
   loading = false,
   valueClass = "",
+  className = "",
 }: {
+  className?: string;
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
@@ -85,7 +87,7 @@ export function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className={`${CARD} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-[18px]`}>
+    <div className={`${CARD} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-[18px] ${className}`}>
       <p className="relative truncate text-[13px] text-muted">{label}</p>
       {loading ? (
         <span className="mt-2 block h-9 w-20 animate-pulse rounded-lg bg-raised" />

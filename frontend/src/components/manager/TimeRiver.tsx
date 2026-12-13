@@ -5,6 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { useRef } from "react";
 import { EASE, formatDay, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
+import { A } from "@/lib/adminStrings";
 
 export interface RiverDay {
   date: string;
@@ -52,66 +53,60 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
   }
 
   return (
-    <div className="flex h-[92px] items-stretch gap-2 border-t border-edge bg-bg px-2 md:gap-4 md:px-4">
-      <div className="flex flex-col justify-center">
+    <div>
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-edge px-5 py-3">
         <button
           type="button"
           onClick={onTogglePlay}
           disabled={selectable.length < 2}
           aria-label={playing ? t(S.pause) : t(S.play)}
-          className="surface grid h-12 w-12 place-items-center rounded-full border border-edge text-text disabled:opacity-40"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-edge bg-panel text-text transition-colors hover:bg-raised disabled:opacity-40"
         >
-          {playing ? <Pause aria-hidden className="h-5 w-5" /> : <Play aria-hidden className="ml-0.5 h-5 w-5" />}
+          {playing ? <Pause aria-hidden className="h-[18px] w-[18px]" /> : <Play aria-hidden className="h-[18px] w-[18px]" />}
         </button>
+        <h2 className="text-base font-semibold text-text">{t(A.timeRiver)}</h2>
+        <span className="ml-auto text-[13px] text-muted">{t(A.timeRiverHint)}</span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <div
-          role="radiogroup"
-          aria-label={`${t(S.last7Days)} · ${t(S.chooseDay)}`}
-          className="flex h-full items-end gap-1 py-1.5 md:gap-2"
-        >
-          {days.map((d, idx) => {
-            const isSel = d.date === selected;
-            const noData = d.incidents === null;
-            const h = noData ? 100 : Math.max(8, ((d.incidents ?? 0) / max) * 100);
-            const label = formatDay(d.date, lang, "short");
-            return (
-              <button
-                key={d.date}
-                ref={(el) => {
-                  refs.current[idx] = el;
-                }}
-                type="button"
-                role="radio"
-                aria-checked={isSel}
-                aria-label={`${label}: ${noData ? t(S.noDataDay) : `${d.incidents} ${t(S.incidents)}`}`}
-                disabled={noData}
-                tabIndex={isSel || (!selected && idx === days.length - 1) ? 0 : -1}
-                onClick={() => onSelect(d.date)}
-                onKeyDown={(e) => onKey(e, idx)}
-                className="surface group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md pb-1 pt-1.5 disabled:cursor-not-allowed"
-              >
-                <span className={`font-mono text-[13px] ${isSel ? "text-text" : "text-muted"}`}>
-                  {noData ? "—" : d.incidents}
-                </span>
-                <span className="relative flex h-8 w-full max-w-16 items-end">
-                  <motion.span
-                    className={`block w-full origin-bottom rounded-sm ${
-                      noData ? "no-data-hatch" : isSel ? "bg-accent" : "bg-edge"
-                    }`}
-                    style={{ height: `${h}%` }}
-                    initial={false}
-                    animate={{ scaleY: 1, opacity: noData ? 0.6 : 1 }}
-                    transition={{ duration: 0.28, ease: EASE }}
-                  />
-                </span>
-                <span className={`max-w-full truncate text-sm leading-tight ${isSel ? "text-text" : "text-muted"}`}>
-                  {formatDay(d.date, lang, "tiny")}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <div
+        role="radiogroup"
+        aria-label={`${t(S.last7Days)} · ${t(S.chooseDay)}`}
+        className="flex items-end gap-1.5 px-3 py-3.5 sm:gap-2.5 sm:px-5"
+      >
+        {days.map((d, idx) => {
+          const isSel = d.date === selected;
+          const noData = d.incidents === null;
+          const h = noData ? 64 : 8 + ((d.incidents ?? 0) / max) * 56;
+          const label = formatDay(d.date, lang, "short");
+          return (
+            <button
+              key={d.date}
+              ref={(el) => {
+                refs.current[idx] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={isSel}
+              aria-label={`${label}: ${noData ? t(S.noDataDay) : `${d.incidents} ${t(S.incidents)}`}`}
+              disabled={noData}
+              tabIndex={isSel || (!selected && idx === days.length - 1) ? 0 : -1}
+              onClick={() => onSelect(d.date)}
+              onKeyDown={(e) => onKey(e, idx)}
+              className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-[10px] p-1 transition-colors hover:bg-raised disabled:cursor-not-allowed"
+            >
+              <span className={`num text-xs font-semibold ${isSel ? "text-text" : "text-muted"}`}>{noData ? "—" : d.incidents}</span>
+              <motion.span
+                className={`block w-full max-w-16 origin-bottom rounded-md ${
+                  noData ? "no-data-hatch opacity-60" : isSel ? "bg-accent" : "bg-[color-mix(in_srgb,var(--color-accent)_25%,var(--color-edge))]"
+                }`}
+                style={{ height: h }}
+                initial={false}
+                animate={{ scaleY: 1 }}
+                transition={{ duration: 0.28, ease: EASE }}
+              />
+              <span className={`max-w-full truncate text-xs ${isSel ? "font-semibold text-text" : "text-muted"}`}>{formatDay(d.date, lang, "tiny")}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
