@@ -13,11 +13,18 @@ export function Card({
   className = "",
   children,
   ...rest
-}: { as?: "section" | "div" | "aside" | "article"; className?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+}: {
+  as?: "section" | "div" | "aside" | "article";
+  className?: string;
+  children: React.ReactNode;
+  ref?: React.Ref<HTMLElement>;
+} & React.HTMLAttributes<HTMLElement>) {
+  // One element type for the ref; the tag only changes semantics.
+  const El = Tag as "section";
   return (
-    <Tag className={`${CARD} ${className}`} {...rest}>
+    <El className={`${CARD} ${className}`} {...rest}>
       {children}
-    </Tag>
+    </El>
   );
 }
 
