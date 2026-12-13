@@ -128,7 +128,7 @@ export default function UsersPage() {
       <PageHeader icon={UserCog} title={t(A.users)} sub={t(A.subUsers)} />
 
       {/* Stats */}
-      <section aria-label={km ? "សង្ខេប" : "Summary"} className="fade-up grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={km ? "សង្ខេប" : "Summary"} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={km ? "អ្នកប្រើសរុប" : "Total users"} value={stats?.total} loading={!stats} tone="green" icon={CircleUserRound} />
         <StatCard label={km ? "អ្នកប្រើសកម្ម" : "Active users"} value={stats?.active} loading={!stats} tone="teal" icon={CircleCheck} />
         <StatCard label={km ? "អ្នកប្រើដែលបានបិទ" : "Blocked users"} value={stats?.blocked} loading={!stats} tone="red" icon={Ban} />
@@ -136,7 +136,7 @@ export default function UsersPage() {
       </section>
 
       {/* Filters */}
-      <Card aria-label="Filters" className="fade-up my-4 grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-5">
+      <Card aria-label="Filters" className="my-4 grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-5">
         <SearchInput
           label={km ? "ស្វែងរកតាមឈ្មោះ អ៊ីមែល…" : "Search by name, email…"}
           value={q}
@@ -159,7 +159,7 @@ export default function UsersPage() {
       {error && <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
       {/* Table */}
-      <Card aria-label={t(A.users)} className="fade-up overflow-hidden">
+      <Card aria-label={t(A.users)} className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className={`${TABLE} min-w-[920px]`}>
             <thead className={THEAD}>

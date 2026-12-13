@@ -150,7 +150,7 @@ export default function IncidentsPage() {
       </PageHeader>
 
       {/* Filters */}
-      <Card aria-label="Filters" className="fade-up mb-4 grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)] lg:p-5">
+      <Card aria-label="Filters" className="mb-4 grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)] lg:p-5">
         <FilterSelect label={t(S.chooseDay)} value={day} onChange={setDay} icon={<CalendarDays />}>
           {dates.length === 0 && <option value="">{t(S.noData)}</option>}
           {dates.map((d) => (
@@ -187,7 +187,7 @@ export default function IncidentsPage() {
       </Card>
 
       {/* Table */}
-      <Card aria-label={t(A.incidents)} className="fade-up overflow-hidden">
+      <Card aria-label={t(A.incidents)} className="overflow-hidden">
         <IncidentTable
           rows={pageRows}
           offset={(current - 1) * PAGE_SIZE + 1}

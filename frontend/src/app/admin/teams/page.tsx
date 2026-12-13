@@ -97,7 +97,7 @@ export default function TeamsPage() {
       <PageHeader icon={Users} title={t(A.teams)} sub={t(A.subTeams)} />
 
       {/* Add / edit form */}
-      <Card ref={formRef} className="fade-up scroll-mt-4 overflow-hidden">
+      <Card ref={formRef} className="scroll-mt-4 overflow-hidden">
         <CardHeader
           icon={editing === null ? Plus : Pencil}
           iconClass="rounded-full bg-accent text-on-accent"
@@ -158,7 +158,7 @@ export default function TeamsPage() {
       </Card>
 
       {/* Existing teams */}
-      <Card className="fade-up mt-4 overflow-hidden">
+      <Card className="mt-4 overflow-hidden">
         <CardHeader
           icon={Users}
           title={km ? "ក្រុមដែលមានស្រាប់" : "Existing teams"}

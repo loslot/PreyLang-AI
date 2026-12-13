@@ -169,7 +169,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           <LangSwitch />
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1440px] px-3.5 pb-24 pt-4 md:p-6">{children}</div>
+          <div className="admin-page mx-auto w-full max-w-[1440px] px-3.5 pb-24 pt-4 md:p-6">{children}</div>
         </main>
       </div>
 
