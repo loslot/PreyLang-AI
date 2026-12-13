@@ -58,7 +58,7 @@ export default function AreasPage() {
         <Kpi
           label={t(A.busiestArea)}
           value={<span title={busiest?.name}>{busiest?.name ?? "—"}</span>}
-          valueClass="!font-sans !text-lg sm:!text-[22px] pt-1.5"
+          valueClass="!font-sans !text-[15px] sm:!text-base !font-semibold !leading-snug !whitespace-normal line-clamp-2 pr-12 sm:pr-16 mt-1.5 min-h-[2.75em]"
           icon={Crosshair}
           loading={loading}
         />
