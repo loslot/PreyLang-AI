@@ -77,7 +77,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
               <th scope="col" className={TH}>{t(S.chanceTomorrow)}</th>
               <th scope="col" className={TH}>{t(S.priority)}</th>
               <th scope="col" className={TH}>{t(S.localTime)}</th>
-              <th scope="col" className={TH}>{t(A.teams)}</th>
+              <th scope="col" className={`${TH} text-center`}>{t(A.teams)}</th>
               <th scope="col" className={TH}>{t(A.status)}</th>
               <th scope="col" className={TH}>
                 <span className="sr-only">{t(A.action)}</span>
@@ -135,7 +135,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                         {hhmm(i)}
                       </span>
                     </td>
-                    <td className={TD}>
+                    <td className={`${TD} text-center`}>
                       {i.team_name ? (
                         <Chip variant="team" icon={Users}>{i.team_name}</Chip>
                       ) : (
