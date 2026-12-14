@@ -9,7 +9,7 @@ import { ageText, cambodiaTime } from "@/lib/time";
 import { useNow } from "@/lib/useOnline";
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <span aria-hidden className={`block animate-pulse rounded-[8px] bg-raised ${className}`} />;
+  return <span aria-hidden className={`block animate-pulse rounded-lg bg-raised ${className}`} />;
 }
 
 /** Aursee-style "Cambodia right now" block, from /public/summary?hours=24 (real NASA data only). */
@@ -31,7 +31,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
     return (
       <section className="py-2">
         <p className="flex items-center gap-2 text-text"><AlertTriangle aria-hidden className="h-4 w-4 text-muted" /> {t(L.error)}</p>
-        <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-[12px] border border-edge px-4 text-[15px] text-accent hover:bg-raised">
+        <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-xl border border-edge px-4 text-[15px] text-accent hover:bg-raised">
           {t(L.retry)}
         </button>
       </section>
@@ -42,7 +42,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
   const n21 = summary?.by_satellite.find((s) => s.satellite === "N21")?.detections ?? 0;
   const maxProv = Math.max(1, ...(summary?.top_provinces.map((p) => p.detections) ?? [1]));
 
-  const card = "rounded-[12px] border border-edge bg-raised";
+  const card = "rounded-xl border border-edge bg-raised";
   const barColor = (i: number) => (i === 0 ? "bg-fire-medium" : i < 3 ? "bg-[#F59E0B]" : "bg-fire-low");
 
   return (
@@ -67,7 +67,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
             )}
             <p className="mt-1.5 text-[12px] text-muted">{t(L.fires24)}</p>
           </div>
-          <div className="shrink-0 text-right text-[11px] leading-[1.5] text-muted">
+          <div className="shrink-0 text-right text-[11px] leading-normal text-muted">
             <p title={summary?.last_import_utc ? cambodiaTime(summary.last_import_utc, lang) : undefined}>
               {t(L.lastUpdate)}{" "}
               <span className={`num ${stale ? "text-fire-medium" : "text-text"}`}>{now ? ageText(summary?.last_import_utc, lang, now) : "—"}</span>
@@ -90,13 +90,13 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
 
         {summary?.largest && (
           <button type="button" onClick={onLargest}
-            className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-edge bg-bg p-3 text-left transition-colors hover:border-accent">
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-edge bg-bg p-3 text-left transition-colors hover:border-accent">
             <span className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-fire-critical/15 text-fire-critical">
-                <Flame className="h-[18px] w-[18px]" />
+                <Flame className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0">
-                <span className="label-caps block !text-[11px]">{t(L.largest)}</span>
+                <span className="label-caps block text-[11px]!">{t(L.largest)}</span>
                 <span className="block truncate text-[14px] font-medium text-text" lang="en">
                   {[summary.largest.commune, summary.largest.province].filter(Boolean).join(", ") || "—"}
                 </span>

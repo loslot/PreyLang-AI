@@ -146,7 +146,7 @@ function MapScreen() {
     if (p) pickPlace(p);
   };
 
-  const card = "rounded-[12px] border border-edge bg-raised p-4";
+  const card = "rounded-xl border border-edge bg-raised p-4";
   const panel = (
     <div className="flex flex-col gap-4 p-4">
       {!online && (
@@ -202,7 +202,7 @@ function MapScreen() {
       <PublicHeader />
       <div className="relative flex min-h-0 flex-1">
         {wide && (
-          <aside className="scroll-quiet flex w-[380px] shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
+          <aside className="scroll-quiet flex w-95 shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
             <div className="sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
               <MapSearch onPick={pickPlace} />
             </div>
@@ -230,7 +230,7 @@ function MapScreen() {
               <MapSearch onPick={pickPlace} />
             </div>
           )}
-          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-[102px] mr-[60px]"}`}>
+          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-15"}`}>
             <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
               end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
           </div>}
@@ -238,11 +238,11 @@ function MapScreen() {
 
         {wide === false && (
           <section aria-label={t(L.rightNow)}
-            className="sheet absolute inset-x-0 bottom-0 z-30 flex h-[78dvh] flex-col rounded-t-[16px] border-t border-edge bg-panel shadow-[var(--shadow-card)]"
+            className="sheet absolute inset-x-0 bottom-0 z-30 flex h-[78dvh] flex-col rounded-t-[16px] border-t border-edge bg-panel shadow-(--shadow-card)"
             style={{ transform: sheet ? "translateY(0)" : "translateY(calc(100% - 88px))" }}>
             <button type="button" onClick={() => setSheet(!sheet)} aria-expanded={sheet}
               aria-label={sheet ? t(L.sheetClose) : t(L.sheetOpen)}
-              className="flex h-[88px] w-full shrink-0 flex-col justify-center gap-1.5 px-5 text-left">
+              className="flex h-22 w-full shrink-0 flex-col justify-center gap-1.5 px-5 text-left">
               <span className="mx-auto flex items-center gap-1.5 text-muted">
                 <span aria-hidden className="h-1 w-10 rounded-full bg-edge" />
                 <ChevronUp aria-hidden className={`h-4 w-4 transition-transform ${sheet ? "rotate-180" : ""}`} />
