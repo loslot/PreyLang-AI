@@ -6,6 +6,7 @@ import { usePrefs } from "@/lib/prefs";
 import { SCORE_MEANING, featureLabel } from "@/lib/scoreLabels";
 import RiskSimulator from "@/components/RiskSimulator";
 import { TopBar } from "@/components/ui/TopBar";
+import { KhmerTextileBackdrop } from "@/components/public/KhmerTextile";
 
 const T = {
   title: { km: "អំពី PreyLang-AI", en: "About PreyLang-AI" },
@@ -48,16 +49,18 @@ export default function AboutPage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:py-12">
-        <h1 className="text-3xl font-semibold text-text">{t(T.title)}</h1>
-        <p className="mt-3 max-w-2xl text-lg text-muted">{t(T.intro)}</p>
+      <div className="relative flex-1">
+      <KhmerTextileBackdrop soft />
+      <main className="relative mx-auto w-full max-w-5xl flex-1 px-5 py-10 md:px-8 md:py-16">
+        <h1 className="text-3xl font-semibold tracking-tight text-text md:text-4xl">{t(T.title)}</h1>
+        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{t(T.intro)}</p>
 
-        <section className="mt-10 border-t border-edge pt-6">
+        <section className="mt-14 border-t border-edge pt-10">
           <h2 className="text-xl font-semibold text-text">{t(T.scoreTitle)}</h2>
           <p className="mt-2 text-text">{t(SCORE_MEANING)}</p>
         </section>
 
-        <section className="mt-10 border-t border-edge pt-6">
+        <section className="mt-14 border-t border-edge pt-10">
           <h2 className="text-xl font-semibold text-text">{t(T.modelTitle)}</h2>
           {modelError || (model && !m) ? (
             <p className="mt-2 text-muted">{t(T.unavailable)}</p>
@@ -85,7 +88,7 @@ export default function AboutPage() {
           )}
         </section>
 
-        <section className="mt-10 border-t border-edge pt-6">
+        <section className="mt-14 border-t border-edge pt-10">
           <h2 className="text-xl font-semibold text-text">{t(T.sourcesTitle)}</h2>
           <ul className="mt-3 divide-y divide-edge rounded-lg border border-edge">
             {SOURCES.map((s) => (
@@ -102,11 +105,12 @@ export default function AboutPage() {
           </ul>
         </section>
 
-        <section className="mt-10 border-t border-edge pt-6">
+        <section className="mt-14 border-t border-edge pt-10">
           <h2 className="mb-4 text-xl font-semibold text-text">{t(T.simTitle)}</h2>
           <RiskSimulator />
         </section>
       </main>
+      </div>
     </div>
   );
 }

@@ -51,7 +51,7 @@ export default function AreasPage() {
         </label>
       </PageHeader>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         <Kpi label={t(A.areasWithFires)} value={areas.filter((a) => a.incidents_today > 0).length} icon={Trees} loading={loading} />
         <Kpi label={t(A.firesInAreasToday)} value={areas.reduce((n, a) => n + a.incidents_today, 0)} icon={Flame} loading={loading} />
         <Kpi label={t(A.firesInAreas7d)} value={areas.reduce((n, a) => n + a.incidents_7d, 0)} icon={CalendarDays} loading={loading} />

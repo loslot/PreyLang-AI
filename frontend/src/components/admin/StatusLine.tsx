@@ -19,7 +19,7 @@ export function StatusLine({ data, stale }: { data: AdminOverview | null; stale:
   const latestTime = latest && latest.length > 10 ? latest.slice(11, 16) : latest;
   const loading = data === null;
   return (
-    <section aria-label={t(A.overview)} className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+    <section aria-label={t(A.overview)} className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
       <Kpi label={t(A.firesToday)} value={<RollingNumber value={data?.fires_today} />} sub={day ? `${t(A.forDay)} ${day}` : t(S.noDataDay)} icon={Flame} hot loading={loading} />
       <Kpi label={t(A.highCritical)} value={<RollingNumber value={data?.high_critical_today} />} icon={TriangleAlert} loading={loading} />
       <Kpi label={t(A.waitingTeam)} value={<RollingNumber value={data?.waiting_for_team} />} sub={t(A.incidentsWord)} icon={Users} loading={loading} />

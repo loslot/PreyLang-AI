@@ -47,7 +47,7 @@ export function CardHeader({
   id?: string;
 }) {
   return (
-    <div className={`flex flex-wrap items-center gap-2.5 px-5 py-4 ${border ? "border-b border-edge" : ""}`}>
+    <div className={`flex flex-wrap items-center gap-3 px-6 py-5 ${border ? "border-b border-edge" : ""}`}>
       {Icon && (
         <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-[9px] ${iconClass}`}>
           <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
@@ -87,14 +87,14 @@ export function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className={`${CARD} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-4 ${className}`}>
-      <p className="relative truncate text-[13px] text-muted">{label}</p>
+    <div className={`${CARD} relative overflow-hidden px-5 py-4 sm:px-6 sm:py-5 ${className}`}>
+      <p className="relative truncate text-[13px] font-medium text-muted">{label}</p>
       {loading ? (
         <span className="mt-1.5 block h-7 w-16 animate-pulse rounded-lg bg-raised" />
       ) : (
-        <p className={`num relative mt-1 truncate text-[22px] font-bold leading-tight sm:text-[26px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+        <p className={`num relative mt-2 truncate text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
       )}
-      {sub && <p className="relative mt-1.5 truncate text-xs text-muted">{sub}</p>}
+      {sub && <p className="relative mt-2 truncate text-xs text-muted">{sub}</p>}
       {Icon && (
         <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.22] sm:block" strokeWidth={1.4} />
       )}
@@ -123,7 +123,7 @@ export function StatCard({
   loading?: boolean;
 }) {
   return (
-    <div className={`relative flex items-center gap-3.5 overflow-hidden rounded-card border border-edge px-5 py-[18px] ${TONE[tone]}`}>
+    <div className={`relative flex items-center gap-3.5 overflow-hidden rounded-card border border-edge px-6 py-5 ${TONE[tone]}`}>
       <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-[14px] bg-panel">
         <Icon className="h-7 w-7" strokeWidth={1.9} />
       </span>
@@ -185,8 +185,8 @@ export function Chip({
 
 export const TABLE = "w-full border-collapse text-left text-sm";
 export const THEAD = "bg-[color-mix(in_srgb,var(--color-raised)_55%,var(--color-panel))]";
-export const TH = "whitespace-nowrap border-b border-edge px-4 py-3 text-[13px] font-semibold text-muted";
-export const TD = "border-b border-edge px-4 py-3 align-middle";
+export const TH = "whitespace-nowrap border-b border-edge px-5 py-3.5 text-[13px] font-semibold text-muted";
+export const TD = "border-b border-edge px-5 py-4 align-middle";
 export const TR = "transition-colors hover:bg-raised/50 [&:last-child>td]:border-b-0";
 
 export function TableSkeleton({ rows = 4, cols }: { rows?: number; cols: number }) {
@@ -221,7 +221,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={`px-5 py-12 text-center text-sm text-muted ${className}`}>
+    <div className={`px-6 py-14 text-center text-sm text-muted ${className}`}>
       <span aria-hidden className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[18px] bg-raised text-accent">
         <Icon className="h-[30px] w-[30px]" strokeWidth={1.8} />
       </span>
@@ -287,7 +287,7 @@ export function Banner({
   return (
     <div
       role={tone === "warn" ? "alert" : undefined}
-      className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px] text-text ${
+      className={`flex items-start gap-3 rounded-xl border px-5 py-4 text-[13px] leading-relaxed text-text ${
         tone === "warn" ? "border-warn/30 bg-warn-soft" : "border-transparent bg-secondary-soft"
       } ${className}`}
     >

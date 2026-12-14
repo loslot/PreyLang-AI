@@ -148,7 +148,7 @@ export function OverviewCharts({ data }: { data: AdminOverview | null }) {
   const charts = [perDay, byArea, byStatus].filter(Boolean).length;
   if (!charts) return <p className="mt-4 text-sm text-muted">{t(A.chartsHidden)}</p>;
   return (
-    <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+    <div className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
       {perDay && <FiresPerDayChart data={perDay} />}
       {byArea && <FiresByAreaChart data={byArea} />}
       {byStatus && <StatusChart data={byStatus} />}

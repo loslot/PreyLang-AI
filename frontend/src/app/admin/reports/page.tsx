@@ -70,7 +70,7 @@ export default function ReportsPage() {
       )}
 
       {rows === null ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           {[0, 1].map((k) => (
             <div key={k} className="h-36 animate-pulse rounded-card border border-edge bg-panel" />
           ))}
@@ -97,7 +97,7 @@ export default function ReportsPage() {
           )}
         </Card>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-6 md:grid-cols-2">
           {rows.map((r) => (
             <li key={r.id}>
               <Card as="article" className="flex h-full flex-col p-5">

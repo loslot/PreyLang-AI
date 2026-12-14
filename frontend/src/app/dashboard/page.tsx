@@ -101,7 +101,7 @@ export default function UserDashboard() {
 
       <div className="flex min-w-0 flex-col">
         {/* One large status for followed areas. Never "safe". */}
-        <section aria-live="polite" className="border-b border-edge px-4 py-6 md:px-6 md:py-8">
+        <section aria-live="polite" className="border-b border-edge px-5 py-8 md:px-8 md:py-10">
           <p className="label-caps">{t(U.myAreas)}</p>
           {failed ? (
             <p className="mt-2 text-xl text-text">{t(S.serverDown)}</p>
@@ -143,7 +143,7 @@ export default function UserDashboard() {
         </section>
 
         {/* Followed areas with a 7-day trend */}
-        <section className="border-b border-edge px-4 py-5 md:px-6">
+        <section className="border-b border-edge px-5 py-6 md:px-8 md:py-7">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-text">{t(U.myAreas)}</h2>
             <button
@@ -155,9 +155,9 @@ export default function UserDashboard() {
             </button>
           </div>
           {ov && ov.areas.length > 0 && (
-            <ul className="mt-3 divide-y divide-edge border-y border-edge">
+            <ul className="mt-5 divide-y divide-edge border-y border-edge">
               {ov.areas.map((a) => (
-                <li key={a.name} className="flex items-center gap-4 py-3">
+                <li key={a.name} className="flex items-center gap-4 py-4">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-text">{a.name}</p>
                     <p className="text-sm text-muted">
@@ -176,7 +176,7 @@ export default function UserDashboard() {
 
         <div className="grid gap-0 md:grid-cols-2">
           {/* New since last visit */}
-          <section className="border-b border-edge px-4 py-5 md:border-r md:px-6">
+          <section className="border-b border-edge px-5 py-6 md:border-r md:px-8 md:py-7">
             <h2 className="label-caps">{t(U.newSince)}</h2>
             {ov && (ov.previous_visit === null ? (
               <p className="mt-2 text-text">{t(U.firstVisit)}</p>
@@ -191,7 +191,7 @@ export default function UserDashboard() {
             {ov?.previous_visit && <p className="mt-1 font-mono text-[13px] text-muted">{utc(ov.previous_visit)}</p>}
           </section>
           {/* Is anything near me? (browser only) */}
-          <section className="border-b border-edge px-4 py-5 md:px-6">
+          <section className="border-b border-edge px-5 py-6 md:px-8 md:py-7">
             <NearMe cells={cells} date={cellDate} onHere={setHere} />
           </section>
 
@@ -199,7 +199,7 @@ export default function UserDashboard() {
         </div>
 
         {/* Safety steps */}
-        <section className="border-b border-edge px-4 py-5 md:px-6">
+        <section className="border-b border-edge px-5 py-6 md:px-8 md:py-7">
           <h2 className="text-lg font-semibold text-text">{t(U.safetyTitle)}</h2>
           <ol className="mt-3 flex flex-col gap-3">
             {SAFETY_STEPS.map((s, i) => (
@@ -212,7 +212,7 @@ export default function UserDashboard() {
         </section>
 
         {/* Telegram */}
-        <section className="px-4 py-5 md:px-6">
+        <section className="px-5 py-6 md:px-8 md:py-7">
           {ov?.telegram_channel_url ? (
             <a
               href={ov.telegram_channel_url}

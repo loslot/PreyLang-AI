@@ -44,7 +44,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
 
   return (
     <>
-      <section className="border-b border-edge px-5 pb-5 pt-5">
+      <section className="border-b border-edge px-6 pb-6 pt-6">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-edge px-2 py-0.5 text-[13px] font-medium text-text">
             <span aria-hidden className="live-dot h-1.5 w-1.5 rounded-full bg-success" />
@@ -97,7 +97,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
         </p>
       </section>
 
-      <section className="border-b border-edge px-5 py-4">
+      <section className="border-b border-edge px-6 py-5">
         <h2 className="label-caps">{t(L.topProvinces)}</h2>
         {loading && !summary ? (
           <div className="mt-3 flex flex-col gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9" />)}</div>
@@ -125,7 +125,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
         )}
       </section>
 
-      <section className="border-b border-edge px-5 py-4">
+      <section className="border-b border-edge px-6 py-5">
         <h2 className="label-caps">{t(L.followTitle)}</h2>
         <p className="mt-1.5 text-[14px] text-muted">{t(L.followText)}</p>
         <div className="mt-3 flex flex-wrap gap-2">

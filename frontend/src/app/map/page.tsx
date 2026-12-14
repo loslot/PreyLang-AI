@@ -37,7 +37,11 @@ const REFRESH_MS = 10 * 60_000;
 
 function MapScreen() {
   const { t } = usePrefs();
-  const near = useSearchParams().get("near") === "1";
+  const params = useSearchParams();
+  const near = params.get("near") === "1";
+  /** Deep link from the landing globe: /map?fire=<detection id>. */
+  const fireParam = Number(params.get("fire")) || null;
+  const fireLinkDone = useRef(false);
   const online = useOnline();
   const [detections, setDetections] = useState<Detection[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -109,6 +113,18 @@ function MapScreen() {
     [shown],
   );
 
+  // Open the fire picked on the landing globe once the data is in, widening the time window if needed.
+  useEffect(() => {
+    if (!fireParam || fireLinkDone.current || detections.length === 0 || !end) return;
+    const d = detections.find((x) => x.id === fireParam);
+    fireLinkDone.current = true;
+    if (!d) return;
+    const age = end - Date.parse(d.time_utc);
+    if (age > 24 * 3_600_000) setWindowHours(age > 72 * 3_600_000 ? 168 : 72);
+    setCursor(end);
+    setSelected(d.id);
+  }, [fireParam, detections, end]);
+
   const focusOn = (f: Focus) => setFocus({ ...f, key: Date.now() });
   const pickPlace = (p: Place) => {
     focusOn({ bbox: p.bbox });
@@ -139,7 +155,7 @@ function MapScreen() {
       )}
       <CambodiaNow summary={summary} loading={loading} error={error} onRetry={load} onLargest={showLargest}
         onProvince={(p) => showProvince(p.name)} telegramUrl={overview?.telegram_channel_url} botUrl={overview?.telegram_bot_url} stale={overview?.stale} />
-      <section className="border-b border-edge px-5 py-4">
+      <section className="border-b border-edge px-6 py-5">
         <NearMeLive detections={detections} autoFocus={near}
           onHere={(h) => {
             if (h.nearest) setSelected(h.nearest.id);
@@ -147,7 +163,7 @@ function MapScreen() {
             if (wide === false) setSheet(false);
           }} />
       </section>
-      <section className="border-b border-edge px-5 py-4">
+      <section className="border-b border-edge px-6 py-5">
         <h2 className="text-[15px] font-semibold text-text">{t({ km: "ពិន្ទុ AI ថ្ងៃស្អែក (NOAA-20)", en: "Next-day AI scores (NOAA-20)" })}</h2>
         <p className="mt-1 text-[13px] text-muted">{t(SCORE_MEANING)}</p>
         {scored.length === 0 ? (
@@ -169,10 +185,10 @@ function MapScreen() {
           </ol>
         )}
       </section>
-      <section className="border-b border-edge px-5 py-4">
+      <section className="border-b border-edge px-6 py-5">
         <Legend />
       </section>
-      <section className="px-5 py-4">
+      <section className="px-6 py-5">
         <h2 className="label-caps flex items-center gap-1.5"><Info aria-hidden className="h-3.5 w-3.5" /> {t(L.limitTitle)}</h2>
         <p className="mt-2 border-l-2 border-edge pl-3 text-[14px] text-muted">{t(L.limitText)}</p>
         <p className="mt-3 text-[13px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC, geoBoundaries</p>
@@ -186,7 +202,7 @@ function MapScreen() {
       <div className="relative flex min-h-0 flex-1">
         {wide && (
           <aside className="scroll-quiet flex w-[380px] shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
-            <div className="sticky top-0 z-10 border-b border-edge bg-panel/95 px-5 py-3 backdrop-blur">
+            <div className="sticky top-0 z-10 border-b border-edge bg-panel px-6 py-3.5">
               <MapSearch onPick={pickPlace} />
             </div>
             {panel}

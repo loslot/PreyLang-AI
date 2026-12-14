@@ -158,7 +158,7 @@ export default function TeamsPage() {
       </Card>
 
       {/* Existing teams */}
-      <Card className="mt-4 overflow-hidden">
+      <Card className="mt-8 overflow-hidden">
         <CardHeader
           icon={Users}
           title={km ? "ក្រុមដែលមានស្រាប់" : "Existing teams"}
