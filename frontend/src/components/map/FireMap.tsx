@@ -2,10 +2,10 @@
 
 import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 import type * as GeoJSON from "geojson"; // explicit, so the editor always finds these types
+import { RISK_MAP_COLORS } from "./riskColors";
 import { Box, Globe2, Layers, Maximize, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
-import { MAP_LABELS } from "@/lib/mapLabels";
 import { M } from "@/lib/mapStrings";
 import { usePrefs } from "@/lib/prefs";
 import { cambodiaTime } from "@/lib/time";
@@ -155,7 +155,7 @@ function windGeoJSON(cells: WindCell[]): GeoJSON.FeatureCollection {
  * show its highest risk.
  */
 const RISK_N: Record<string, number> = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
-export const RISK_MAP_COLORS = { CRITICAL: "#DC2626", HIGH: "#F97316", MEDIUM: "#FBBF24", LOW: "#FEF08A", NONE: "#94A3B8" } as const;
+export { RISK_MAP_COLORS };
 const riskColorOf = (prop: string): ExpressionSpecification => [
   "match", ["get", prop],
   4, RISK_MAP_COLORS.CRITICAL, 3, RISK_MAP_COLORS.HIGH, 2, RISK_MAP_COLORS.MEDIUM, 1, RISK_MAP_COLORS.LOW,
@@ -181,7 +181,9 @@ const CLUSTER_R: ExpressionSpecification = ["step", ["get", "point_count"], 12, 
  * One ring layer per circle size, so the animation only changes plain numbers each frame (a
  * per-feature expression would make the map rebuild the fire layer on every frame).
  */
-const WAVE_SIZES: { key: string; filter: ExpressionSpecification; r: number; color: string | ExpressionSpecification }[] = [
+const WAVE_SIZES: { key: string; filter: ExpressionSpecification; r: number; color: string | ExpressionSpecification; near?: boolean }[] = [
+  // zoomed in (zoom >= 6.9): every single fire sends rings in its risk colour, as on the dashboard map
+  { key: "near", filter: ["!", ["has", "point_count"]], r: 10, color: FIRE_RISK_C, near: true },
   { key: "one", filter: ["!", ["has", "point_count"]], r: 4, color: GROUP_RISK_C },
   { key: "s", filter: ["all", ["has", "point_count"], ["<", ["get", "point_count"], 10]], r: 12, color: GROUP_RISK_C },
   { key: "m", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 10], ["<", ["get", "point_count"], 50]], r: 16, color: GROUP_RISK_C },
@@ -202,9 +204,11 @@ function overlayLayers(light: boolean): LayerSpecification[] {
     { id: "prov-line", type: "line", source: "provinces", paint: { "line-color": adminLine, "line-width": 1, "line-opacity": 0.45 } },
     { id: "dist-line", type: "line", source: "districts", minzoom: 8, paint: { "line-color": adminLine, "line-width": 0.6, "line-opacity": 0.3, "line-dasharray": [3, 2] } },
     { id: "wind-line", type: "line", source: "wind", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#0C4A6E" : "#7DD3FC", "line-width": 1.4, "line-opacity": 0.75 } },
-    // zoom < 7: clusters, each sending out signal rings (animated; hidden with reduced motion)
+    // signal rings (animated; hidden with reduced motion): from the groups when zoomed out,
+    // from each single fire when zoomed in
     ...WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((_, i) => ({
-      id: `fire-wave-${w.key}-${i}`, type: "circle", source: "fires-c", maxzoom: 6.9, filter: w.filter,
+      id: `fire-wave-${w.key}-${i}`, type: "circle", filter: w.filter,
+      ...(w.near ? { source: "fires", minzoom: 6.9 } : { source: "fires-c", maxzoom: 6.9 }),
       paint: {
         "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": w.color, "circle-stroke-width": 2, "circle-radius": w.r, "circle-stroke-opacity": 0,
         // updated every frame, so no built-in easing between values (it would make the rings lag and jump)
@@ -240,7 +244,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
         "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 2],
         "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 6, 10, 11, 26],
         "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.15, "rgba(252,211,77,0.25)", 0.4, "rgba(251,146,60,0.55)", 0.7, "rgba(249,115,22,0.8)", 1, "rgba(239,68,68,0.9)"],
-        "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0, 7, 0.9, 9.5, 0.6, 11, 0],
+        "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0, 7, 0.45, 9.5, 0.3, 11, 0],
       },
     },
     // Keep individual detections tappable while the heatmap is visible (zoom 7–10).
@@ -255,35 +259,47 @@ function overlayLayers(light: boolean): LayerSpecification[] {
       id: "fire-pulse", type: "circle", source: "fires", minzoom: 7, filter: ["==", ["get", "critical"], 1],
       paint: { "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#EF4444", "circle-stroke-width": 1.5, "circle-radius": 10, "circle-stroke-opacity": 0 },
     },
+    // Zoomed-in fire: soft glow + solid dot with a white edge (same look as the dashboard map).
+    // Every fire is at least a clear, tappable size; stronger fires are drawn bigger.
     {
-      id: "fire-dots", type: "circle", source: "fires", minzoom: 8,
+      id: "fire-dots-glow", type: "circle", source: "fires", minzoom: 6.9,
       paint: {
         "circle-color": FIRE_RISK_C,
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, FRP_RADIUS(0.7), 12, FRP_RADIUS(1), 16, FRP_RADIUS(1.5)] as never,
-        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, ["*", 0.7, AGE_OPACITY], 11, AGE_OPACITY] as never,
-        "circle-stroke-color": light ? "#7C2D12" : "#07090C",
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0, 11, 1],
-        "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 11, 0.8],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 14, 10, 20, 14, 26],
+        "circle-blur": 1,
+        "circle-opacity": 0.35,
       },
     },
     {
-      id: "fire-sat-label", type: "symbol", source: "fires", minzoom: 11,
+      id: "fire-dots", type: "circle", source: "fires", minzoom: 6.9,
+      paint: {
+        "circle-color": FIRE_RISK_C,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, ["max", 7, FRP_RADIUS(0.7)], 10, ["max", 8, FRP_RADIUS(1)], 14, ["max", 10, FRP_RADIUS(1.3)], 16, ["max", 11, FRP_RADIUS(1.5)]] as never,
+        "circle-opacity": ["max", 0.8, AGE_OPACITY] as never,
+        "circle-stroke-color": "#FFFFFF",
+        "circle-stroke-width": 2,
+        "circle-stroke-opacity": 0.95,
+      },
+    },
+    {
+      id: "fire-sat-label", type: "symbol", source: "fires", minzoom: 9,
       layout: {
         "text-field": ["get", "place"],
         "text-font": FONT,
-        "text-size": 13,
-        "text-offset": [0, 1.2],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 11, 14],
+        "text-offset": [0, 1.5],
         "text-anchor": "top",
-        "text-optional": true,
-        // when labels would overlap, the strongest fire keeps its name
-        "symbol-sort-key": ["-", 0, ["get", "frp"]],
+        // every fire keeps its name, even where labels overlap; the strongest is drawn on top
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+        "symbol-sort-key": ["get", "frp"],
       },
       paint: {
         "text-color": light ? "#111827" : "#FFFFFF",
         "text-halo-color": light ? "#FFFFFF" : "#07090C",
         "text-halo-width": 2,
         "text-halo-blur": 0.5,
-        "text-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 11.7, 1],
+        "text-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0, 9.5, 1],
       },
     },
     {
@@ -298,7 +314,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
 }
 
 const LAYER_GROUPS: Record<LayerKey, string[]> = {
-  fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
+  fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots-glow", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
   protected: ["pa-fill", "pa-line"],
   admin: ["prov-line", "dist-line"],
   wind: ["wind-line"],
@@ -359,7 +375,6 @@ export default function FireMap({
   const [tilesFailed, setTilesFailed] = useState(false);
   const [menu, setMenu] = useState<null | "mode" | "layers">(null);
   const popup = useRef<maplibregl.Popup | null>(null);
-  const labels = useRef<maplibregl.Marker[]>([]);
   const seen = useRef<Set<number> | null>(null);
   const freshIds = useRef<Set<number>>(new Set());
   const byId = useMemo(() => new Map(detections.map((d) => [d.id, d])), [detections]);
@@ -589,38 +604,6 @@ export default function FireMap({
       io.disconnect();
     };
   }, [ready, reduceMotion, detections]);
-
-  // Khmer place names as HTML (MapLibre cannot shape Khmer). English uses the basemap labels.
-  useEffect(() => {
-    const map = mapRef.current;
-    labels.current.forEach((m) => m.remove());
-    labels.current = [];
-    if (!map || !ready) return;
-    // In Khmer, Latin names of provinces, cities and countries would double the Khmer labels:
-    // hide them until zoom 9, where the Khmer labels stop and towns/villages matter.
-    for (const l of map.getStyle().layers ?? []) {
-      if (l.type !== "symbol" || !/^(place|label)_(state|city|country)/.test(l.id)) continue;
-      const orig = (l.metadata as { origMin?: number } | undefined)?.origMin ?? l.minzoom ?? 0;
-      map.setLayerZoomRange(l.id, lang === "km" ? Math.max(9, orig) : orig, l.maxzoom ?? 24);
-    }
-    if (lang !== "km") return;
-    for (const l of MAP_LABELS) {
-      if (l.kind === "country" || l.kind === "water") continue;
-      const el = document.createElement("span");
-      el.className = "map-label";
-      el.lang = "km";
-      el.dataset.kind = l.kind;
-      el.dataset.tier = String(l.tier);
-      el.textContent = l.name.km;
-      labels.current.push(new maplibregl.Marker({ element: el }).setLngLat([l.lon, l.lat]).addTo(map));
-    }
-    const tier = () => box.current?.setAttribute("data-zoom-tier", map.getZoom() < 7 ? "1" : "2");
-    tier();
-    map.on("zoom", tier);
-    return () => {
-      map.off("zoom", tier);
-    };
-  }, [lang, ready, styleTick]);
 
   const chooseMode = (m: BaseMode) => {
     setMode(m);

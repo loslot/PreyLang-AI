@@ -26,7 +26,7 @@ export function ActivityFeed({ items, onOpenIncident }: { items: ActivityItem[] 
   const { t, lang } = usePrefs();
   return (
     <section aria-label={t(A.liveActivity)} className="flex min-h-0 flex-1 flex-col">
-      <CardHeader icon={Activity} title={t(A.liveActivity)} />
+      <CardHeader size="lg" icon={Activity} title={t(A.liveActivity)} />
       <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
         {items === null ? null : items.length === 0 ? (
           <p className="px-4 py-6 text-sm text-muted">{t(A.noActivity)}</p>

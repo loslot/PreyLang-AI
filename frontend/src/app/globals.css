@@ -293,6 +293,13 @@ html[data-reduce-motion="true"] *::after {
   font-style: italic;
   color: #bfe3ff;
 }
+.map-label[data-kind="fire"] {
+  font-size: 12px;
+  line-height: 1.6;
+}
+[data-fire-names="0"] .map-label[data-kind="fire"] {
+  display: none;
+}
 [data-zoom-tier="1"] .map-label[data-tier="2"] {
   display: none;
 }
