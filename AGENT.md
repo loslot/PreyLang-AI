@@ -69,9 +69,66 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
 - `middleware.ts`: page guard. It calls `/api/v1/auth/me` with `X-Auth-Scope`. There are separate cookies `pl_user_session` / `pl_admin_session`.
 - `lib/api.ts`: typed API client and shared types. `lib/auth.tsx`: session. `lib/prefs.tsx`: language (`km` default / `en`), theme, reduce-motion.
 - i18n: strings are `{ km, en }` objects (`BiLabel`) in `lib/*Strings.ts`, used through `t(label)`. Khmer still needs a native-speaker review.
-- Components: `admin/` (AdminShell, IncidentTable/Drawer, AlertsPanel, Charts…), `map/` (FireMap, CellMap, basemaps, riskColors),
+- Components: `admin/` (AdminShell, IncidentTable/Drawer, ReportDrawer, PhotoViewer, AlertsPanel, Charts…), `map/` (FireMap, CellMap, basemaps, riskColors),
   `manager/` (MapView, GoHereFirst, TimeRiver, WindParticles), `live/`, `public/`, `user/`, `ui/`, `RiskSimulator.tsx`, `WhyThisScore.tsx`.
 - Static geo data: `public/geo/*.geojson`.
+- Admin UI kit (`components/admin/ui.tsx`, `PageHeader.tsx`): `Card` (accepts any HTML props, `as=`), `Chip` (variants such as `team`, `reviewing`),
+  `EmptyState`, `Segmented`, `useToast`, and `btn(kind, size)` with kinds `default|primary|outline|danger` and sizes `sm|md`. Reuse them.
+- Drawer pattern (copy `IncidentDrawer` / `ReportDrawer`): `fixed inset-0 z-50` with a dim backdrop and a right `motion.aside`, wrapped in `<AnimatePresence>`.
+  Close with Escape (skip it if `e.defaultPrevented`), ×, or a backdrop click. `PhotoViewer` sits above it at z-70 and takes Escape first.
+- Theme tokens live in `app/globals.css` `@theme`: `bg panel raised edge text muted faint accent secondary indigo danger warn fire-*`.
+  `fire-*` is used **only** for fire and risk. Dark is the default; light is `html[data-theme="light"]`.
+- Times: `lib/time.ts` → `cambodiaTime(iso, lang)` (UTC+7) and `hhmm()`. The API sends UTC.
+
+## Features changed in this branch (Dev_Vandeth, Dec 2026, not yet committed unless git says otherwise)
+- **Login / register design** (`components/auth/`):
+  - `AuthFrame.tsx`: shared by login, admin login, register, forgot and reset pages. Left: the public FireMap (**do not touch the map**).
+    Right: the form column, which now has `EarthBackdrop.tsx` behind it.
+  - `EarthBackdrop.tsx`: blurred EOX Sentinel‑2 satellite tiles (z6, x49–51, y28–30, centred on Cambodia) plus the required
+    "Imagery: Sentinel‑2 cloudless 2024 by EOX (CC BY‑NC‑SA 4.0)" credit line.
+  - `AuthCard3D.tsx`: a frosted glass card with a soft shadow and a **subtle 2.5° tilt** toward the mouse (off on touch screens
+    and with reduce motion). `tone="indigo"` is for admin; the user pages are green.
+  - CSS classes in `globals.css`: `.auth3d*`, `.auth3d-key` (button with a pressed-down look), `.earth-backdrop*`.
+  - Login pages: `app/login`, `app/admin/login` → `AuthCard3D` + `AuthHeading` + `LoginForm`. `app/register/page.tsx` uses the same card,
+    has icon inputs, and groups the location fields (village/commune/district/province) in a 2×2 grid inside a fieldset.
+  - `PasswordField icon` = the login styling (lock icon). Without `icon` it keeps the plain style (used by account settings).
+- **Admin Reports** (`app/admin/reports/page.tsx`):
+  - Opens on the **All** tab, loads the list once (`fetchReports()`, newest 200), and filters "To review" (`!reviewed_at`) on the client.
+    Both tab counts are always known.
+  - Click a card (or press Enter on it) → `ReportDrawer`. The photo and "mark reviewed" buttons on a card use `stopPropagation`.
+- **ReportDrawer** (`components/admin/ReportDrawer.tsx`, 560/680px wide):
+  - Large uncropped photo on a blurred copy of itself, with Enlarge / Full size / Download buttons.
+  - A strip of all photos from the same fire.
+  - The full note, the reporter, sent and reviewed times (Cambodia time).
+  - The linked fire, loaded with `fetchIncidentDetail`: badges, place, coordinates, team, an "Open this fire" link, Google Maps,
+    and other reports on the fire (click one to switch to it).
+- **PhotoViewer** (`components/admin/PhotoViewer.tsx`):
+  - Optional `gallery` prop for previous / next (arrows, ← →).
+  - Zoom 100–300% (click the photo, +/− keys or buttons; the photo can be scrolled when zoomed).
+  - Download and full-size buttons.
+  - Used by the report cards, the ReportDrawer and the incident panel.
+- **Incidents deep link**: `/admin/incidents?date=YYYY-MM-DD&incident=ID` opens that incident's drawer.
+  When a date is given, the page loads 120 days of dates so the day picker includes it.
+- Field report data (`FieldReport`): `id, incident_id|null, kind (fire|farm_burning|false_alarm|put_out), note, reporter, has_photo,
+  created_at, reviewed_at`. Photo URL: `reportPhotoUrl(id)` → `/api/v1/reports/{id}/photo?scope=admin`, admin-only, EXIF already stripped.
+
+## How the user likes to work (important)
+- Wants a **clean, calm UI**. Flashy effects (spinning globe, glows, glare, floating icons) were rejected: "if I am a user I will be shocked".
+  Subtle depth is fine: a soft shadow, a small tilt, a button that presses down, blur and glass.
+- Likes visual features with images and maps. "We can scroll", so bigger content is OK.
+- "Don't touch the map" when asked to restyle something next to it.
+- Messages are short. Infer the target page from context and confirm with a screenshot.
+
+## Checking UI changes visually (no Playwright installed)
+```bash
+cd frontend && npx next dev -p 3100        # run in the background; stop it afterwards
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars \
+  --window-size=1440,900 [--force-dark-mode] --virtual-time-budget=8000 --screenshot="<scratchpad>/x.png" http://localhost:3100/login
+```
+- Edge headless never renders narrower than about 500px, so use 520px for "mobile".
+- Theme follows `--force-dark-mode`.
+- Pages behind a login (`/admin/*`, `/dashboard`) need the backend, a session and data. Without them, only type-check and lint
+  (`npx tsc --noEmit -p .`, `npx eslint <paths>`).
 
 ## Project rules / conventions (keep these)
 - Use only real data. Never fill in missing values or simulate detections. Show "unavailable" states instead.
@@ -86,6 +143,9 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
 - The README has small inconsistencies (one Windows step uses port 8005; it mentions branch `redesign-accounts`). The real default is 8002.
 - Telegram bot `@preylang_alerts_bot` is polled from a teammate's machine. A local poller gets 409 Conflict and the local subscriber count stays 0.
 - `backend/models/preylangai_model.broken.pkl` is a leftover. The app loads `preylangai_model.pkl`.
+- `AGENT.md` itself is listed in `.gitignore` (the user added this), so it stays local and is never committed.
+- Windows: shell edits via Python should write with `newline="\n"`. Git warns about LF→CRLF; that's harmless.
+- `fetchReports(unreviewed)` still accepts the flag, but the Reports page no longer uses it.
 
 ## Git
 - Repo: github.com/loslot/PreyLang-AI. Main branch: `main`. This user works on `Dev_Vandeth`. Other branches: `Los`, `Dev_Raksa`, `piseth`.
