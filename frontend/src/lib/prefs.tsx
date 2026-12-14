@@ -15,26 +15,22 @@ interface Prefs {
   /** True when the OS asks for less motion OR the visible switch is on. */
   reduceMotion: boolean;
   /** The visible switch's own state. */
-  reduceMotionSwitch: boolean;
-  setReduceMotionSwitch: (on: boolean) => void;
 }
 
 const PrefsContext = createContext<Prefs | null>(null);
 
 const LANG_KEY = "preylang_lang";
-const MOTION_KEY = "preylang_reduce_motion";
 const THEME_KEY = "preylang_theme";
 
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("km");
   const [osReduce, setOsReduce] = useState(false);
-  const [reduceMotionSwitch, setSwitch] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
     const saved = window.localStorage.getItem(LANG_KEY);
     if (saved === "en" || saved === "km") setLangState(saved);
-    setSwitch(window.localStorage.getItem(MOTION_KEY) === "true");
+    window.localStorage.removeItem("preylang_reduce_motion"); // old manual switch, now removed
     const savedTheme = window.localStorage.getItem(THEME_KEY);
     const themeQuery = window.matchMedia("(prefers-color-scheme: light)");
     setTheme(savedTheme === "light" || savedTheme === "dark" ? savedTheme : themeQuery.matches ? "light" : "dark");
@@ -54,7 +50,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const reduceMotion = osReduce || reduceMotionSwitch;
+  const reduceMotion = osReduce;
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = String(reduceMotion);
   }, [reduceMotion]);
@@ -72,11 +68,6 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const setReduceMotionSwitch = useCallback((on: boolean) => {
-    setSwitch(on);
-    window.localStorage.setItem(MOTION_KEY, String(on));
-  }, []);
-
   const value = useMemo<Prefs>(
     () => ({
       lang,
@@ -85,10 +76,8 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       toggleTheme,
       t: (label) => label[lang],
       reduceMotion,
-      reduceMotionSwitch,
-      setReduceMotionSwitch,
     }),
-    [lang, setLang, theme, toggleTheme, reduceMotion, reduceMotionSwitch, setReduceMotionSwitch],
+    [lang, setLang, theme, toggleTheme, reduceMotion],
   );
 
   return (

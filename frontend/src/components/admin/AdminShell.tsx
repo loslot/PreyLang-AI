@@ -24,7 +24,7 @@ import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
-import { LangSwitch, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
+import { LangSwitch, ThemeSwitch } from "@/components/ui/TopBar";
 import { ToastProvider } from "./ui";
 
 interface NavItem {
@@ -166,7 +166,6 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
             <span lang="en">NASA FIRMS</span>
           </span>
           <div className="min-w-0 flex-1">{status}</div>
-          <MotionSwitch />
           <ThemeSwitch />
           <LangSwitch />
         </header>

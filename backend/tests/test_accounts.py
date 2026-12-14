@@ -313,7 +313,7 @@ def test_admin_user_search_block_unblock_never_self(client):
 def test_incident_workflow_assign_alert_report_close(client, scored, monkeypatch):
     from app.services import alert_service
 
-    async def fake_send(text):
+    async def fake_send(text, chat_id=None, **_):
         return "1"
 
     monkeypatch.setattr(alert_service, "send_telegram", fake_send)
@@ -324,13 +324,14 @@ def test_incident_workflow_assign_alert_report_close(client, scored, monkeypatch
     r = client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team["id"]}).json()
     assert r["status"] == "assigned" and r["team_name"] == "Prey Lang Patrol 1"
     draft = client.post(f"/api/v1/admin/incidents/{inc['id']}/alerts").json()
-    assert "/r/" in draft["message_text"] and f"/incident/{inc['id']}" not in draft["message_text"]
+    # The channel alert never carries the private ranger link (/r/...) or an internal incident page.
+    assert "/r/" not in draft["message_text"] and f"/incident/{inc['id']}" not in draft["message_text"]
     client.post(f"/api/v1/admin/alerts/{draft['id']}/approve")
     client.post(f"/api/v1/admin/alerts/{draft['id']}/send")
     assert client.get(f"/api/v1/incidents/{inc['id']}").json()["status"] == "alerted"
     rep = post_report(new_client(), inc["id"], {"kind": "put_out"}).json()
     assert client.get(f"/api/v1/incidents/{inc['id']}").json()["status"] == "reviewing"
-    blocked = client.post(f"/api/v1/admin/incidents/{inc['id']}/status", json={"status": "closed"})
+    blocked = client.post(f"/api/v1/admin/incidents/{inc['id']}/status", json={"status": "closed", "note": "out"})
     assert blocked.status_code == 409  # review the report first
     client.post(f"/api/v1/admin/reports/{rep['id']}/review")
     closed = client.post(f"/api/v1/admin/incidents/{inc['id']}/status", json={"status": "closed", "note": "out"}).json()
@@ -701,3 +702,110 @@ def test_one_telegram_group_per_team(client):
     assert moved.status_code == 409
     # Saving a team with its own group is fine.
     assert client.put(f"/api/v1/admin/teams/{a['id']}", json=team_body("Group owner", telegram_chat_id="-1004444444444")).status_code == 200
+
+
+def test_send_schedule_windows():
+    from datetime import datetime
+
+    from app.services.alert_service import KH_TZ
+    from app.services.send_schedule import assign_round_open, early_warning_open, is_quiet
+
+    at = lambda h, m=0: datetime(2026, 12, 15, h, m, tzinfo=KH_TZ)  # noqa: E731
+    assert is_quiet(at(23)) and is_quiet(at(2)) and is_quiet(at(20)) and not is_quiet(at(6)) and not is_quiet(at(19, 59))
+    assert [h for h in range(24) if assign_round_open(at(h))] == [6, 7, 8, 17, 18, 19]
+    assert [h for h in range(24) if early_warning_open(at(h))] == [18, 19]
+
+
+def test_dispatch_tick_sends_only_in_windows_and_warns_once(client, scored, monkeypatch):
+    import asyncio
+    from datetime import datetime
+
+    from app.config import get_settings
+    from app.services import alert_service, dispatch_service, scheduler
+    from app.services.alert_service import KH_TZ
+
+    sent = []
+
+    async def fake_send(text, chat_id=None, buttons=None):
+        sent.append(text)
+        return str(len(sent))
+
+    monkeypatch.setattr(alert_service, "send_telegram", fake_send)
+    monkeypatch.setattr(dispatch_service, "send_telegram", fake_send)
+    s = get_settings()
+    for k, v in (("auto_early_warning_enabled", True), ("auto_assign_enabled", True),
+                 ("auto_early_warning_min_score", 0.0), ("auto_assign_min_score", 0.0)):
+        monkeypatch.setattr(s, k, v)
+    _import(client)
+    today = datetime.now(KH_TZ)
+    at = lambda h: today.replace(hour=h, minute=10, second=0, microsecond=0)  # noqa: E731
+
+    with SessionLocal() as db:
+        assert asyncio.run(scheduler.dispatch_tick(db, at(2))) == {"assign": None, "early_warning": None}
+        assert asyncio.run(scheduler.dispatch_tick(db, at(12))) == {"assign": None, "early_warning": None}
+        assert sent == []  # quiet hours and midday: nothing goes out
+        evening = asyncio.run(scheduler.dispatch_tick(db, at(18)))
+        assert evening["early_warning"]["sent"] is True
+        n = len(sent)
+        again = asyncio.run(scheduler.dispatch_tick(db, at(19)))
+        assert again["early_warning"] is None and len(sent) == n  # the channel warning goes out once a day
+
+
+def test_early_warning_goes_out_again_when_the_time_is_moved(client, scored, monkeypatch):
+    """Testing a new AUTO_EARLY_WARNING_TIME the same day: the new slot sends again; the same slot does not."""
+    import asyncio
+    from datetime import datetime
+
+    from app.config import get_settings
+    from app.services import alert_service, scheduler
+    from app.services.alert_service import KH_TZ
+
+    sent = []
+
+    async def fake_send(text, chat_id=None, buttons=None):
+        sent.append(text)
+        return str(len(sent))
+
+    monkeypatch.setattr(alert_service, "send_telegram", fake_send)
+    s = get_settings()
+    for k, v in (("auto_early_warning_enabled", True), ("auto_assign_enabled", False),
+                 ("auto_early_warning_min_score", 0.0), ("auto_early_warning_time", "18:00")):
+        monkeypatch.setattr(s, k, v)
+    _import(client)
+    today = datetime.now(KH_TZ)
+    at = lambda h, m: today.replace(hour=h, minute=m, second=0, microsecond=0)  # noqa: E731
+
+    with SessionLocal() as db:
+        db.query(alert_service.Alert).filter(alert_service.Alert.kind == "early_warning").delete()
+        db.commit()
+        assert asyncio.run(scheduler.dispatch_tick(db, at(18, 5)))["early_warning"]["sent"] is True
+        assert asyncio.run(scheduler.dispatch_tick(db, at(18, 30)))["early_warning"] is None
+        monkeypatch.setattr(s, "auto_early_warning_time", "18:34")
+        assert asyncio.run(scheduler.dispatch_tick(db, at(18, 33)))["early_warning"] is None
+        moved = asyncio.run(scheduler.dispatch_tick(db, at(18, 34)))
+        assert moved["early_warning"]["sent"] is True
+        assert asyncio.run(scheduler.dispatch_tick(db, at(18, 40)))["early_warning"] is None
+
+
+def test_env_edits_are_picked_up_without_restart(tmp_path, monkeypatch):
+    import os
+
+    from app import config
+
+    env = tmp_path / ".env"
+    env.write_text("AUTO_EARLY_WARNING_TIME=18:00\n", encoding="utf-8")
+    monkeypatch.setattr(config, "ENV_FILE", env)
+    monkeypatch.setattr(config, "_env_seen", False)
+    monkeypatch.delenv("AUTO_EARLY_WARNING_TIME", raising=False)
+    monkeypatch.setitem(config.Settings.model_config, "env_file", str(env))
+    config.get_settings.cache_clear()
+    try:
+        assert config.reload_settings_if_env_changed() is False  # first look only remembers the file
+        assert config.get_settings().auto_early_warning_time == "18:00"
+        env.write_text("AUTO_EARLY_WARNING_TIME=18:34\n", encoding="utf-8")
+        os.utime(env, (env.stat().st_atime, env.stat().st_mtime + 5))
+        assert config.reload_settings_if_env_changed() is True
+        assert config.get_settings().auto_early_warning_time == "18:34"
+        assert config.reload_settings_if_env_changed() is False  # unchanged file: nothing to do
+    finally:
+        config.get_settings.cache_clear()

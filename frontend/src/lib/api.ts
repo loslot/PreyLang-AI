@@ -140,7 +140,28 @@ export interface PredictResponse {
   model_backend: string;
   explanation: ScoreExplanation | null;
   advisory: AIAdvisory | null;
+  /** Inputs outside what the model saw in training (mean ± 3 sd). */
+  outside_training: string[];
 }
+
+export type SimInputKey =
+  | "fire_count" | "precip_mm" | "soil_moisture" | "temp_max_c"
+  | "wind_speed_kmh" | "bright_ti4" | "bright_ti5" | "max_frp";
+export interface SimulatorInput {
+  key: SimInputKey;
+  min: number;
+  max: number;
+  step: number;
+  default: number;
+  effect: { span: number | null; level: "strong" | "some" | "little" | "none" | "unknown"; direction: "up" | "down" | "flat" | null } | null;
+}
+export interface SimulatorConfig {
+  model_loaded: boolean;
+  model_backend: string | null;
+  baseline_score?: number | null;
+  inputs: SimulatorInput[];
+}
+export const fetchSimulatorConfig = () => get<SimulatorConfig>("/api/v1/simulator/config");
 
 export interface HealthResponse {
   status: string;

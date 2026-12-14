@@ -25,13 +25,18 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    task = None
-    if get_settings().live_import_enabled:
+    tasks = []
+    s = get_settings()
+    if s.live_import_enabled:
         from app.services.scheduler import live_import_loop
 
-        task = asyncio.create_task(live_import_loop())
+        tasks.append(asyncio.create_task(live_import_loop()))
+    # Always started: it reads AUTO_*_ENABLED and the times from backend/.env on every tick.
+    from app.services.scheduler import dispatch_loop
+
+    tasks.append(asyncio.create_task(dispatch_loop()))
     yield
-    if task:
+    for task in tasks:
         task.cancel()
 
 

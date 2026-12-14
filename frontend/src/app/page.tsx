@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
+  Bot,
   Flame,
   LocateFixed,
   Map as MapIcon,
@@ -25,13 +26,14 @@ import {
   type Summary,
 } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { LD, P, SOURCES, STEPS } from "@/lib/publicStrings";
+import { LD, P, SOURCES } from "@/lib/publicStrings";
 import { ageText, cambodiaTime } from "@/lib/time";
 import { useNow, useOnline } from "@/lib/useOnline";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
 import { DotPattern } from "@/components/ui/motion/DotPattern";
 import { SatelliteGlobe } from "@/components/live/SatelliteGlobe";
 import { PublicHeader } from "@/components/public/PublicHeader";
+import { AuroraBackdrop } from "@/components/ui/motion/AuroraBackdrop";
 import { Ticker } from "@/components/public/Ticker";
 import {
   ActivityTable,
@@ -68,6 +70,9 @@ import {
   LokeshvaraStatue,
 } from "@/components/public/Landmarks";
 import { Logo } from "@/components/ui/TopBar";
+import RiskSimulator from "@/components/RiskSimulator";
+import { HowItWorks } from "@/components/public/HowItWorks";
+import { ModelResults } from "@/components/public/ModelResults";
 
 const HOUR = 3_600_000;
 
@@ -182,6 +187,7 @@ export default function Landing() {
 
       {/* Hero: headline on the left, satellite globe (unchanged) on the right */}
       <section className="relative overflow-hidden border-b border-edge">
+        <AuroraBackdrop />
         <DotPattern />
         <div
           aria-hidden
@@ -269,21 +275,21 @@ export default function Landing() {
                     {t(P.followTelegram)}
                   </Link>
                 )}
+                {ov?.telegram_bot_url && (
+                  <a
+                    href={`${ov.telegram_bot_url}?start=website`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={outlineBtn}
+                  >
+                    <Bot aria-hidden className="h-4 w-4" />
+                    {t(LD.chatBot)}
+                  </a>
+                )}
               </div>
             </BlurFade>
 
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
-              {ov?.telegram_bot_url && (
-                <a
-                  href={`${ov.telegram_bot_url}?start=website`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-10 items-center gap-2 text-muted hover:text-accent"
-                >
-                  <Send aria-hidden className="h-4 w-4" />
-                  {t(LD.chatBot)}
-                </a>
-              )}
               {failed && (
                 <button
                   type="button"
@@ -314,30 +320,37 @@ export default function Landing() {
 
           {/* Right column (mobile / tablet): globe in the flow */}
           <div className="relative flex items-center justify-center lg:hidden">
-            <SatelliteGlobe
-              detections={detections}
-              className="aspect-square w-full max-w-[440px]"
-            />
+            <BlurFade delay={0.15} yOffset={16} className="flex w-full justify-center">
+              <SatelliteGlobe
+                detections={detections}
+                className="aspect-square w-full max-w-[440px]"
+              />
+            </BlurFade>
           </div>
         </div>
 
         {/* Desktop: oversized interactive globe bleeding off the right edge (Calamity-style) */}
         <div className="absolute inset-y-0 right-[-16vw] hidden w-[66vw] max-w-[1240px] lg:block">
-          <SatelliteGlobe
-            detections={detections}
-            scale={1.3}
-            className="h-full w-full"
-          />
+          <BlurFade delay={0.15} yOffset={0} className="h-full w-full">
+            <SatelliteGlobe
+              detections={detections}
+              scale={1.3}
+              className="h-full w-full"
+            />
+          </BlurFade>
         </div>
 
         {/* Fire level key for the markers */}
         <div className="pointer-events-none relative z-10 mx-auto flex max-w-[1440px] justify-end px-5 pb-6 md:px-10 lg:absolute lg:bottom-8 lg:right-10 lg:p-0">
-          <p className="flex items-center gap-4 rounded-full border border-edge bg-panel px-4 py-2 text-[13px] text-text shadow-card">
+          <BlurFade delay={0.3}>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full border border-edge bg-panel px-4 py-2 text-[13px] text-text shadow-card">
             {(
               [
-                ["#EF4444", LD.high],
-                ["#F97316", LD.medium],
-                ["#EAB308", LD.low],
+                // Same four tiers as fireColor() in components/live/DottedGlobe.tsx.
+                ["#EF4444", LD.critical],
+                ["#F97316", LD.high],
+                ["#FB923C", LD.medium],
+                ["#FCD34D", LD.low],
               ] as const
             ).map(([c, l]) => (
               <span key={c} className="inline-flex items-center gap-1.5">
@@ -350,11 +363,14 @@ export default function Landing() {
               </span>
             ))}
           </p>
+          </BlurFade>
         </div>
       </section>
 
       {/* Latest public fire detections ticker */}
-      <Ticker items={detections.slice(0, 24)} />
+      <BlurFade yOffset={0}>
+        <Ticker items={detections.slice(0, 24)} />
+      </BlurFade>
 
       <div className="relative">
         <main className="relative mx-auto max-w-[1440px] px-5 pb-20 pt-2 md:px-10">
@@ -363,71 +379,84 @@ export default function Landing() {
             aria-label={t(P.firesToday)}
             className="grid gap-6 md:grid-cols-3"
           >
-            <StatCard
-              icon={Flame}
-              hot
-              value={summary?.total ?? null}
-              label={t(P.firesToday)}
-              loading={loading && !summary}
-              delta={
-                <Delta
-                  diff={
-                    summary && derived.prev24 !== null
-                      ? summary.total - derived.prev24
-                      : null
-                  }
-                  label={t(LD.vsPrevDay)}
-                />
-              }
-              chart={<Sparkline values={derived.bins} />}
-            />
-            <StatCard
-              icon={MapPin}
-              value={summary?.in_protected_areas ?? null}
-              label={t(P.inProtected)}
-              loading={loading && !summary}
-              delta={
-                <p className="mt-2 text-[13px] text-muted">
-                  <span className="num font-medium text-text">
-                    {summary?.provinces_affected ?? "—"}
-                  </span>{" "}
-                  {t(LD.acrossProvinces)}
-                </p>
-              }
-              chart={
-                <MiniBars
-                  values={topPA.map((p) => p.detections)}
-                  labels={topPA.map((p) => p.name)}
-                />
-              }
-            />
-            <StatCard
-              icon={BarChart3}
-              value={ov?.detections_7d ?? null}
-              label={t(P.detections7)}
-              loading={loading && !ov}
-              delta={<Delta diff={weekPct} pct label={t(LD.vsPrevWeek)} />}
-              chart={<Sparkline values={last14} />}
-            />
+            <BlurFade delay={0.00} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+              <StatCard
+                icon={Flame}
+                hot
+                value={summary?.total ?? null}
+                label={t(P.firesToday)}
+                loading={loading && !summary}
+                delta={
+                  <Delta
+                    diff={
+                      summary && derived.prev24 !== null
+                        ? summary.total - derived.prev24
+                        : null
+                    }
+                    label={t(LD.vsPrevDay)}
+                  />
+                }
+                chart={<Sparkline values={derived.bins} />}
+              />
+            </BlurFade>
+            <BlurFade delay={0.08} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+              <StatCard
+                icon={MapPin}
+                value={summary?.in_protected_areas ?? null}
+                label={t(P.inProtected)}
+                loading={loading && !summary}
+                delta={
+                  <p className="mt-2 text-[13px] text-muted">
+                    <span className="num font-medium text-text">
+                      {summary?.provinces_affected ?? "—"}
+                    </span>{" "}
+                    {t(LD.acrossProvinces)}
+                  </p>
+                }
+                chart={
+                  <MiniBars
+                    values={topPA.map((p) => p.detections)}
+                    labels={topPA.map((p) => p.name)}
+                  />
+                }
+              />
+            </BlurFade>
+            <BlurFade delay={0.16} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+              <StatCard
+                icon={BarChart3}
+                value={ov?.detections_7d ?? null}
+                label={t(P.detections7)}
+                loading={loading && !ov}
+                delta={<Delta diff={weekPct} pct label={t(LD.vsPrevWeek)} />}
+                chart={<Sparkline values={last14} />}
+              />
+            </BlurFade>
           </section>
 
           {/* Recent activity + strongest fires */}
           <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <ActivityTable items={detections.slice(0, 6)} loading={loading} />
-            <StrongestFires
-              items={derived.strongest}
-              stale={Boolean(ov?.stale)}
-              now={ref}
-            />
+            <BlurFade className="h-full [&>*]:h-full">
+              <ActivityTable items={detections.slice(0, 6)} loading={loading} />
+            </BlurFade>
+            <BlurFade delay={0.1} className="h-full [&>*]:h-full">
+              <StrongestFires
+                items={derived.strongest}
+                stale={Boolean(ov?.stale)}
+                now={ref}
+              />
+            </BlurFade>
           </div>
 
           {/* Analytics + call to action */}
           <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <AnalyticsCard days={days} />
-            <section className="flex flex-col items-center justify-center rounded-card border border-edge bg-raised px-8 py-12 text-center">
+            <BlurFade className="h-full [&>*]:h-full">
+              <AnalyticsCard days={days} />
+            </BlurFade>
+            <BlurFade delay={0.1} className="h-full">
+            <section className="group flex h-full flex-col items-center justify-center rounded-card border border-edge bg-raised px-8 py-12 text-center transition-colors hover:border-accent/50">
               <span
                 aria-hidden
-                className="grid h-16 w-16 place-items-center rounded-2xl bg-panel text-accent shadow-card"
+                className="grid h-16 w-16 place-items-center rounded-2xl bg-panel text-accent shadow-card transition-transform duration-500 ease-forest group-hover:-rotate-6 group-hover:scale-110"
               >
                 <Trees className="h-8 w-8" strokeWidth={1.8} />
               </span>
@@ -444,49 +473,41 @@ export default function Landing() {
                 {t(LD.learnMore)} <ArrowRight aria-hidden className="h-4 w-4" />
               </Link>
             </section>
+            </BlurFade>
           </div>
 
+          {/* What-If simulator (moved here from /about) */}
+          <BlurFade yOffset={16}>
+            <RiskSimulator />
+          </BlurFade>
+
           {/* How it works */}
-          <section className="mt-20 md:mt-24" aria-labelledby="how-title">
-            <h2
-              id="how-title"
-              className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]"
-            >
-              {t(P.howTitle)}
-            </h2>
-            <ol className="mt-8 grid gap-6 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={i} className={`${CARD} p-7 md:p-8`}>
-                  <span className="num inline-grid h-10 w-10 place-items-center rounded-full bg-raised text-[15px] font-semibold text-accent">
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-6 text-[18px] font-semibold text-text">
-                    {t(s.title)}
-                  </h3>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted">
-                    {t(s.body)}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <HowItWorks />
+
+          {/* Model test results (moved here from /about) */}
+          <ModelResults />
 
           {/* Data sources & honest limits */}
           <section className="mt-20 md:mt-24" aria-labelledby="sources-title">
-            <h2
-              id="sources-title"
-              className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]"
-            >
-              {t(P.sourcesTitle)}
-            </h2>
-            <p className="mt-4 max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">
-              {t(P.limitsLead)}
-            </p>
+            <BlurFade>
+              <h2
+                id="sources-title"
+                className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]"
+              >
+                {t(P.sourcesTitle)}
+              </h2>
+              <p className="mt-4 max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">
+                {t(P.limitsLead)}
+              </p>
+            </BlurFade>
             <ul className={`${CARD} mt-8 divide-y divide-edge overflow-hidden`}>
-              {SOURCES.map((s) => (
-                <li
+              {SOURCES.map((s, i) => (
+                <BlurFade
                   key={s.name}
-                  className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 md:px-7"
+                  as="li"
+                  delay={i * 0.05}
+                  yOffset={6}
+                  className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 transition-colors hover:bg-raised/60 md:px-7"
                 >
                   <a
                     href={s.href}
@@ -500,13 +521,14 @@ export default function Landing() {
                   <span className="shrink-0 text-[14px] text-muted">
                     {t(s.what)}
                   </span>
-                </li>
+                </BlurFade>
               ))}
             </ul>
           </section>
         </main>
 
       {/* Cambodia skyline above the footer: the 18 landmarks not in the hero skyline */}
+      <BlurFade yOffset={24}>
       <section aria-hidden className="relative overflow-hidden">
         {/* Same city-skyline treatment as the hero: every landmark the same height, packed shoulder to shoulder
             (slightly overlapping, one solid colour so overlaps merge) on the ground line. Centred; on narrow screens
@@ -533,10 +555,11 @@ export default function Landing() {
         </div>
         <div aria-hidden className="h-[3px] bg-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))]" />
       </section>
+      </BlurFade>
       </div>
 
       <footer className="relative overflow-hidden border-t border-edge bg-panel">
-        <div className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-5 px-5 py-8 md:px-10">
+        <BlurFade className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-5 px-5 py-8 md:px-10">
           <Link href="/" className="flex items-center gap-2.5">
             <Logo className="h-8 w-8" />
             <span className="text-[16px] font-semibold text-text" lang="en">
@@ -575,7 +598,7 @@ export default function Landing() {
               </a>
             )}
           </nav>
-        </div>
+        </BlurFade>
       </footer>
     </div>
   );

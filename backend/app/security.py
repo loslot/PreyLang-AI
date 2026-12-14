@@ -35,7 +35,7 @@ limiter = Limiter(
 )
 
 # Per-route limits
-LIMIT_PREDICT = "30/minute"
+LIMIT_PREDICT = "60/minute"  # the simulator updates live (debounced) while sliders move
 LIMIT_ADMIN = "20/minute"
 LIMIT_IMPORT = "6/minute"
 LIMIT_AUTH = "10/minute"

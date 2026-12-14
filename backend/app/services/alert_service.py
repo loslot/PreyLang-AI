@@ -564,22 +564,35 @@ def compose_early_warning(f: Dict[str, Any]) -> Tuple[str, str, str]:
     return "\n".join([headline_km, *km_rows]), "\n".join([headline_en, *en_rows]), "\n".join(lines)
 
 
-def early_warning_areas_sent_today(db) -> set:
+def early_warning_areas_sent_today(db, slot: Optional[str] = None) -> set:
+    """Areas already warned today. With `slot`, warnings from OTHER scheduled slots today are not counted
+    (so a re-scheduled test time warns again); manual "send now" warnings always count."""
     today = datetime.now(KH_TZ).date()
     sent = (db.query(Alert).filter(Alert.kind == "early_warning", Alert.bulletin_date == today,
                                    Alert.status == "sent").all())
     names = set()
     for al in sent:
         f = al.facts or {}
+        if slot is not None and f.get("slot") not in (None, slot):
+            continue
         names.update(str(n).lower() for n in (f.get("all_area_names") or [a["name"] for a in f.get("areas") or []]))
     return names
 
 
-async def run_early_warning(db, dry_run: bool = False) -> Dict[str, Any]:
-    """Post one early warning for areas not yet warned today. Returns what happened."""
-    facts = build_early_warning_facts(db, exclude_areas=early_warning_areas_sent_today(db))
+def early_warning_sent_in_slot(db, slot: str) -> bool:
+    today = datetime.now(KH_TZ).date()
+    sent = (db.query(Alert).filter(Alert.kind == "early_warning", Alert.bulletin_date == today,
+                                   Alert.status == "sent").all())
+    return any((al.facts or {}).get("slot") == slot for al in sent)
+
+
+async def run_early_warning(db, dry_run: bool = False, slot: Optional[str] = None) -> Dict[str, Any]:
+    """Post one early warning for areas not yet warned today (or in this scheduled `slot`). Returns what happened."""
+    facts = build_early_warning_facts(db, exclude_areas=early_warning_areas_sent_today(db, slot))
     if facts is None:
         return {"sent": False, "reason": "No new high-chance areas to warn about today."}
+    if slot is not None:
+        facts = {**facts, "slot": slot}
     km, en, msg = compose_early_warning(facts)
     if dry_run:
         return {"sent": False, "reason": "preview", "message_text": msg, "facts": facts}

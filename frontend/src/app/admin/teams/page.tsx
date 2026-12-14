@@ -246,8 +246,8 @@ export default function TeamsPage() {
         <div className="flex flex-col gap-3 p-5 text-[14px]">
           <p className="text-muted">
             {km
-              ? `បន្ទាប់ពីទាញទិន្នន័យ NASA នីមួយៗ ករណីថ្មីដែលមានឱកាស ≥ ${auto?.min_score_pct ?? 55}% ត្រូវចាត់តាំងទៅក្រុមសកម្មដែលនៅជិតបំផុត (ក្នុង ${auto?.max_km ?? 150} គ.ម) ហើយផ្ញើទីតាំង និងតំណរាយការណ៍ឯកជនទៅក្រុម Telegram របស់ក្រុមនោះ។`
-              : `After each NASA import, new incidents with a ≥ ${auto?.min_score_pct ?? 55}% chance are assigned to the nearest active team (within ${auto?.max_km ?? 150} km), and that team's Telegram group gets the exact location and private report link.`}
+              ? `ពីរដងក្នុងមួយថ្ងៃ (០៦:០០ និង ១៧:០០) ករណីថ្មីដែលមានឱកាស ≥ ${auto?.min_score_pct ?? 55}% ត្រូវចាត់តាំងទៅក្រុមសកម្មដែលនៅជិតបំផុត (ក្នុង ${auto?.max_km ?? 150} គ.ម) ហើយផ្ញើទីតាំង និងតំណរាយការណ៍ឯកជនទៅក្រុម Telegram របស់ក្រុមនោះ។`
+              : `Twice a day (06:00 and 17:00 Cambodia time; nothing 20:00–06:00), new incidents with a ≥ ${auto?.min_score_pct ?? 55}% chance are assigned to the nearest active team (within ${auto?.max_km ?? 150} km), and that team's Telegram group gets the exact location and private report link.`}
             {auto && !auto.enabled && (km ? " បើកដោយដាក់ AUTO_ASSIGN_ENABLED=true ក្នុង backend/.env។" : " Turn on with AUTO_ASSIGN_ENABLED=true in backend/.env.")}
           </p>
           {auto && auto.teams_with_location === 0 && (

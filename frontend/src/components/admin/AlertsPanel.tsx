@@ -251,8 +251,8 @@ export default function AlertsPanel() {
             </h3>
             <p className="mt-1 text-sm text-muted">
               {lang === "km"
-                ? `បន្ទាប់ពីទាញទិន្នន័យ NASA នីមួយៗ (រៀងរាល់ ៣ ម៉ោង) តំបន់ដែលមានឱកាសភ្លើងថ្ងៃស្អែក ≥ ${early?.min_score_pct ?? 55}% ត្រូវបានផ្ញើទៅឆានែលដោយស្វ័យប្រវត្តិ — តំបន់នីមួយៗម្តងក្នុងមួយថ្ងៃ។`
-                : `After each NASA import (every 3 h), areas with a ≥ ${early?.min_score_pct ?? 55}% chance of fire tomorrow are posted to the channel automatically, without approval — each area at most once a day.`}
+                ? `រៀងរាល់ថ្ងៃម៉ោង ១៨:០០ (ក្រោយទិន្នន័យ NASA រសៀលមកដល់) តំបន់ដែលមានឱកាសភ្លើងថ្ងៃស្អែក ≥ ${early?.min_score_pct ?? 55}% ត្រូវបានផ្ញើទៅឆានែលដោយស្វ័យប្រវត្តិ — តំបន់នីមួយៗម្តងក្នុងមួយថ្ងៃ។`
+                : `Every day at 18:00 Cambodia time (after the afternoon NASA data arrives), areas with a ≥ ${early?.min_score_pct ?? 55}% chance of fire tomorrow are posted to the channel automatically, without approval — once a day. Nothing is sent 20:00–06:00.`}
               {early && !early.enabled && (lang === "km" ? " បើកដោយដាក់ AUTO_EARLY_WARNING_ENABLED=true ក្នុង backend/.env។" : " Turn on with AUTO_EARLY_WARNING_ENABLED=true in backend/.env.")}
             </p>
           </div>

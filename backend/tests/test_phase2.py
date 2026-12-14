@@ -23,7 +23,7 @@ def _import(client):
 def telegram_outbox(monkeypatch):
     sent = []
 
-    async def fake_send(text):
+    async def fake_send(text, chat_id=None, **_):
         sent.append(text)
         return str(1000 + len(sent))
 
@@ -112,7 +112,9 @@ def test_alert_needs_approval_before_sending(client, scored, telegram_outbox):
     assert draft["status"] == "draft" and telegram_outbox == []
     assert draft["writer"] == "template" and draft["validation"]["passed"] is True
     msg = draft["message_text"]
-    assert "https://maps.google.com/?q=" in msg and "Cambodia time" in msg
+    assert "/map" in msg and "Cambodia time" in msg
+    # Public channel text: rounded public map only, never the exact point or the private ranger link.
+    assert "maps.google.com" not in msg and "/r/" not in msg
     assert len(draft["actions_km"]) == 3 and "do not try to put out the fire" in draft["actions_en"][1]
     assert "tomorrow" in draft["summary_en"]
 
@@ -308,3 +310,33 @@ def test_end_to_end_demo_flow(client, scored, telegram_outbox):
     after = client.get(f"/api/v1/incidents/{top['id']}").json()
     assert after["alert_status"] == "sent" and after["latest_report_kind"] == "false_alarm"
     assert client.get(f"/api/v1/areas/summary?date={day}").status_code == 200
+
+
+def test_simulator_config_follows_the_model(scored):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    c = TestClient(app)
+    cfg = c.get("/api/v1/simulator/config").json()
+    assert cfg["model_loaded"] is True and 0 <= cfg["baseline_score"] <= 1
+    keys = [i["key"] for i in cfg["inputs"]]
+    assert set(keys) == {"fire_count", "precip_mm", "soil_moisture", "temp_max_c", "wind_speed_kmh",
+                         "bright_ti4", "bright_ti5", "max_frp"}
+    spans = [i["effect"]["span"] for i in cfg["inputs"]]
+    assert spans == sorted(spans, reverse=True)  # strongest effect first
+    for i in cfg["inputs"]:
+        assert i["min"] <= i["default"] <= i["max"]
+        assert i["effect"]["level"] in ("strong", "some", "little", "none")
+    ti4 = next(i for i in cfg["inputs"] if i["key"] == "bright_ti4")
+    assert ti4["max"] <= 367  # VIIRS I4 saturation
+
+
+def test_predict_rejects_impossible_satellite_readings_and_flags_untrained_inputs(scored):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    c = TestClient(app)
+    assert c.post("/api/v1/predict", json={"bright_ti4": 330, "bright_ti5": 335}).status_code == 422
+    assert c.post("/api/v1/predict", json={"bright_ti4": 410, "bright_ti5": 300}).status_code == 422
+    ok = c.post("/api/v1/predict", json={"bright_ti4": 340, "bright_ti5": 300})
+    assert ok.status_code == 200 and isinstance(ok.json()["outside_training"], list)

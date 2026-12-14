@@ -50,30 +50,6 @@ export const P = {
   safety: { km: "សុវត្ថិភាព", en: "Safety" },
 } satisfies Record<string, BiLabel>;
 
-export const STEPS: { title: BiLabel; body: BiLabel }[] = [
-  {
-    title: { km: "ផ្កាយរណបរកឃើញកម្តៅ", en: "Satellites detect heat" },
-    body: {
-      km: "ផ្កាយរណប NOAA-20 និង NOAA-21 (VIIRS 375 ម.) ឆ្លងកាត់កម្ពុជាពីរដងក្នុងមួយថ្ងៃ ហើយកត់ត្រាចំណុចក្តៅ។",
-      en: "NASA's NOAA-20 and NOAA-21 satellites (VIIRS 375 m) pass Cambodia twice daily and record heat anomalies.",
-    },
-  },
-  {
-    title: { km: "AI វាយតម្លៃអាទិភាព", en: "AI scores tomorrow's chance" },
-    body: {
-      km: "សម្រាប់ក្រឡា 0.25° នីមួយៗ ម៉ូដែល NOAA-20 ប៉ាន់ស្មានឱកាសដែល NASA រកឃើញភ្លើងនៅថ្ងៃស្អែក រួមជាមួយទិន្នន័យអាកាសធាតុ Open-Meteo។",
-      en: "For each 0.25° grid cell, the NOAA-20 model combines Open-Meteo weather to estimate tomorrow's repeat detection chance.",
-    },
-  },
-  {
-    title: { km: "ក្រុមការងារ និងសហគមន៍ឆ្លើយតប", en: "Rangers & communities act" },
-    body: {
-      km: "អ្នកគ្រប់គ្រងពិនិត្យករណីអាទិភាពខ្ពស់ ផ្ញើការជូនដំណឹង Telegram ដែលបានអនុម័ត និងជួយសហគមន៍តាមដានតំបន់ការពារ។",
-      en: "Admins review priority incidents, approve bilingual Telegram bulletins, and communities follow protected areas.",
-    },
-  },
-];
-
 export const SOURCES: { name: string; what: BiLabel; href: string }[] = [
   { name: "NASA FIRMS · NOAA-20 & NOAA-21 VIIRS", what: { km: "ចំណុចភ្លើង 375 ម.", en: "375 m fire detections" }, href: "https://firms.modaps.eosdis.nasa.gov/" },
   { name: "Open Development Cambodia (ODC)", what: { km: "តំបន់ការពារ", en: "Protected areas" }, href: "https://opendevelopmentcambodia.net/" },
@@ -112,6 +88,7 @@ export const LD = {
     en: "Together we can track and respond to wildfires to protect Cambodia's forests and communities.",
   },
   learnMore: { km: "ស្វែងយល់បន្ថែម", en: "Learn more" },
+  critical: { km: "ធ្ងន់ធ្ងរ", en: "Critical" },
   high: { km: "ខ្លាំង", en: "High" },
   medium: { km: "មធ្យម", en: "Medium" },
   low: { km: "ទាប", en: "Low" },
