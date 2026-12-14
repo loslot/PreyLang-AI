@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, Flame, Send, TreePine, UserPlus } from "lucide-react";
+import { AlertTriangle, Bot, Flame, Send, TreePine, UserPlus } from "lucide-react";
 import type { RankedPlace, Summary } from "@/lib/api";
 import { L } from "@/lib/liveStrings";
 import { usePrefs } from "@/lib/prefs";
@@ -29,7 +29,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
 
   if (error && !summary) {
     return (
-      <section className="px-5 py-6">
+      <section className="py-2">
         <p className="flex items-center gap-2 text-text"><AlertTriangle aria-hidden className="h-4 w-4 text-muted" /> {t(L.error)}</p>
         <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-[12px] border border-edge px-4 text-[15px] text-accent hover:bg-raised">
           {t(L.retry)}
@@ -42,81 +42,93 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
   const n21 = summary?.by_satellite.find((s) => s.satellite === "N21")?.detections ?? 0;
   const maxProv = Math.max(1, ...(summary?.top_provinces.map((p) => p.detections) ?? [1]));
 
+  const card = "rounded-[12px] border border-edge bg-raised";
+  const barColor = (i: number) => (i === 0 ? "bg-fire-medium" : i < 3 ? "bg-[#F59E0B]" : "bg-fire-low");
+
   return (
     <>
-      <section className="border-b border-edge px-6 pb-6 pt-6">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-edge px-2 py-0.5 text-[13px] font-medium text-text">
-            <span aria-hidden className="live-dot h-1.5 w-1.5 rounded-full bg-success" />
-            {t(L.live)}
+      {/* Live summary */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-edge bg-raised px-2.5 py-1">
+            <span aria-hidden className="live-dot h-2 w-2 shrink-0 rounded-full bg-success" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-accent">{t(L.live)}</span>
+            <h1 className="truncate text-[13px] text-text">{t(L.rightNow)}</h1>
           </span>
-          <h1 className="text-[15px] font-semibold text-text">{t(L.rightNow)}</h1>
-          <span className="num ml-auto text-[13px] text-muted">{now ? `${cambodiaTime(now, lang, false)} ICT` : ""}</span>
+          <span className="num shrink-0 text-[12px] text-muted">{now ? `${cambodiaTime(now, lang, false)} ICT` : ""}</span>
         </div>
 
-        <div className="mt-4">
-          {loading && !summary ? (
-            <Skeleton className="h-12 w-28" />
-          ) : (
-            <p className="num text-[48px] font-semibold leading-none text-text">{(summary?.total ?? 0).toLocaleString("en-US")}</p>
-          )}
-          <p className="mt-2 text-[14px] text-muted">{t(L.fires24)}</p>
-          {summary && summary.total === 0 && <p className="mt-1 text-[14px] text-text">{t(L.noneDetected)}</p>}
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            {loading && !summary ? (
+              <Skeleton className="h-11 w-24" />
+            ) : (
+              <p className="num text-[44px] font-bold leading-none tracking-tight text-text">{(summary?.total ?? 0).toLocaleString("en-US")}</p>
+            )}
+            <p className="mt-1.5 text-[12px] text-muted">{t(L.fires24)}</p>
+          </div>
+          <div className="shrink-0 text-right text-[11px] leading-[1.5] text-muted">
+            <p title={summary?.last_import_utc ? cambodiaTime(summary.last_import_utc, lang) : undefined}>
+              {t(L.lastUpdate)}{" "}
+              <span className={`num ${stale ? "text-fire-medium" : "text-text"}`}>{now ? ageText(summary?.last_import_utc, lang, now) : "—"}</span>
+            </p>
+            <p title={summary?.latest_detection_utc ? cambodiaTime(summary.latest_detection_utc, lang) : undefined}>
+              {t(L.latestPass)}{" "}
+              <span className="num text-text">{summary?.latest_detection_utc ? `${cambodiaTime(summary.latest_detection_utc, lang, false)} ICT` : "—"}</span>
+            </p>
+          </div>
         </div>
+        {summary && summary.total === 0 && <p className="text-[14px] text-text">{t(L.noneDetected)}</p>}
+        {stale && <p className="text-[13px] text-fire-medium">{t(L.stale)}</p>}
 
-        <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-edge bg-edge">
+        <dl className="grid grid-cols-2 gap-2">
           <Stat label={t(L.totalFrp)} loading={loading && !summary} value={summary ? `${Math.round(summary.total_frp).toLocaleString("en-US")} MW` : "—"} />
-          <Stat label={t(L.inProtected)} loading={loading && !summary} value={summary ? summary.in_protected_areas.toLocaleString("en-US") : "—"} icon={<TreePine aria-hidden className="h-3.5 w-3.5 text-success" />} />
-          <Stat label="NOAA-20" loading={loading && !summary} value={summary ? n20.toLocaleString("en-US") : "—"} />
-          <Stat label="NOAA-21" loading={loading && !summary} value={summary ? n21.toLocaleString("en-US") : "—"} />
+          <Stat label={t(L.inProtected)} loading={loading && !summary} value={summary ? summary.in_protected_areas.toLocaleString("en-US") : "—"} accent icon={<TreePine aria-hidden className="h-3.5 w-3.5 text-success" />} />
+          <Stat label="NOAA-20" loading={loading && !summary} value={summary ? n20.toLocaleString("en-US") : "—"} inline />
+          <Stat label="NOAA-21" loading={loading && !summary} value={summary ? n21.toLocaleString("en-US") : "—"} inline />
         </dl>
 
         {summary?.largest && (
           <button type="button" onClick={onLargest}
-            className="mt-3 flex w-full items-center justify-between gap-3 rounded-[12px] border border-edge bg-bg px-3 py-2.5 text-left transition-colors hover:border-accent">
-            <span className="min-w-0">
-              <span className="block text-[13px] text-muted">{t(L.largest)}</span>
-              <span className="block truncate text-[15px] text-text" lang="en">
-                {[summary.largest.commune, summary.largest.province].filter(Boolean).join(", ") || "—"}
+            className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-edge bg-bg p-3 text-left transition-colors hover:border-accent">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-fire-critical/15 text-fire-critical">
+                <Flame className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0">
+                <span className="label-caps block !text-[11px]">{t(L.largest)}</span>
+                <span className="block truncate text-[14px] font-medium text-text" lang="en">
+                  {[summary.largest.commune, summary.largest.province].filter(Boolean).join(", ") || "—"}
+                </span>
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              <Flame aria-hidden className="h-4 w-4 text-fire-high" />
-              <span className="num text-[15px] text-text">{summary.largest.frp.toFixed(0)} MW</span>
-            </span>
+            <span className="num shrink-0 text-[14px] font-semibold text-fire-medium">{summary.largest.frp.toFixed(0)} MW</span>
           </button>
         )}
-
-        <p className="mt-3 text-[13px] text-muted">
-          {t(L.lastUpdate)}: <span className="num text-text">{summary?.last_import_utc ? cambodiaTime(summary.last_import_utc, lang) : "—"}</span>{" "}
-          <span className={stale ? "text-fire-medium" : ""}>({now ? ageText(summary?.last_import_utc, lang, now) : ""})</span>
-          <br />
-          {t(L.latestPass)}: <span className="num text-text">{summary?.latest_detection_utc ? cambodiaTime(summary.latest_detection_utc, lang) : "—"}</span>{" "}
-          ({now ? ageText(summary?.latest_detection_utc, lang, now) : ""})
-          {stale && <span className="mt-1 block text-fire-medium">{t(L.stale)}</span>}
-        </p>
       </section>
 
-      <section className="border-b border-edge px-6 py-5">
-        <h2 className="label-caps">{t(L.topProvinces)}</h2>
+      {/* Top provinces */}
+      <section className="flex flex-col gap-2 border-t border-edge pt-4">
+        <div className="flex items-center justify-between">
+          <h2 className="label-caps">{t(L.topProvinces)}</h2>
+          <span className="num text-[12px] text-muted">24 h</span>
+        </div>
         {loading && !summary ? (
-          <div className="mt-3 flex flex-col gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9" />)}</div>
+          <div className="flex flex-col gap-1.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div>
         ) : summary && summary.top_provinces.length === 0 ? (
-          <p className="mt-2 text-[14px] text-muted">{t(L.noneDetected)}</p>
+          <p className="text-[14px] text-muted">{t(L.noneDetected)}</p>
         ) : (
-          <ol className="mt-2 flex flex-col">
+          <ol className="flex flex-col gap-1.5">
             {summary?.top_provinces.slice(0, 6).map((p, i) => (
               <li key={p.name}>
-                <button type="button" onClick={() => onProvince?.(p)} className="group flex min-h-11 w-full items-center gap-3 rounded-[8px] px-1 text-left hover:bg-raised">
-                  <span className="num w-4 text-[13px] text-faint">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[15px] text-text" lang="en">{p.name}</span>
-                      <span className="num text-[14px] text-text">{p.detections}</span>
-                    </span>
-                    <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-edge">
-                      <span className="bar-grow block h-full rounded-full bg-fire-medium" style={{ width: `${(p.detections / maxProv) * 100}%` }} />
-                    </span>
+                <button type="button" onClick={() => onProvince?.(p)}
+                  className="flex w-full flex-col gap-1.5 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-left transition-colors hover:border-accent">
+                  <span className="flex w-full items-baseline justify-between gap-2">
+                    <span className="truncate text-[14px] font-medium text-text" lang="en"><span className="num">{i + 1}.</span> {p.name}</span>
+                    <span className="num text-[13px] font-medium text-text">{p.detections}</span>
+                  </span>
+                  <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-full bg-edge">
+                    <span className={`bar-grow block h-full rounded-full ${barColor(i)}`} style={{ width: `${(p.detections / maxProv) * 100}%` }} />
                   </span>
                 </button>
               </li>
@@ -125,21 +137,24 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
         )}
       </section>
 
-      <section className="border-b border-edge px-6 py-5">
-        <h2 className="label-caps">{t(L.followTitle)}</h2>
-        <p className="mt-1.5 text-[14px] text-muted">{t(L.followText)}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link href="/register" className="inline-flex min-h-11 items-center gap-2 rounded-[12px] bg-accent px-4 text-[15px] font-medium text-bg hover:bg-accent/90">
+      {/* Follow an area */}
+      <section className={`${card} flex flex-col gap-3 p-4`}>
+        <div>
+          <h2 className="label-caps">{t(L.followTitle)}</h2>
+          <p className="mt-1 text-[13px] text-muted">{t(L.followText)}</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Link href="/register" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-[14px] font-medium text-bg hover:bg-accent/90">
             <UserPlus aria-hidden className="h-4 w-4" /> {t(L.followAccount)}
           </Link>
           {(telegramUrl || botUrl) && (
-            <a href={(telegramUrl || botUrl)!} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-edge px-4 text-[15px] text-text hover:border-accent">
+            <a href={(telegramUrl || botUrl)!} target="_blank" rel="noreferrer" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-edge bg-panel px-4 text-[14px] text-text hover:border-accent">
               <Send aria-hidden className="h-4 w-4 text-accent" /> {t(L.followTelegram)}
             </a>
           )}
           {botUrl && (
-            <a href={`${botUrl}?start=map`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-edge px-4 text-[15px] text-text hover:border-accent">
-              <Send aria-hidden className="h-4 w-4 text-accent" /> {lang === "km" ? "ជជែកឯកជនជាមួយ Bot" : "Chat privately with bot"}
+            <a href={`${botUrl}?start=map`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-edge bg-panel px-4 text-[14px] text-text hover:border-accent">
+              <Bot aria-hidden className="h-4 w-4 text-muted" /> {lang === "km" ? "ជជែកឯកជនជាមួយ Bot" : "Chat privately with bot"}
             </a>
           )}
         </div>
@@ -148,11 +163,19 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
   );
 }
 
-function Stat({ label, value, loading, icon }: { label: string; value: string; loading: boolean; icon?: React.ReactNode }) {
+function Stat({ label, value, loading, icon, accent, inline }: { label: string; value: string; loading: boolean; icon?: React.ReactNode; accent?: boolean; inline?: boolean }) {
+  if (inline) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-[10px] border border-edge bg-raised px-3 py-2.5">
+        <dt className="num text-[12px] text-muted">{label}</dt>
+        <dd className="num text-[15px] font-semibold text-text">{loading ? <Skeleton className="h-4 w-10" /> : value}</dd>
+      </div>
+    );
+  }
   return (
-    <div className="bg-panel px-3 py-2.5">
-      <dt className="flex items-center gap-1.5 text-[13px] text-muted">{icon}{label}</dt>
-      <dd className="num mt-0.5 text-[18px] text-text">{loading ? <Skeleton className="mt-1 h-5 w-14" /> : value}</dd>
+    <div className="rounded-[10px] border border-edge bg-raised px-3 py-2.5">
+      <dt className="flex items-center gap-1.5 text-[12px] text-muted">{icon}{label}</dt>
+      <dd className={`num mt-1 text-[18px] font-semibold ${accent ? "text-accent" : "text-text"}`}>{loading ? <Skeleton className="mt-1 h-5 w-14" /> : value}</dd>
     </div>
   );
 }

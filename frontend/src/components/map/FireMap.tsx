@@ -1,6 +1,6 @@
 "use client";
 
-import maplibregl, { type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 import { Box, Globe2, Layers, Maximize, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
@@ -148,6 +148,24 @@ const AGE_COLOR = ["step", ["get", "age_h"], "#FCD34D", 6, "#FB923C", 24, "#F973
 const AGE_OPACITY = ["interpolate", ["linear"], ["get", "age_h"], 0, 1, 6, 0.95, 24, 0.7, 72, 0.5, 168, 0.38];
 const FRP_RADIUS = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["sqrt", ["get", "frp"]], 0, 2.5, 2, 4, 5, 6.5, 10, 10, 16, 14]];
 
+// Fire groups (zoom < 7): size and colour by how many fires each holds.
+const CLUSTER_R: ExpressionSpecification = ["step", ["get", "point_count"], 12, 10, 16, 50, 21, 200, 27];
+const CLUSTER_C: ExpressionSpecification = ["step", ["get", "point_count"], "#FCD34D", 10, "#FB923C", 50, "#F97316", 200, "#EF4444"];
+/**
+ * Signal rings sent out by each fire group, like a detector: three rings a third of a cycle apart.
+ * One ring layer per circle size, so the animation only changes plain numbers each frame (a
+ * per-feature expression would make the map rebuild the fire layer on every frame).
+ */
+const WAVE_SIZES: { key: string; filter: ExpressionSpecification; r: number; color: string | ExpressionSpecification }[] = [
+  { key: "one", filter: ["!", ["has", "point_count"]], r: 4, color: AGE_COLOR as ExpressionSpecification },
+  { key: "s", filter: ["all", ["has", "point_count"], ["<", ["get", "point_count"], 10]], r: 12, color: "#FCD34D" },
+  { key: "m", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 10], ["<", ["get", "point_count"], 50]], r: 16, color: "#FB923C" },
+  { key: "l", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 50], ["<", ["get", "point_count"], 200]], r: 21, color: "#F97316" },
+  { key: "xl", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 200]], r: 27, color: "#EF4444" },
+];
+const WAVE_PHASES = [0, 1 / 3, 2 / 3];
+const WAVES = WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((phase, i) => ({ id: `fire-wave-${w.key}-${i}`, r: w.r, phase })));
+
 function overlayLayers(light: boolean): LayerSpecification[] {
   const paMain = light ? "#15803D" : "#4ADE80";
   const adminLine = light ? "#3A4656" : "#A3ADBA";
@@ -159,12 +177,16 @@ function overlayLayers(light: boolean): LayerSpecification[] {
     { id: "prov-line", type: "line", source: "provinces", paint: { "line-color": adminLine, "line-width": 1, "line-opacity": 0.45 } },
     { id: "dist-line", type: "line", source: "districts", minzoom: 8, paint: { "line-color": adminLine, "line-width": 0.6, "line-opacity": 0.3, "line-dasharray": [3, 2] } },
     { id: "wind-line", type: "line", source: "wind", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#0C4A6E" : "#7DD3FC", "line-width": 1.4, "line-opacity": 0.75 } },
-    // zoom < 7: clusters
+    // zoom < 7: clusters, each sending out signal rings (animated; hidden with reduced motion)
+    ...WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((_, i) => ({
+      id: `fire-wave-${w.key}-${i}`, type: "circle", source: "fires-c", maxzoom: 6.9, filter: w.filter,
+      paint: { "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": w.color, "circle-stroke-width": 2, "circle-radius": w.r, "circle-stroke-opacity": 0 },
+    }) as LayerSpecification)),
     {
       id: "fire-clusters", type: "circle", source: "fires-c", maxzoom: 7, filter: ["has", "point_count"],
       paint: {
-        "circle-color": ["step", ["get", "point_count"], "#FCD34D", 10, "#FB923C", 50, "#F97316", 200, "#EF4444"],
-        "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 21, 200, 27],
+        "circle-color": CLUSTER_C,
+        "circle-radius": CLUSTER_R,
         "circle-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0.9, 7, 0],
         "circle-stroke-color": "#07090C", "circle-stroke-width": 1.5, "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0.6, 7, 0],
       },
@@ -241,7 +263,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
 }
 
 const LAYER_GROUPS: Record<LayerKey, string[]> = {
-  fires: ["fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
+  fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
   protected: ["pa-fill", "pa-line"],
   admin: ["prov-line", "dist-line"],
   wind: ["wind-line"],
@@ -507,6 +529,14 @@ export default function FireMap({
     const tick = (ts: number) => {
       raf = requestAnimationFrame(tick);
       if (!visible || document.hidden || !map.getLayer("fire-pulse")) return;
+      // Signal rings: each grows out from its circle and fades, one after another.
+      for (const { id, r, phase } of WAVES) {
+        if (!map.getLayer(id)) continue;
+        const w = ((ts - start) / 2700 + phase) % 1;
+        map.setPaintProperty(id, "circle-radius", r + 2 + w * 24);
+        map.setPaintProperty(id, "circle-stroke-width", 2.4 - w * 1.8);
+        map.setPaintProperty(id, "circle-stroke-opacity", 0.85 * (1 - w));
+      }
       const p = ((ts - start) % 1800) / 1800;
       map.setPaintProperty("fire-pulse", "circle-radius", 8 + p * 18);
       map.setPaintProperty("fire-pulse", "circle-stroke-opacity", 0.8 * (1 - p));
