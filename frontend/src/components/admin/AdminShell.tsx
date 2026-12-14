@@ -11,6 +11,7 @@ import {
   Menu,
   Send,
   Server,
+  Settings,
   Trees,
   UserCog,
   Users,
@@ -33,7 +34,7 @@ interface NavItem {
 }
 
 export const ADMIN_NAV: NavItem[] = [
-  { href: "/admin", label: A.overview, Icon: LayoutGrid },
+  { href: "/admin/dashboard", label: A.overview, Icon: LayoutGrid },
   { href: "/admin/incidents", label: A.incidents, Icon: Flame },
   { href: "/admin/alerts", label: A.alerts, Icon: Send },
   { href: "/admin/reports", label: A.reports, Icon: ClipboardCheck },
@@ -41,12 +42,13 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/areas", label: A.areas, Icon: Trees },
   { href: "/admin/users", label: A.users, Icon: UserCog },
   { href: "/admin/system", label: A.system, Icon: Server },
+  { href: "/admin/settings", label: A.settings, Icon: Settings },
 ];
 
 const PHONE_PRIMARY = ADMIN_NAV.slice(0, 4);
 
 function isActive(pathname: string, href: string) {
-  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 const REFRESH_MS = 60_000;

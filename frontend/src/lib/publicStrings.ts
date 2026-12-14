@@ -17,6 +17,7 @@ export const P = {
   followTelegram: { km: "តាមដានលើ Telegram", en: "Follow on Telegram" },
   follow: { km: "តាមដានតំបន់", en: "Follow an area" },
   login: { km: "ចូល", en: "Log in" },
+  dashboard: { km: "ផ្ទាំងអ្នកប្រើ", en: "Dashboard" },
   about: { km: "អំពី", en: "About" },
   map: { km: "ផែនទី", en: "Map" },
   forDay: { km: "ទិន្នន័យ NASA សម្រាប់", en: "NASA data for" },

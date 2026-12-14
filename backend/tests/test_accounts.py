@@ -53,10 +53,12 @@ ADMIN_ROUTES = [
 
 
 def _register(c, email="user@test.org", password=PW, **extra):
-    c.get("/api/v1/auth/csrf")
-    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")
-    r = c.post("/api/v1/auth/register", json={"name": "Dara", "email": email, "password": password, **extra})
-    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf") or ""
+    c.headers["X-Auth-Scope"] = "user"
+    c.get("/api/v1/auth/csrf?scope=user")
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf")
+    address = {"village": "Test Village", "commune": "Test Commune", "district": "Test District", "province": "Test Province"}
+    r = c.post("/api/v1/auth/register", json={"name": "Dara", "email": email, "password": password, **address, **extra})
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf") or ""
     return r
 
 
@@ -89,7 +91,7 @@ def test_register_rules():
 def test_session_cookie_is_httponly_samesite():
     c = new_client()
     r = _register(c)
-    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("pl_session="))
+    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("pl_user_session="))
     assert "HttpOnly" in cookie and "SameSite=lax" in cookie
     assert "Secure" not in cookie  # development; ENVIRONMENT=production adds Secure
 
@@ -103,7 +105,7 @@ def test_secure_cookie_in_production(monkeypatch):
     monkeypatch.setattr(get_settings(), "environment", "production")
     c = TestClient(app, base_url="https://testserver")
     r = _register(c)
-    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("pl_session="))
+    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("pl_user_session="))
     assert "Secure" in cookie
 
 
@@ -190,8 +192,9 @@ def test_reset_link_one_time_and_expires():
     link = make_link("dara@test.org")
     token = re.search(r"token=([\w-]+)", link).group(1)
     c = new_client()
-    c.get("/api/v1/auth/csrf")
-    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")
+    c.get("/api/v1/auth/csrf?scope=user")
+    c.headers["X-Auth-Scope"] = "user"
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf")
     assert c.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "brand-new-pass-1"}).status_code == 204
     assert c.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "brand-new-pass-2"}).status_code == 400
     assert login(new_client(), "dara@test.org", "brand-new-pass-1").status_code == 200
@@ -313,6 +316,54 @@ def test_incident_workflow_assign_alert_report_close(client, scored, monkeypatch
     assert {"team_assigned", "alert_sent", "report_received", "incident_closed"} <= kinds
 
 
+def test_team_chat_id_must_be_numeric_and_assigned_team_can_report(client, scored, monkeypatch):
+    from app.services import dispatch_service
+
+    sent = []
+
+    async def fake_send(text, chat_id=None):
+        sent.append((chat_id, text))
+        return "42"
+
+    monkeypatch.setattr(dispatch_service, "send_telegram", fake_send)
+    for bad in ("https://t.me/+RTV-abc", "t.me/+abc", "@someone"):
+        r = client.post("/api/v1/admin/teams", json={"name": "Bad team", "telegram_chat_id": bad})
+        assert r.status_code == 422 and "invite links" in r.text
+    team = client.post("/api/v1/admin/teams", json={"name": "Patrol 2", "telegram_chat_id": " -1001234567890 "}).json()
+    assert team["telegram_chat_id"] == "-1001234567890"
+
+    _import(client)
+    inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
+    assert client.post(f"/api/v1/admin/incidents/{inc['id']}/report-link").status_code == 409  # no team yet
+    client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team["id"]})
+    link = client.post(f"/api/v1/admin/incidents/{inc['id']}/report-link").json()["report_url"]
+    notified = client.post(f"/api/v1/admin/incidents/{inc['id']}/notify-team").json()
+    assert notified["sent"] and notified["report_url"] == link
+    assert sent[0][0] == "-1001234567890" and link in sent[0][1]
+
+    token = link.rsplit("/r/", 1)[1]
+    rep = new_client().post(f"/api/v1/ranger/{token}/reports", data={"kind": "fire", "note": "Team on site"})
+    assert rep.status_code in (200, 201)
+    detail = client.get(f"/api/v1/incidents/{inc['id']}").json()
+    assert detail["status"] == "reviewing" and detail["reports"][0]["kind"] == "fire"
+
+
+def test_notify_team_refuses_stored_invite_link(client, scored):
+    from app.models import Team
+
+    _import(client)
+    inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
+    with SessionLocal() as db:  # a value saved before validation existed
+        t = Team(name="Legacy team", telegram_chat_id="https://t.me/+RTV-abc", active=True)
+        db.add(t)
+        db.commit()
+        team_id = t.id
+    client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team_id})
+    r = client.post(f"/api/v1/admin/incidents/{inc['id']}/notify-team")
+    assert r.status_code == 409 and "numeric chat ID" in r.json()["detail"]
+    assert "/r/" in client.post(f"/api/v1/admin/incidents/{inc['id']}/report-link").json()["report_url"]
+
+
 def test_overview_marks_days_without_data_as_null(client, scored):
     _import(client)
     days = client.get("/api/v1/admin/overview?days=7").json()["fires_per_day"]
@@ -355,3 +406,133 @@ def test_public_telegram_link_only_when_valid(anon, monkeypatch):
     assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] is None
     monkeypatch.setattr(s, "telegram_public_url", "https://t.me/preylang_alerts")
     assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] == "https://t.me/preylang_alerts"
+
+
+def test_password_reset_without_smtp_logs_link_in_development(client, monkeypatch, caplog):
+    from app.config import get_settings
+    from app.models import PasswordReset
+
+    for key in ("SMTP_HOST", "SMTP_FROM"):
+        monkeypatch.setenv(key, "")
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    get_settings.cache_clear()
+    try:
+        uid = make_user("dev.reset@test.org", "long-password-1")
+        with caplog.at_level("WARNING", logger="preylang.auth"):
+            visitor = new_client()
+            visitor.get("/api/v1/auth/csrf?scope=user")
+            visitor.headers["X-CSRF-Token"] = visitor.cookies.get("pl_user_csrf")
+            r = visitor.post("/api/v1/auth/request-password-reset", json={"email": "dev.reset@test.org"})
+        assert r.status_code == 202
+        assert "/reset-password?token=" in caplog.text
+        with SessionLocal() as db:
+            assert db.query(PasswordReset).filter_by(user_id=uid).count() == 1
+    finally:
+        get_settings.cache_clear()
+
+
+def test_early_warning_auto_sends_high_chance_areas_once_per_day(client, scored, monkeypatch):
+    import asyncio
+
+    from app.config import get_settings
+    from app.models import Alert, Incident
+    from app.services import alert_service
+
+    sent = []
+
+    async def fake_send(text, chat_id=None):
+        sent.append(text)
+        return str(len(sent))
+
+    monkeypatch.setattr(alert_service, "send_telegram", fake_send)
+    monkeypatch.setattr(get_settings(), "auto_early_warning_min_score", 0.0)
+    _import(client)
+
+    preview = client.get("/api/v1/admin/early-warning").json()
+    assert preview["pending_areas"] and "EARLY WARNING" in preview["message_text"]
+    assert sent == []  # preview never sends
+
+    with SessionLocal() as db:
+        first = asyncio.run(alert_service.run_early_warning(db))
+        assert first["sent"] and len(sent) == 1
+        assert "EARLY WARNING" in sent[0] and "°" not in sent[0]
+        incs = db.query(Incident).all()
+        assert not any(f"{i.latitude:.4f}" in sent[0] for i in incs)  # no exact coordinates in the channel
+        again = asyncio.run(alert_service.run_early_warning(db))
+        assert again["sent"] is False and len(sent) == 1  # each area once per day
+        a = db.query(Alert).filter(Alert.kind == "early_warning").one()
+        assert a.status == "sent" and a.validation["auto"] is True
+    assert client.get("/api/v1/admin/early-warning").json()["pending_areas"] == []
+
+
+def test_early_warning_skips_low_chance(client, scored, monkeypatch):
+    import asyncio
+
+    from app.config import get_settings
+    from app.services import alert_service
+
+    monkeypatch.setattr(get_settings(), "auto_early_warning_min_score", 1.01)
+    _import(client)
+    with SessionLocal() as db:
+        assert asyncio.run(alert_service.run_early_warning(db))["sent"] is False
+
+
+def test_auto_assign_nearest_team_and_sends_private_task(client, scored, monkeypatch):
+    import asyncio
+
+    from app.config import get_settings
+    from app.models import Incident
+    from app.services import dispatch_service
+
+    sent = []
+
+    async def fake_send(text, chat_id=None):
+        sent.append((chat_id, text))
+        return "7"
+
+    monkeypatch.setattr(dispatch_service, "send_telegram", fake_send)
+    monkeypatch.setattr(get_settings(), "auto_assign_min_score", 0.0)
+    monkeypatch.setattr(get_settings(), "auto_assign_max_km", 10_000.0)
+    _import(client)
+    with SessionLocal() as db:
+        first = dispatch_service.auto_assign_candidates(db)[0]["incident"]
+        inc_id, lat, lon = first.id, first.latitude, first.longitude
+    near = client.post("/api/v1/admin/teams", json={"name": "Near", "telegram_chat_id": "-1001111111111",
+                                                    "base_lat": lat + 0.05, "base_lon": lon}).json()
+    client.post("/api/v1/admin/teams", json={"name": "Far", "telegram_chat_id": "-1002222222222",
+                                             "base_lat": lat + 3, "base_lon": lon})
+    assert client.post("/api/v1/admin/teams", json={"name": "Bad", "base_lat": 123}).status_code == 422
+
+    assert client.get(f"/api/v1/admin/incidents/{inc_id}/nearest-team").json()["team_name"] == "Near"
+    preview = client.get("/api/v1/admin/auto-assign").json()
+    assert preview["pending"] and sent == []  # preview never sends
+
+    result = client.post("/api/v1/admin/auto-assign/run").json()
+    assert inc_id in result["assigned"] and inc_id in result["sent"]
+    detail = client.get(f"/api/v1/incidents/{inc_id}").json()
+    assert detail["status"] == "assigned" and detail["team_id"] == near["id"]
+    chat, text = next((c, t) for c, t in sent if f"Incident #{inc_id}" in t)
+    assert chat == "-1001111111111" and "/r/" in text and "Distance from your base" in text
+
+    n = len(sent)
+    assert client.post("/api/v1/admin/auto-assign/run").json()["assigned"] == []  # never twice
+    assert len(sent) == n
+
+
+def test_auto_assign_keeps_assignment_when_team_has_no_group(client, scored, monkeypatch):
+    import asyncio
+
+    from app.config import get_settings
+    from app.models import Incident
+    from app.services import dispatch_service
+
+    monkeypatch.setattr(get_settings(), "auto_assign_min_score", 0.0)
+    monkeypatch.setattr(get_settings(), "auto_assign_max_km", 10_000.0)
+    _import(client)
+    with SessionLocal() as db:
+        first = dispatch_service.auto_assign_candidates(db)[0]["incident"]
+        inc_id = first.id
+        client.post("/api/v1/admin/teams", json={"name": "No group", "base_lat": first.latitude, "base_lon": first.longitude})
+    with SessionLocal() as db:
+        result = asyncio.run(dispatch_service.run_auto_assign(db))
+    assert inc_id in result["assigned"] and inc_id in result["failed"] and not result["sent"]

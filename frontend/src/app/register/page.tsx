@@ -8,6 +8,7 @@ import { register } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 
 const T = {
   title: { km: "បង្កើតគណនី", en: "Create an account" },
@@ -17,6 +18,10 @@ const T = {
   },
   name: { km: "ឈ្មោះ", en: "Name" },
   email: { km: "អ៊ីមែល", en: "Email" },
+  village: { km: "ភូមិ", en: "Village" },
+  commune: { km: "ឃុំ/សង្កាត់", en: "Commune" },
+  district: { km: "ស្រុក/ខណ្ឌ", en: "District" },
+  province: { km: "ខេត្ត/រាជធានី", en: "Province" },
   password: { km: "ពាក្យសម្ងាត់", en: "Password" },
   hint: { km: "យ៉ាងហោចណាស់ ១០ តួអក្សរ", en: "At least 10 characters" },
   submit: { km: "បង្កើតគណនី", en: "Create account" },
@@ -30,6 +35,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [location, setLocation] = useState({ village: "", commune: "", district: "", province: "" });
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +46,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       // The server always creates a User; no role is sent.
-      const me = await register(name.trim(), email.trim(), password, lang);
+      const me = await register({ name: name.trim(), email: email.trim(), password, language: lang, ...location });
       router.replace(me.home);
       router.refresh();
     } catch (err) {
@@ -55,6 +61,7 @@ export default function RegisterPage() {
     <AuthFrame>
       <h1 className="text-2xl font-semibold text-text">{t(T.title)}</h1>
       <p className="mb-6 mt-1 text-sm text-muted">{t(T.lead)}</p>
+      <SocialAuthButtons />
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-sm text-muted">{t(T.name)}</label>
@@ -64,6 +71,13 @@ export default function RegisterPage() {
           <label htmlFor="email" className="text-sm text-muted">{t(T.email)}</label>
           <input id="email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
         </div>
+        {(["village", "commune", "district", "province"] as const).map((key, index) => (
+          <label key={key} className="flex flex-col gap-1.5 text-sm text-muted">
+            {t(T[key])}
+            <input required maxLength={100} value={location[key]} onChange={(e) => setLocation((old) => ({ ...old, [key]: e.target.value }))} className={input}
+              autoComplete={(["address-line2", "address-level3", "address-level2", "address-level1"] as const)[index]} />
+          </label>
+        ))}
         <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="new-password" minLength={10} hint={t(T.hint)} />
         {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
         <button type="submit" disabled={busy || password.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">

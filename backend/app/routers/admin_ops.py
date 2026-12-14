@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
@@ -21,8 +21,12 @@ from app.models import (
     FieldReport,
     ImportRun,
     Incident,
+    OAuthIdentity,
+    PasswordReset,
+    ROLE_USER,
     Team,
     User,
+    UserSession,
     WildfireHotspot,
 )
 from app.routers.incidents import incident_out
@@ -30,7 +34,16 @@ from app.schemas import IncidentOut
 from app.security import end_all_sessions, require_admin, role_label
 from app.services.area_service import latest_data_date
 from app.services.audit import log_event
-from app.services.alert_service import ensure_ranger_token, send_telegram
+from app.services.dispatch_service import (
+    CHAT_ID_HELP,
+    auto_assign_candidates,
+    clean_team_chat_id,
+    nearest_team,
+    report_url as incident_report_url,
+    run_auto_assign,
+    send_team_task,
+    valid_team_chat_id,
+)
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin dashboard"], dependencies=[Depends(require_admin)])
 
@@ -141,7 +154,14 @@ class TeamIn(BaseModel):
     leader: Optional[str] = Field(default=None, max_length=100)
     phone: Optional[str] = Field(default=None, max_length=64)
     telegram_chat_id: Optional[str] = Field(default=None, max_length=128)
+    base_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    base_lon: Optional[float] = Field(default=None, ge=-180, le=180)
     active: bool = True
+
+    @field_validator("telegram_chat_id")
+    @classmethod
+    def _numeric_chat_id(cls, v: Optional[str]) -> Optional[str]:
+        return clean_team_chat_id(v)
 
 
 class TeamOut(BaseModel):
@@ -153,6 +173,8 @@ class TeamOut(BaseModel):
     leader: Optional[str] = None
     phone: Optional[str] = None
     telegram_chat_id: Optional[str] = None
+    base_lat: Optional[float] = None
+    base_lon: Optional[float] = None
     active: bool
     open_incidents: int = 0
 
@@ -174,7 +196,8 @@ def create_team(body: TeamIn, db: Session = Depends(get_db), actor: User = Depen
     if db.query(Team.id).filter(func.lower(Team.name) == name.lower()).first():
         raise HTTPException(status_code=409, detail="A team with this name exists.")
     team = Team(name=name, base_area=body.base_area, contact=body.contact, leader=body.leader,
-                phone=body.phone, telegram_chat_id=body.telegram_chat_id, active=body.active)
+                phone=body.phone, telegram_chat_id=body.telegram_chat_id, active=body.active,
+                base_lat=body.base_lat, base_lon=body.base_lon)
     db.add(team)
     db.flush()
     log_event(db, actor, "team_created", detail=name)
@@ -196,6 +219,7 @@ def update_team(team_id: int, body: TeamIn, db: Session = Depends(get_db),
     team.name = name
     team.base_area, team.contact, team.leader = body.base_area, body.contact, body.leader
     team.phone, team.telegram_chat_id, team.active = body.phone, body.telegram_chat_id, body.active
+    team.base_lat, team.base_lon = body.base_lat, body.base_lon
     log_event(db, actor, "team_updated", detail=team.name)
     db.commit()
     return TeamOut.model_validate(team)
@@ -265,26 +289,58 @@ async def notify_team(incident_id: int, db: Session = Depends(get_db),
     team = db.get(Team, inc.team_id)
     if team is None or not team.telegram_chat_id:
         raise HTTPException(status_code=409, detail="Add this team's Telegram group chat ID first.")
-    settings = get_settings()
-    token = ensure_ranger_token(inc)
-    when = f"{inc.incident_date.isoformat()} {inc.last_time_utc} UTC"
-    area = inc.protected_area_name or "Outside protected areas"
-    message = "\n".join([
-        f"PreyLang-AI ranger task · Incident #{inc.id}",
-        f"Area: {area}",
-        f"Detected: {when}",
-        f"Coordinates: {inc.latitude:.5f}, {inc.longitude:.5f}",
-        f"Satellite detections: {inc.detection_count} · Max FRP: {inc.max_frp:.1f} MW",
-        f"Risk score: {round(inc.max_score * 100)}%" if inc.max_score is not None else "Risk score: unavailable",
-        f"Submit field report: {settings.public_web_url.rstrip('/')}/r/{token}",
-    ])
+    if not valid_team_chat_id(team.telegram_chat_id):
+        raise HTTPException(status_code=409, detail=f"Team '{team.name}' has an invalid Telegram chat ID. {CHAT_ID_HELP}")
     try:
-        message_id = await send_telegram(message, chat_id=team.telegram_chat_id)
+        message_id = await send_team_task(db, inc, team, actor)
     except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    log_event(db, actor, "team_task_sent", inc.id, team.name)
+        raise HTTPException(status_code=502, detail=f"{exc} You can still copy the report link and send it to the team.") from exc
+    return {"sent": True, "message_id": message_id, "report_url": incident_report_url(inc)}
+
+
+@router.post("/incidents/{incident_id}/report-link")
+def report_link(incident_id: int, db: Session = Depends(get_db),
+                actor: User = Depends(require_admin)) -> Dict[str, Any]:
+    """Private one-time field-report link for the assigned team, for sharing by phone or any chat app."""
+    inc = _incident(db, incident_id)
+    if inc.team_id is None:
+        raise HTTPException(status_code=409, detail="Assign a team first.")
+    if inc.status == "closed":
+        raise HTTPException(status_code=409, detail="This incident is closed. Reopen it first.")
+    url = incident_report_url(inc)
+    log_event(db, actor, "report_link_copied", inc.id)
     db.commit()
-    return {"sent": True, "message_id": message_id}
+    return {"report_url": url}
+
+
+@router.get("/incidents/{incident_id}/nearest-team")
+def incident_nearest_team(incident_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Suggest the closest active team with a base location (no distance limit)."""
+    inc = _incident(db, incident_id)
+    match = nearest_team(db, inc.latitude, inc.longitude)
+    if match is None:
+        return {"team_id": None, "team_name": None, "distance_km": None}
+    return {"team_id": match[0].id, "team_name": match[0].name, "distance_km": round(match[1], 1)}
+
+
+@router.get("/auto-assign")
+def auto_assign_status(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Automatic nearest-team dispatch settings and what the next run would do (nothing is sent)."""
+    s = get_settings()
+    return {
+        "enabled": s.auto_assign_enabled,
+        "min_score_pct": round(s.auto_assign_min_score * 100),
+        "max_km": s.auto_assign_max_km,
+        "teams_with_location": db.query(Team).filter(Team.active.is_(True), Team.base_lat.isnot(None),
+                                                     Team.base_lon.isnot(None)).count(),
+        "pending": [{k: v for k, v in c.items() if k != "incident"} for c in auto_assign_candidates(db)],
+    }
+
+
+@router.post("/auto-assign/run")
+async def auto_assign_run(db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> Dict[str, Any]:
+    """Run automatic nearest-team dispatch now (same rules as the schedule)."""
+    return await run_auto_assign(db, actor)
 
 
 @router.post("/incidents/{incident_id}/status", response_model=IncidentOut)
@@ -377,6 +433,22 @@ def block_user(user_id: int, db: Session = Depends(get_db), actor: User = Depend
 @router.post("/users/{user_id}/unblock")
 def unblock_user(user_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> Dict[str, Any]:
     return _set_blocked(db, actor, user_id, False)
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(user_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> None:
+    """Admins may permanently remove user accounts, but not themselves or other admins."""
+    if user_id == actor.id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own admin account here.")
+    user = db.get(User, user_id)
+    if user is None or user.role != ROLE_USER:
+        raise HTTPException(status_code=404, detail="User not found.")
+    log_event(db, actor, "user_deleted", detail=f"User {user.id}")
+    db.query(UserSession).filter(UserSession.user_id == user.id).delete(synchronize_session=False)
+    db.query(PasswordReset).filter(PasswordReset.user_id == user.id).delete(synchronize_session=False)
+    db.query(OAuthIdentity).filter(OAuthIdentity.user_id == user.id).delete(synchronize_session=False)
+    db.delete(user)
+    db.commit()
 
 
 # --------------------------------------------------------------------------- Excel export

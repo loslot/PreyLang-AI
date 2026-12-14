@@ -1,23 +1,31 @@
 """Email + password accounts. /register creates USER accounts only; the role is always set here."""
 
+import html
+import logging
 import re
+import secrets
+import smtplib
+import ssl
+from email.message import EmailMessage
 from datetime import timedelta
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models import ROLE_MANAGER, ROLE_USER, PasswordReset, User
 from app.security import (
-    CSRF_COOKIE,
     LIMIT_AUTH,
     LOCK_MINUTES,
     LOGIN_ERROR,
     MAX_FAILED_LOGINS,
     MIN_PASSWORD_LEN,
     aware,
+    auth_scope,
     current_user,
     end_all_sessions,
     end_session,
@@ -35,7 +43,61 @@ from app.services.audit import log_event
 
 router = APIRouter(prefix="/api/v1/auth", tags=["accounts"])
 
+logger = logging.getLogger("preylang.auth")
+
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+
+
+def _smtp_configured() -> bool:
+    settings = get_settings()
+    return bool(settings.smtp_host and settings.smtp_from)
+
+
+def _reset_link(token: str) -> str:
+    return f"{get_settings().public_web_url.rstrip('/')}/reset-password?token={token}"
+
+
+def _send_reset_email(recipient: str, token: str) -> None:
+    settings = get_settings()
+    link = _reset_link(token)
+    minutes = settings.reset_link_minutes
+    message = EmailMessage()
+    message["Subject"] = "Reset your PreyLang-AI password"
+    message["From"] = settings.smtp_from
+    message["To"] = recipient
+    message.set_content(
+        "Someone asked to reset the password for your PreyLang-AI account.\n\n"
+        f"Open this link to choose a new password (valid for {minutes} minutes, one use only):\n{link}\n\n"
+        "If you did not ask for this, ignore this email. Your password will not change."
+    )
+    safe = html.escape(link, quote=True)
+    message.add_alternative(f"""<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:12px;padding:32px">
+<tr><td style="font-size:18px;font-weight:bold;padding-bottom:16px">PreyLang-AI</td></tr>
+<tr><td style="font-size:22px;font-weight:bold;padding-bottom:12px">Reset your password</td></tr>
+<tr><td style="font-size:15px;line-height:22px;padding-bottom:24px">Someone asked to reset the password for your account. Click the button below to choose a new one. The link works once and expires in {minutes} minutes.</td></tr>
+<tr><td align="center" style="padding-bottom:24px"><a href="{safe}" style="display:inline-block;background:#07090C;color:#fff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 28px;border-radius:999px">Reset password</a></td></tr>
+<tr><td style="font-size:13px;line-height:20px;color:#555">If the button does not work, copy this link into your browser:<br><a href="{safe}" style="color:#0369A1;word-break:break-all">{safe}</a></td></tr>
+<tr><td style="font-size:13px;line-height:20px;color:#555;padding-top:24px;border-top:1px solid #eee;margin-top:24px">If you did not ask for this, ignore this email. Your password will not change.</td></tr>
+</table></td></tr></table></body></html>""", subtype="html")
+    try:
+        tls = ssl.create_default_context()
+        if settings.smtp_port == 465:
+            with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=tls) as smtp:
+                if settings.smtp_username:
+                    smtp.login(settings.smtp_username, settings.smtp_password)
+                smtp.send_message(message)
+        else:
+            with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+                smtp.starttls(context=tls)
+                if settings.smtp_username:
+                    smtp.login(settings.smtp_username, settings.smtp_password)
+                smtp.send_message(message)
+        logger.info("Password reset email sent")
+    except (OSError, smtplib.SMTPException) as exc:
+        # The requester never learns the delivery status; the operator sees it in the server log.
+        logger.error("Password reset email could not be sent: %s: %s", type(exc).__name__, exc)
 
 
 class _Strict(BaseModel):
@@ -55,6 +117,10 @@ class RegisterIn(_Strict):
     email: str
     password: str = Field(min_length=MIN_PASSWORD_LEN, max_length=256)
     language: Literal["km", "en"] = "km"
+    village: str = Field(min_length=1, max_length=100)
+    commune: str = Field(min_length=1, max_length=100)
+    district: str = Field(min_length=1, max_length=100)
+    province: str = Field(min_length=1, max_length=100)
 
     _email = field_validator("email")(_check_email)
 
@@ -65,6 +131,14 @@ class RegisterIn(_Strict):
         if not v:
             raise ValueError("Enter your name.")
         return v
+
+    @field_validator("village", "commune", "district", "province")
+    @classmethod
+    def _location(cls, v: str) -> str:
+        value = " ".join(v.split())
+        if not value:
+            raise ValueError("Complete all location fields.")
+        return value
 
 
 class LoginIn(_Strict):
@@ -86,10 +160,35 @@ class ResetIn(_Strict):
     new_password: str = Field(min_length=MIN_PASSWORD_LEN, max_length=256)
 
 
+class ResetRequestIn(_Strict):
+    email: str = Field(max_length=254)
+
+
 class ProfileIn(_Strict):
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    email: Optional[str] = None
+    current_password: Optional[str] = Field(default=None, max_length=256)
     language: Optional[Literal["km", "en"]] = None
     onboarded: Optional[bool] = None
+    village: Optional[str] = Field(default=None, max_length=100)
+    commune: Optional[str] = Field(default=None, max_length=100)
+    district: Optional[str] = Field(default=None, max_length=100)
+    province: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: Optional[str]) -> Optional[str]:
+        return _check_email(v) if v is not None else None
+
+    @field_validator("village", "commune", "district", "province")
+    @classmethod
+    def _optional_location(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        value = " ".join(v.split())
+        if not value:
+            raise ValueError("Location fields cannot be blank.")
+        return value
 
 
 class MeOut(BaseModel):
@@ -100,19 +199,26 @@ class MeOut(BaseModel):
     role_label: str
     language: str
     onboarded: bool
+    village: Optional[str] = None
+    commune: Optional[str] = None
+    district: Optional[str] = None
+    province: Optional[str] = None
     home: str
 
 
 def me_out(u: User) -> MeOut:
     return MeOut(id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
                  language=u.language, onboarded=u.onboarded,
+                 village=u.village, commune=u.commune, district=u.district, province=u.province,
                  home="/admin" if u.role == ROLE_MANAGER else "/dashboard")
 
 
 @router.get("/csrf")
 def csrf(request: Request, response: Response) -> dict:
     """Make sure the browser has a CSRF cookie before its first POST."""
-    value = request.cookies.get(CSRF_COOKIE) or set_csrf_cookie(response)
+    scope = auth_scope(request)
+    cookie = "pl_admin_csrf" if scope == "admin" else "pl_user_csrf"
+    value = request.cookies.get(cookie) or set_csrf_cookie(response, scope)
     return {"csrf": value}
 
 
@@ -122,10 +228,11 @@ def register(request: Request, response: Response, body: RegisterIn, db: Session
     if db.query(User.id).filter(User.email == body.email).first() is not None:
         raise HTTPException(status_code=409, detail="This email cannot be used. Log in or use another email.")
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password),
-                role=ROLE_USER, language=body.language)  # role is never taken from the request
+                role=ROLE_USER, language=body.language, village=body.village, commune=body.commune,
+                district=body.district, province=body.province)  # role is never taken from the request
     db.add(user)
     db.flush()
-    start_session(db, user, response)
+    start_session(db, user, response, "user")
     user.last_login_at = utcnow()
     db.commit()
     return me_out(user)
@@ -137,6 +244,7 @@ def login(request: Request, response: Response, body: LoginIn, db: Session = Dep
     """Same error for unknown email, wrong password, locked or blocked account."""
     fail = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=LOGIN_ERROR)
     user = db.query(User).filter(User.email == normalize_email(body.email)).first()
+    scope = auth_scope(request)
     now = utcnow()
     if user is None:
         verify_password(None, body.password)  # same work as a real check
@@ -153,10 +261,12 @@ def login(request: Request, response: Response, body: LoginIn, db: Session = Dep
             log_event(db, None, "account_locked", detail=f"user {user.id}")
         db.commit()
         raise fail
+    if (scope == "admin" and user.role != ROLE_MANAGER) or (scope == "user" and user.role != ROLE_USER):
+        raise fail
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = now
-    start_session(db, user, response)
+    start_session(db, user, response, scope)
     db.commit()
     return me_out(user)
 
@@ -181,11 +291,29 @@ def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session =
         if not name:
             raise HTTPException(status_code=422, detail="Enter your name.")
         user.name = name
+    if body.email is not None and body.email != user.email:
+        if not body.current_password or not verify_password(user.password_hash, body.current_password):
+            raise HTTPException(status_code=400, detail="Enter your current password to change your email.")
+        if db.query(User.id).filter(User.email == body.email, User.id != user.id).first() is not None:
+            raise HTTPException(status_code=409, detail="This email cannot be used.")
+        user.email = body.email
     if body.language is not None:
         user.language = body.language
     if body.onboarded is not None:
         user.onboarded = body.onboarded
-    db.commit()
+    if body.village is not None:
+        user.village = body.village
+    if body.commune is not None:
+        user.commune = body.commune
+    if body.district is not None:
+        user.district = body.district
+    if body.province is not None:
+        user.province = body.province
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This email cannot be used.")
     return me_out(user)
 
 
@@ -219,16 +347,44 @@ def delete_account(request: Request, response: Response, body: DeleteAccountIn,
     return response
 
 
+@router.post("/request-password-reset", status_code=202)
+@limiter.limit(LIMIT_AUTH)
+def request_password_reset(request: Request, background_tasks: BackgroundTasks, body: ResetRequestIn,
+                           db: Session = Depends(get_db)) -> dict:
+    """Email a one-time reset link without revealing whether an account exists."""
+    email = normalize_email(body.email)
+    settings = get_settings()
+    dev_console = not _smtp_configured()
+    if dev_console and settings.environment.lower() == "production":
+        raise HTTPException(status_code=503, detail="Password reset email is not configured. Contact your administrator.")
+    user = db.query(User).filter(User.email == email, User.role == ROLE_USER).first()
+    if user is not None:
+        now = utcnow()
+        db.query(PasswordReset).filter(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)).update(
+            {PasswordReset.used_at: now}, synchronize_session=False
+        )
+        token = secrets.token_urlsafe(32)
+        db.add(PasswordReset(user_id=user.id, token_hash=token_hash(token),
+                             expires_at=now + timedelta(minutes=settings.reset_link_minutes)))
+        db.commit()
+        if dev_console:
+            # Local development without SMTP: print the link to the backend log instead of emailing it.
+            logger.warning("SMTP not configured. Password reset link (dev only): %s", _reset_link(token))
+        else:
+            background_tasks.add_task(_send_reset_email, user.email, token)
+    return {"detail": "If a user account matches that email, a reset link will be sent."}
+
+
 @router.post("/reset-password", status_code=204)
 @limiter.limit(LIMIT_AUTH)
 def reset_password(request: Request, body: ResetIn, db: Session = Depends(get_db)) -> Response:
-    """Use a one-time link made by scripts/reset_link.py."""
+    """Use a one-time link from the reset email (or scripts/reset_link.py)."""
     row = db.query(PasswordReset).filter(PasswordReset.token_hash == token_hash(body.token)).first()
     if row is None or row.used_at is not None or aware(row.expires_at) <= utcnow():  # type: ignore[operator]
-        raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Ask an admin for a new one.")
+        raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Request a new one.")
     user = db.get(User, row.user_id)
     if user is None:
-        raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Ask an admin for a new one.")
+        raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Request a new one.")
     user.password_hash = hash_password(body.new_password)
     user.failed_logins = 0
     user.locked_until = None

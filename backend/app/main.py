@@ -11,7 +11,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
 from app.database import check_db_health, init_db
-from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, predict, public, ranger, telegram
+from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, oauth, predict, public, ranger, telegram
 from app.schemas import HealthResponse
 from app.models import ROLE_MANAGER, User
 from app.database import SessionLocal
@@ -57,7 +57,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "X-Auth-Scope"],
 )
 
 app.include_router(hotspots.router)
@@ -67,6 +67,7 @@ app.include_router(incidents.router)
 app.include_router(admin.router)
 app.include_router(admin_ops.router)
 app.include_router(auth.router)
+app.include_router(oauth.router)
 app.include_router(me.router)
 app.include_router(public.router)
 app.include_router(ranger.router)

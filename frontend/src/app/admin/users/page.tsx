@@ -1,8 +1,8 @@
 "use client";
 
-import { Ban, CalendarDays, Check, CircleCheck, CircleUserRound, Clock3, Copy, Crown, Eye, LockOpen, Mail, MapPin, Search, Shield, User, UserCog, X } from "lucide-react";
+import { Ban, CalendarDays, Check, CircleCheck, CircleUserRound, Clock3, Copy, Crown, Eye, LockOpen, Mail, MapPin, Search, Shield, Trash2, User, UserCog, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { blockUser, fetchUsers, type UserRow } from "@/lib/api";
+import { blockUser, deleteUser, fetchUsers, type UserRow } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
@@ -74,6 +74,22 @@ export default function UsersPage() {
     try {
       const r = await blockUser(u.id, !u.is_blocked);
       setUsers((xs) => xs?.map((x) => (x.id === u.id ? { ...x, is_blocked: r.is_blocked } : x)) ?? xs);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove(u: UserRow) {
+    const confirm = km ? `លុបគណនី ${u.email} ជាអចិន្ត្រៃយ៍?` : `Permanently delete ${u.email}?`;
+    if (!window.confirm(confirm)) return;
+    setError(null);
+    setBusy(u.id);
+    try {
+      await deleteUser(u.id);
+      setViewing((v) => (v === u.id ? null : v));
+      setUsers((xs) => xs?.filter((x) => x.id !== u.id) ?? xs);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -222,7 +238,7 @@ export default function UsersPage() {
                           <button type="button" onClick={() => setViewing(u.id)} className={btn("default", "sm")}>
                             <Eye aria-hidden className="h-4 w-4" /> {km ? "មើល" : "View"}
                           </button>
-                          {!self &&
+                          {!self && u.role === "USER" &&
                             (u.is_blocked ? (
                               <button type="button" disabled={busy === u.id} onClick={() => toggle(u)} className={btn("outline", "sm")}>
                                 <LockOpen aria-hidden className="h-4 w-4" /> {t(A.unblock)}
@@ -232,6 +248,18 @@ export default function UsersPage() {
                                 <Ban aria-hidden className="h-4 w-4" /> {t(A.block)}
                               </button>
                             ))}
+                          {!self && u.role === "USER" && (
+                            <button
+                              type="button"
+                              disabled={busy === u.id}
+                              onClick={() => remove(u)}
+                              aria-label={km ? "លុបអ្នកប្រើ" : `Delete ${u.email}`}
+                              title={km ? "លុបអ្នកប្រើ" : "Delete user"}
+                              className={btn("danger", "sm")}
+                            >
+                              <Trash2 aria-hidden className="h-4 w-4" />
+                            </button>
+                          )}
                         </span>
                       </td>
                     </tr>

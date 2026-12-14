@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   Check,
+  Copy,
   ClipboardCheck,
   ExternalLink,
   FilePenLine,
@@ -23,7 +24,10 @@ import {
   discardAlert,
   draftAlert,
   fetchIncidentDetail,
+  fetchNearestTeam,
+  fetchReportLink,
   fetchTeams,
+  isTelegramChatId,
   notifyTeam,
   reviewReport,
   sendAlert,
@@ -106,7 +110,9 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reportUrl, setReportUrl] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [nearest, setNearest] = useState<{ team_name: string | null; distance_km: number | null } | null>(null);
 
   const load = useCallback(async () => {
     const d = await fetchIncidentDetail(incident.id);
@@ -117,12 +123,20 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   useEffect(() => {
     setDetail(null);
     setError(null);
+    setReportUrl(null);
     setNotice(null);
     setTeamId("");
     setConfirmClose(false);
     load().catch((e) => setError(String(e?.message ?? e)));
     fetchTeams().then((ts) => setTeams(ts.filter((x) => x.active))).catch(() => setTeams([]));
-  }, [load]);
+    setNearest(null);
+    fetchNearestTeam(incident.id)
+      .then((n) => {
+        setNearest(n);
+        if (n.team_id) setTeamId((cur) => cur || String(n.team_id)); // preselect the closest team
+      })
+      .catch(() => undefined);
+  }, [load, incident.id]);
 
   // Rangers submit from a separate private link, so refresh manager detail while this panel is open.
   useEffect(() => {
@@ -137,7 +151,8 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
     setError(null);
     setNotice(null);
     try {
-      await fn();
+      const res = await fn();
+      if (res && typeof res === "object" && "report_url" in res) setReportUrl(String((res as { report_url: string }).report_url));
       if (id === "notify-team") setNotice(t({ km: "បានផ្ញើការងារទៅក្រុម Telegram", en: "Task sent to the team's Telegram group" }));
       const d = await load();
       onChanged(d);
@@ -201,6 +216,11 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                   </select>
                   <SelectChevron />
                 </span>
+                {nearest?.team_name && (
+                  <p className="text-[13px] text-muted">
+                    {t({ km: `ក្រុមជិតបំផុត៖ ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} គ.ម)`, en: `Nearest team: ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} km)` })}
+                  </p>
+                )}
                 <button type="button" className={`${PRIMARY} w-full`} disabled={!teamId || !!busy} onClick={() => act("assign", () => assignTeam(d.id, Number(teamId)))}>
                   {spin("assign") || <UserPlus aria-hidden className="h-4 w-4" />} {t(A.stepAssign)}
                 </button>
@@ -316,22 +336,57 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
             )}
             {d.team_id &&
               teams &&
-              (assignedTeam?.telegram_chat_id ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-edge pt-3">
-                  <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => act("notify-team", () => notifyTeam(d.id))}>
-                    {spin("notify-team") || <Send aria-hidden className="h-4 w-4" />}{" "}
-                    {t({ km: "ផ្ញើទីតាំង និងតំណរាយការណ៍ទៅក្រុម", en: "Send private task to team" })}
-                  </button>
-                  <span className="text-xs text-muted">{assignedTeam.telegram_chat_id}</span>
-                </div>
-              ) : (
-                <p className="mt-3 border-t border-edge pt-3 text-sm text-muted">
-                  {t({ km: "បន្ថែម Telegram group chat ID ក្នុងទំព័រក្រុម ដើម្បីផ្ញើការងារ", en: "Add a Telegram group chat ID on Teams to send this task" })}{" "}
-                  <Link href="/admin/teams" className="font-medium text-accent underline-offset-2 hover:underline">
-                    {t(A.manageTeams)}
-                  </Link>
-                </p>
-              ))}
+              (() => {
+                const chat = assignedTeam?.telegram_chat_id ?? null;
+                const chatOk = isTelegramChatId(chat);
+                return (
+                  <div className="mt-3 flex flex-col gap-2 border-t border-edge pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {chatOk && (
+                        <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => act("notify-team", () => notifyTeam(d.id))}>
+                          {spin("notify-team") || <Send aria-hidden className="h-4 w-4" />}{" "}
+                          {t({ km: "ផ្ញើទីតាំង និងតំណរាយការណ៍ទៅក្រុម", en: "Send private task to team" })}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={SECONDARY}
+                        disabled={!!busy}
+                        onClick={() =>
+                          act("report-link", async () => {
+                            const r = await fetchReportLink(d.id);
+                            await navigator.clipboard?.writeText(r.report_url).catch(() => undefined);
+                            setNotice(t({ km: "បានចម្លងតំណរាយការណ៍ — ផ្ញើវាទៅក្រុម", en: "Report link copied — send it to the team" }));
+                            return r;
+                          })
+                        }
+                      >
+                        {spin("report-link") || <Copy aria-hidden className="h-4 w-4" />} {t({ km: "ចម្លងតំណរាយការណ៍", en: "Copy report link" })}
+                      </button>
+                      {chatOk && <span className="text-xs text-muted">{chat}</span>}
+                    </div>
+                    {!chatOk && (
+                      <p className="text-sm text-muted">
+                        {chat
+                          ? t({ km: `Chat ID របស់ក្រុមនេះ (${chat}) មិនត្រឹមត្រូវ។ តំណអញ្ជើញ ឬ @username មិនអាចទទួលសារ bot បានទេ។ បន្ថែម bot ទៅក្រុម ផ្ញើ /chatid រួចកែលេខ ID (ចាប់ផ្តើមដោយ -100) ក្នុងទំព័រក្រុម។`, en: `This team's chat ID (${chat}) is not valid. Invite links and @usernames cannot receive bot messages. Add the bot to the group, send /chatid there, and save the numeric ID (usually starts with -100) on Teams.` })
+                          : t({ km: "បន្ថែម Telegram group chat ID ក្នុងទំព័រក្រុម ដើម្បីផ្ញើការងារ ឬចម្លងតំណរាយការណ៍ខាងលើ", en: "Add a Telegram group chat ID on Teams to send this task, or copy the report link above" })}{" "}
+                        <Link href="/admin/teams" className="font-medium text-accent underline-offset-2 hover:underline">
+                          {t(A.manageTeams)}
+                        </Link>
+                      </p>
+                    )}
+                    {reportUrl && (
+                      <input
+                        readOnly
+                        aria-label={t({ km: "តំណរាយការណ៍", en: "Report link" })}
+                        value={reportUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full rounded-[10px] border border-edge bg-panel px-2.5 py-1.5 font-mono text-xs text-text"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
           </Card>
 
           {/* 2-3. Alert */}

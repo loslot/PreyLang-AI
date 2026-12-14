@@ -12,6 +12,7 @@ export const A = {
   areas: { km: "តំបន់", en: "Areas" },
   users: { km: "អ្នកប្រើ", en: "Users" },
   system: { km: "ប្រព័ន្ធ", en: "System" },
+  settings: { km: "ការកំណត់គណនី", en: "Account settings" },
   more: { km: "ច្រើនទៀត", en: "More" },
   logout: { km: "ចាកចេញ", en: "Log out" },
   admin: { km: "អ្នកគ្រប់គ្រង", en: "Admin" },

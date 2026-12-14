@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   ArrowRight,
   Ban,
   Bot,
@@ -33,11 +34,14 @@ import {
   draftDailyBulletin,
   draftUrgentBulletin,
   fetchAlerts,
+  fetchEarlyWarning,
   fetchIncidents,
   fetchStatus,
   fetchTelegramStatus,
   sendAlert,
+  sendEarlyWarningNow,
   type Alert,
+  type EarlyWarningStatus,
   type AlertStatus,
   type Incident,
   type TelegramBotStatus,
@@ -47,6 +51,7 @@ import { cambodiaTime } from "@/lib/time";
 import { PriorityBadge, ScoreBadge } from "@/components/admin/IncidentBadges";
 import { BTN_PRIMARY, btn } from "@/components/admin/PageHeader";
 import { Banner, Card, CardHeader, Chip, EmptyState, Segmented, StatCard, TABLE, TD, TH, THEAD, TR, type ChipVariant } from "@/components/admin/ui";
+import SubscriberTracker from "@/components/admin/SubscriberTracker";
 
 const T = {
   title: { km: "ការប្រកាស និង Bot Telegram", en: "Telegram broadcasts & news bot" },
@@ -59,6 +64,7 @@ const T = {
     en: "Not configured — set TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, and TELEGRAM_WEBHOOK_SECRET in backend/.env",
   },
   draftDaily: { km: "បង្កើតព្រាងព័ត៌មានប្រចាំថ្ងៃ", en: "Draft daily news bulletin" },
+  track: { km: "តាមដានអ្នកជាវ និងក្រុមអ្នកល្បាត", en: "Track subscribers & ranger groups" },
   draftUrgent: { km: "ព្រាងប្រកាសបន្ទាន់", en: "Draft urgent bulletin" },
   topFires: { km: "ភ្លើងអាទិភាពខ្ពស់", en: "Top priority fires" },
   noFires: { km: "គ្មានភ្លើងសម្រាប់ថ្ងៃនេះទេ", en: "No fires for this day" },
@@ -132,6 +138,7 @@ const STATUS_LABEL: Record<AlertStatus, { km: string; en: string; variant: ChipV
 const KIND_LABEL: Record<string, { km: string; en: string }> = {
   daily: { km: "ព័ត៌មានប្រចាំថ្ងៃ 07:00", en: "Daily bulletin" },
   urgent: { km: "ប្រកាសបន្ទាន់", en: "Urgent bulletin" },
+  early_warning: { km: "ការព្រមានជាមុន (ស្វ័យប្រវត្តិ)", en: "Early warning (automatic)" },
   incident: { km: "ការប្រកាសករណី", en: "Incident alert" },
 };
 
@@ -146,10 +153,14 @@ export default function AlertsPanel() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tracking, setTracking] = useState(false);
+  const [early, setEarly] = useState<EarlyWarningStatus | null>(null);
+  const [earlyNote, setEarlyNote] = useState<string | null>(null);
 
   const loadAll = useCallback(() => {
     fetchAlerts().then(setAlerts).catch((e) => setError(e instanceof Error ? e.message : String(e)));
     fetchTelegramStatus().then(setBotStatus).catch(() => undefined);
+    fetchEarlyWarning().then(setEarly).catch(() => setEarly(null));
   }, []);
 
   useEffect(() => {
@@ -209,10 +220,70 @@ export default function AlertsPanel() {
           </ol>
           <p className="sr-only">{t(T.howItWorks)}</p>
         </div>
-        <button type="button" disabled={!!busy} onClick={() => act("daily", () => draftDailyBulletin())} className={`${BTN_PRIMARY} sm:ml-auto`}>
-          {spin("daily") || <Newspaper aria-hidden className="h-[18px] w-[18px]" />}
-          {t(T.draftDaily)}
-        </button>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <button type="button" aria-expanded={tracking} onClick={() => setTracking((v) => !v)} className={btn(tracking ? "outline" : "default")}>
+            <Activity aria-hidden className="h-[18px] w-[18px]" />
+            {t(T.track)}
+          </button>
+          <button type="button" disabled={!!busy} onClick={() => act("daily", () => draftDailyBulletin())} className={BTN_PRIMARY}>
+            {spin("daily") || <Newspaper aria-hidden className="h-[18px] w-[18px]" />}
+            {t(T.draftDaily)}
+          </button>
+        </div>
+      </Card>
+
+      {tracking && <SubscriberTracker onClose={() => setTracking(false)} />}
+
+      {/* Automatic early warning */}
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-text">
+              <Zap aria-hidden className="h-[18px] w-[18px] text-accent" />
+              {lang === "km" ? "ការព្រមានជាមុនស្វ័យប្រវត្តិ" : "Automatic early warning"}
+              {early === null ? (
+                <Chip variant="closed">…</Chip>
+              ) : early.enabled ? (
+                <Chip variant="new">{lang === "km" ? "បើក" : "On"}</Chip>
+              ) : (
+                <Chip variant="closed">{lang === "km" ? "បិទ" : "Off"}</Chip>
+              )}
+            </h3>
+            <p className="mt-1 text-sm text-muted">
+              {lang === "km"
+                ? `បន្ទាប់ពីទាញទិន្នន័យ NASA នីមួយៗ (រៀងរាល់ ៣ ម៉ោង) តំបន់ដែលមានឱកាសភ្លើងថ្ងៃស្អែក ≥ ${early?.min_score_pct ?? 55}% ត្រូវបានផ្ញើទៅឆានែលដោយស្វ័យប្រវត្តិ — តំបន់នីមួយៗម្តងក្នុងមួយថ្ងៃ។`
+                : `After each NASA import (every 3 h), areas with a ≥ ${early?.min_score_pct ?? 55}% chance of fire tomorrow are posted to the channel automatically, without approval — each area at most once a day.`}
+              {early && !early.enabled && (lang === "km" ? " បើកដោយដាក់ AUTO_EARLY_WARNING_ENABLED=true ក្នុង backend/.env។" : " Turn on with AUTO_EARLY_WARNING_ENABLED=true in backend/.env.")}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!!busy || !early?.pending_areas.length || !early?.destination_configured}
+            onClick={() => {
+              if (!window.confirm(lang === "km" ? "ផ្ញើការព្រមានជាមុនទៅឆានែលឥឡូវនេះ?" : "Send the early warning to the channel now?")) return;
+              act("early", async () => {
+                const r = await sendEarlyWarningNow();
+                setEarlyNote(r.sent ? (lang === "km" ? "បានផ្ញើ" : "Sent") + `: ${(r.areas ?? []).join(", ")}` : r.reason ?? null);
+              });
+            }}
+            className={btn("outline")}
+          >
+            {spin("early") || <MessageSquareWarning aria-hidden className="h-4 w-4" />}
+            {lang === "km" ? "ផ្ញើឥឡូវនេះ" : "Send now"}
+          </button>
+        </div>
+        {earlyNote && <p role="status" className="mt-2 text-sm text-accent">{earlyNote}</p>}
+        {early && early.pending_areas.length === 0 && (
+          <p className="mt-2 text-sm text-muted">{lang === "km" ? "គ្មានតំបន់ហានិភ័យខ្ពស់ថ្មីសម្រាប់ព្រមានថ្ងៃនេះទេ។" : "No new high-chance areas to warn about today."}</p>
+        )}
+        {early?.message_text && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-sm text-text">
+              {lang === "km" ? "មើលសារដែលនឹងផ្ញើ" : "Preview next message"} ({early.pending_areas.join(", ")})
+            </summary>
+            <pre className="scroll-quiet mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 text-[13px] leading-relaxed text-muted">{early.message_text}</pre>
+          </details>
+        )}
       </Card>
 
       {/* Stats + config */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { fetchMe, logout as apiLogout, updateProfile, type Me } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
@@ -17,6 +17,8 @@ const AuthContext = createContext<Auth | null>(null);
 /** Who is logged in. Pages are already guarded on the server (middleware.ts); this is for display. */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isAdmin = pathname.startsWith("/admin");
   const { lang, setLang } = usePrefs();
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,10 +60,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiLogout();
     } finally {
       setMe(null);
-      router.replace("/login");
+      router.replace(isAdmin ? "/admin/login" : "/login");
       router.refresh();
     }
-  }, [router]);
+  }, [isAdmin, router]);
 
   return <AuthContext.Provider value={{ me, loading, refresh, logout }}>{children}</AuthContext.Provider>;
 }

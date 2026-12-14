@@ -157,6 +157,34 @@ def _get_alert(db: Session, alert_id: int) -> Alert:
     return alert
 
 
+@router.get("/early-warning")
+def early_warning_status(db: Session = Depends(get_db)) -> Dict[str, object]:
+    """Automatic early-warning settings and today's preview (nothing is sent)."""
+    s = get_settings()
+    facts = alert_service.build_early_warning_facts(db, exclude_areas=alert_service.early_warning_areas_sent_today(db))
+    return {
+        "enabled": s.auto_early_warning_enabled,
+        "min_score_pct": round(s.auto_early_warning_min_score * 100),
+        "destination_configured": bool(s.telegram_bot_token.strip() and s.effective_telegram_alert_chat_id),
+        "pending_areas": [a["name"] for a in (facts or {}).get("areas", [])],
+        "message_text": alert_service.compose_early_warning(facts)[2] if facts else None,
+    }
+
+
+@router.post("/early-warning/send")
+@limiter.limit(LIMIT_ADMIN)
+async def send_early_warning_now(request: Request, db: Session = Depends(get_db),
+                                 actor: User = Depends(require_admin)) -> Dict[str, object]:
+    """Run the automatic early warning now (same rules as the schedule: each area once per day)."""
+    result = await alert_service.run_early_warning(db)
+    if result.get("alert_id"):
+        log_event(db, actor, "early_warning_manual_run", None, ", ".join(result.get("areas", [])))
+        db.commit()
+    if result.get("error"):
+        raise HTTPException(status_code=502, detail=f"Early warning not delivered: {result['error']}")
+    return result
+
+
 @router.post("/alerts/daily", response_model=AlertOut, status_code=201)
 @limiter.limit(LIMIT_ADMIN)
 def draft_daily_bulletin(request: Request, db: Session = Depends(get_db),

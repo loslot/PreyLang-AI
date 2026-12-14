@@ -47,6 +47,13 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
         <ThemeSwitch />
         <LangSwitch />
         <Link
+          href="/dashboard"
+          aria-current={path.startsWith("/dashboard") ? "page" : undefined}
+          className="inline-flex min-h-10 items-center rounded-full px-3 text-[14px] font-medium text-text transition-colors hover:bg-raised"
+        >
+          {t(P.dashboard)}
+        </Link>
+        <Link
           href="/login"
           aria-label={t(P.login)}
           title={t(P.login)}

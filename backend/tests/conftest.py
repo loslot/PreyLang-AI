@@ -193,11 +193,13 @@ def make_user(email: str, password: str, role: str = "USER", name: str = "Test")
         return u.id
 
 
-def login(c: TestClient, email: str, password: str):
-    c.get("/api/v1/auth/csrf")
-    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")
+def login(c: TestClient, email: str, password: str, scope: str = "user"):
+    c.headers["X-Auth-Scope"] = scope
+    c.get(f"/api/v1/auth/csrf?scope={scope}")
+    csrf_cookie = "pl_admin_csrf" if scope == "admin" else "pl_user_csrf"
+    c.headers["X-CSRF-Token"] = c.cookies.get(csrf_cookie)
     r = c.post("/api/v1/auth/login", json={"email": email, "password": password})
-    c.headers["X-CSRF-Token"] = c.cookies.get("pl_csrf")  # rotated at login
+    c.headers["X-CSRF-Token"] = c.cookies.get(csrf_cookie)  # rotated at login
     return r
 
 
@@ -211,7 +213,7 @@ def client():
     init_db()
     with TestClient(app) as c:
         make_user(ADMIN_EMAIL, ADMIN_PASSWORD, role="MANAGER", name="Test Admin")
-        assert login(c, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
+        assert login(c, ADMIN_EMAIL, ADMIN_PASSWORD, scope="admin").status_code == 200
         yield c
 
 
