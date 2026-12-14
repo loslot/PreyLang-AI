@@ -276,7 +276,11 @@ def login(request: Request, response: Response, body: LoginIn, db: Session = Dep
             log_event(db, None, "account_locked", detail=f"user {user.id}")
         db.commit()
         raise fail
-    if (scope == "admin" and user.role != ROLE_MANAGER) or (scope == "user" and user.role != ROLE_USER):
+    if scope == "admin" and user.role != ROLE_MANAGER:
+        raise fail  # a user account never gets into the admin area
+    if scope == "user" and user.role == ROLE_MANAGER:
+        scope = "admin"  # an admin signing in on the user page gets an admin session; the page sends them to /admin
+    elif scope == "user" and user.role != ROLE_USER:
         raise fail
     user.failed_logins = 0
     user.locked_until = None

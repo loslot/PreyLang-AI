@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/ui/TopBar";
 import { fetchAdminOverview } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
@@ -86,9 +87,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
         className="hidden shrink-0 flex-col border-r border-edge bg-panel md:flex md:w-[72px] lg:w-[236px]"
       >
         <Link href="/" className="flex h-16 items-center gap-2.5 border-b border-edge px-[18px]" aria-label="PreyLang-AI">
-          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent text-on-accent">
-            <Trees className="h-[18px] w-[18px]" strokeWidth={1.9} />
-          </span>
+          <Logo className="h-9 w-9" />
           <span className="hidden text-base font-bold text-text lg:inline" lang="en">
             PreyLang-AI
           </span>
@@ -153,9 +152,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-edge bg-bg/95 px-4 md:gap-3 md:px-8 xl:px-10">
           <Link href="/" className="md:hidden" aria-label="PreyLang-AI">
-            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent text-on-accent">
-              <Trees className="h-[18px] w-[18px]" strokeWidth={1.9} />
-            </span>
+            <Logo className="h-9 w-9" />
           </Link>
           <p className="hidden min-w-0 truncate text-sm text-muted sm:block">
             <span lang="en">PreyLang-AI</span> / <span className="font-semibold text-text">{t(current.label)}</span>

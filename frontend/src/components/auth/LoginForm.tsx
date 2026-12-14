@@ -44,7 +44,13 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
     }
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      const me = await login(email.trim(), password);
+      if (!admin && me.role === "MANAGER") {
+        // Admin signed in on the user page: the API gave them an admin session.
+        router.replace("/admin/dashboard");
+        router.refresh();
+        return;
+      }
       const home = admin ? "/admin/dashboard" : "/dashboard";
       const next = safeNext(params.get("next"), home);
       router.replace(next.startsWith(admin ? "/admin/" : "/dashboard") ? next : home);

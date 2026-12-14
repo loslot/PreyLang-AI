@@ -6,14 +6,9 @@ import { usePrefs, type Lang } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 
 export function Logo({ className = "" }: { className?: string }) {
-  // A leaf inside a ring: forest + signal. Never fire colours.
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <circle cx="16" cy="16" r="14" fill="none" stroke="var(--color-accent)" strokeWidth="2" />
-      <path d="M16 25c0-6 0-9 5-14-6 1-10 5-10 10 0 2 2 4 5 4z" fill="var(--color-accent)" />
-      <path d="M16 25V15" stroke="var(--color-bg)" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
+  // PLAI mascot (robot + tree), public/logo-mark.png. Decorative: the "PreyLang-AI" text beside it names the app.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/logo-mark.png" alt="" aria-hidden width={256} height={256} className={`shrink-0 object-contain ${className}`} />;
 }
 
 export function LangSwitch() {
