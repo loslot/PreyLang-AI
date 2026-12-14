@@ -8,6 +8,7 @@ import { login } from "@/lib/api";
 import { safeNext } from "@/lib/auth";
 import { usePrefs } from "@/lib/prefs";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { Req } from "@/components/ui/Required";
 
 const T = {
   email: { km: "អ៊ីមែល", en: "Email" },
@@ -32,10 +33,14 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    if (!email.trim() || !password) {
+      setError(t({ km: "សូមបំពេញអ៊ីមែល និងពាក្យសម្ងាត់", en: "Please enter your email and password" }));
+      return;
+    }
+    setBusy(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       const home = admin ? "/admin/dashboard" : "/dashboard";
       const next = safeNext(params.get("next"), home);
       router.replace(next.startsWith(admin ? "/admin/" : "/dashboard") ? next : home);
@@ -50,7 +55,7 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className="text-sm text-muted">{admin ? t({ km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" }) : t(T.email)}</label>
+        <label htmlFor="email" className="text-sm text-muted">{admin ? t({ km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" }) : t(T.email)}<Req /></label>
         <input id="email" type="email" required autoComplete="username" maxLength={254} value={email}
           onChange={(e) => setEmail(e.target.value)} className="min-h-12 rounded-md border border-edge bg-bg px-3 text-text focus:border-accent" />
       </div>

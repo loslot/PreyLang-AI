@@ -8,6 +8,7 @@ import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
 import { BTN_OUTLINE, btn, PageHeader } from "@/components/admin/PageHeader";
 import { Card, Chip, EmptyState, Segmented, useToast } from "@/components/admin/ui";
+import { PhotoViewer, reportPhotoUrl } from "@/components/admin/PhotoViewer";
 
 const KIND = {
   fire: { km: "ភ្លើងពិតប្រាកដ", en: "Real fire" },
@@ -25,6 +26,7 @@ export default function ReportsPage() {
   const [rows, setRows] = useState<FieldReport[] | null>(null);
   const [counts, setCounts] = useState<Partial<Record<Mode, number>>>({});
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const onlyNew = mode === "review";
 
   const load = useCallback(() => {
@@ -122,9 +124,9 @@ export default function ReportsPage() {
                     <Clock3 aria-hidden className="h-[15px] w-[15px] text-accent" /> {r.created_at.slice(0, 16).replace("T", " ")} UTC
                   </span>
                   {r.has_photo && (
-                    <a className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline" href={`/api/v1/reports/${r.id}/photo`} target="_blank" rel="noreferrer">
+                    <button type="button" className="inline-flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline" onClick={() => setPhoto(reportPhotoUrl(r.id))}>
                       <Camera aria-hidden className="h-[15px] w-[15px]" /> {t(A.viewPhoto)}
-                    </a>
+                    </button>
                   )}
                   {!r.reviewed_at && (
                     <button type="button" className={`${btn("outline", "sm")} ml-auto`} onClick={() => markReviewed(r)}>
@@ -137,6 +139,7 @@ export default function ReportsPage() {
           ))}
         </ul>
       )}
+      {photo && <PhotoViewer src={photo} onClose={() => setPhoto(null)} />}
     </>
   );
 }

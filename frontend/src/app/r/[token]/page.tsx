@@ -24,7 +24,11 @@ const T = {
   report: { km: "រាយការណ៍ពីកន្លែងកើតហេតុ", en: "Report from the field" },
   what: { km: "តើអ្នកឃើញអ្វី?", en: "What did you find?" },
   note: { km: "កំណត់ចំណាំ (ស្រេចចិត្ត)", en: "Note (optional)" },
-  name: { km: "ឈ្មោះរបស់អ្នក (ស្រេចចិត្ត)", en: "Your name (optional)" },
+  name: { km: "ឈ្មោះរបស់អ្នក", en: "Your name" },
+  pickKind: { km: "សូមជ្រើសរើសអ្វីដែលអ្នកឃើញ", en: "Please choose what you found" },
+  needName: { km: "សូមបញ្ចូលឈ្មោះរបស់អ្នក", en: "Please enter your name" },
+  badPhoto: { km: "សូមជ្រើសរូបថត (JPG, PNG, HEIC…) មិនលើស 8 MB", en: "Please choose a photo (JPG, PNG, HEIC…) of 8 MB or less" },
+  required: { km: "ត្រូវតែបំពេញ", en: "Required" },
   photo: { km: "រូបថត (ស្រេចចិត្ត)", en: "Photo (optional)" },
   photoNote: { km: "ទីតាំង GPS ក្នុងរូបថតត្រូវបានលុបចេញ។", en: "GPS data in the photo is removed." },
   send: { km: "ផ្ញើរបាយការណ៍", en: "Send report" },
@@ -60,12 +64,17 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!kind) return;
+    setFormErr(null);
+    if (!kind) return setFormErr(t(T.pickKind));
     const el = e.currentTarget; // React clears currentTarget after the await
     const form = new FormData(el);
     form.set("kind", kind);
+    const reporter = String(form.get("reporter") ?? "").trim();
+    if (reporter.length < 2) return setFormErr(t(T.needName));
+    form.set("reporter", reporter);
     const photo = form.get("photo");
     if (photo instanceof File && !photo.name) form.delete("photo");
+    else if (photo instanceof File && (!photo.type.startsWith("image/") || photo.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
     setBusy(true);
     setFormErr(null);
     try {
@@ -155,7 +164,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
               ) : (
                 <>
                   <fieldset>
-                    <legend className="mb-2 text-sm text-[#4A5F57]">{t(T.what)}</legend>
+                    <legend className="mb-2 text-sm text-[#4A5F57]">{t(T.what)}<span aria-hidden className="ml-0.5 text-[#B42318]">*</span></legend>
                     <div className="grid grid-cols-2 gap-2">
                       {KINDS.map((k) => (
                         <button
@@ -175,16 +184,17 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                     <textarea name="note" maxLength={1000} rows={3} className="rounded-md border border-[#D5DED9] p-2 text-base text-[#10201B]" />
                   </label>
                   <label className="flex flex-col gap-1 text-sm text-[#4A5F57]">
-                    {t(T.name)}
-                    <input name="reporter" maxLength={100} className="min-h-12 rounded-md border border-[#D5DED9] px-2 text-base text-[#10201B]" />
+                    <span>{t(T.name)}<span aria-hidden className="ml-0.5 text-[#B42318]">*</span></span>
+                    <input name="reporter" required minLength={2} maxLength={100} autoComplete="name" className="min-h-12 rounded-md border border-[#D5DED9] px-2 text-base text-[#10201B]" />
                   </label>
                   <label className="flex flex-col gap-1 text-sm text-[#4A5F57]">
                     {t(T.photo)}
                     <input name="photo" type="file" accept="image/*" capture="environment" className="text-base text-[#10201B]" />
                     <span className="text-[13px]">{t(T.photoNote)}</span>
                   </label>
+                  <p className="text-[13px] text-[#4A5F57]"><span aria-hidden className="text-[#B42318]">*</span> {t(T.required)}</p>
                   {formErr && <p role="alert" className="rounded-md bg-[#FDECEA] px-3 py-2">{formErr}</p>}
-                  <button type="submit" disabled={busy || !kind} className="min-h-12 rounded-md bg-[#10201B] font-medium text-white disabled:opacity-40">
+                  <button type="submit" disabled={busy} className="min-h-12 rounded-md bg-[#10201B] font-medium text-white disabled:opacity-40">
                     {busy ? t(T.sending) : t(T.send)}
                   </button>
                 </>

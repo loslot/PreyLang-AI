@@ -52,6 +52,31 @@ ADMIN_ROUTES = [
 ]
 
 
+def _area_name(i: int = 0) -> str:
+    from app.services.firms_service import _load_protected_area_index
+
+    return sorted(set(_load_protected_area_index().names))[i]
+
+
+def team_body(name: str, **overrides) -> dict:
+    """A complete, valid team (every field except the optional station location is required)."""
+    body = {"name": name, "leader": "Team Lead", "base_area": _area_name(), "phone": "012 345 678",
+            "telegram_chat_id": "-100" + str(sum(map(ord, name)) * 7919).zfill(10)}
+    body.update(overrides)
+    return body
+
+
+def _db_team(**fields) -> int:
+    """Insert a team directly (to model older, incomplete teams saved before validation existed)."""
+    from app.models import Team
+
+    with SessionLocal() as db:
+        t = Team(active=True, **fields)
+        db.add(t)
+        db.commit()
+        return t.id
+
+
 def _register(c, email="user@test.org", password=PW, **extra):
     c.headers["X-Auth-Scope"] = "user"
     c.get("/api/v1/auth/csrf?scope=user")
@@ -295,7 +320,7 @@ def test_incident_workflow_assign_alert_report_close(client, scored, monkeypatch
     _import(client)
     inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
     assert inc["status"] == "new"
-    team = client.post("/api/v1/admin/teams", json={"name": "Prey Lang Patrol 1", "base_area": "Prey Lang"}).json()
+    team = client.post("/api/v1/admin/teams", json=team_body("Prey Lang Patrol 1")).json()
     r = client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team["id"]}).json()
     assert r["status"] == "assigned" and r["team_name"] == "Prey Lang Patrol 1"
     draft = client.post(f"/api/v1/admin/incidents/{inc['id']}/alerts").json()
@@ -327,9 +352,9 @@ def test_team_chat_id_must_be_numeric_and_assigned_team_can_report(client, score
 
     monkeypatch.setattr(dispatch_service, "send_telegram", fake_send)
     for bad in ("https://t.me/+RTV-abc", "t.me/+abc", "@someone"):
-        r = client.post("/api/v1/admin/teams", json={"name": "Bad team", "telegram_chat_id": bad})
+        r = client.post("/api/v1/admin/teams", json=team_body("Bad team", telegram_chat_id=bad))
         assert r.status_code == 422 and "invite links" in r.text
-    team = client.post("/api/v1/admin/teams", json={"name": "Patrol 2", "telegram_chat_id": " -1001234567890 "}).json()
+    team = client.post("/api/v1/admin/teams", json=team_body("Patrol 2", telegram_chat_id=" -1001234567890 ")).json()
     assert team["telegram_chat_id"] == "-1001234567890"
 
     _import(client)
@@ -342,7 +367,7 @@ def test_team_chat_id_must_be_numeric_and_assigned_team_can_report(client, score
     assert sent[0][0] == "-1001234567890" and link in sent[0][1]
 
     token = link.rsplit("/r/", 1)[1]
-    rep = new_client().post(f"/api/v1/ranger/{token}/reports", data={"kind": "fire", "note": "Team on site"})
+    rep = new_client().post(f"/api/v1/ranger/{token}/reports", data={"kind": "fire", "note": "Team on site", "reporter": "Ranger Dara"})
     assert rep.status_code in (200, 201)
     detail = client.get(f"/api/v1/incidents/{inc['id']}").json()
     assert detail["status"] == "reviewing" and detail["reports"][0]["kind"] == "fire"
@@ -382,7 +407,7 @@ def test_excel_export_is_filtered_and_safe(client, scored):
     from openpyxl import load_workbook
 
     _import(client)
-    team = client.post("/api/v1/admin/teams", json={"name": "=cmd|' /C calc'!A0"}).json()
+    team = client.post("/api/v1/admin/teams", json=team_body("=cmd|' /C calc'!A0")).json()
     inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
     client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team["id"]})
     r = client.get(f"/api/v1/admin/export/incidents.xlsx?date_from={DAY}&date_to={DAY}&status=assigned")
@@ -497,11 +522,11 @@ def test_auto_assign_nearest_team_and_sends_private_task(client, scored, monkeyp
     with SessionLocal() as db:
         first = dispatch_service.auto_assign_candidates(db)[0]["incident"]
         inc_id, lat, lon = first.id, first.latitude, first.longitude
-    near = client.post("/api/v1/admin/teams", json={"name": "Near", "telegram_chat_id": "-1001111111111",
-                                                    "base_lat": lat + 0.05, "base_lon": lon}).json()
-    client.post("/api/v1/admin/teams", json={"name": "Far", "telegram_chat_id": "-1002222222222",
-                                             "base_lat": lat + 3, "base_lon": lon})
-    assert client.post("/api/v1/admin/teams", json={"name": "Bad", "base_lat": 123}).status_code == 422
+    near = client.post("/api/v1/admin/teams", json=team_body("Near", telegram_chat_id="-1001111111111",
+                                                             base_lat=lat + 0.05, base_lon=lon)).json()
+    client.post("/api/v1/admin/teams", json=team_body("Far", telegram_chat_id="-1002222222222",
+                                                      base_lat=lat + 3, base_lon=lon))
+    assert client.post("/api/v1/admin/teams", json=team_body("Bad", base_lat=123, base_lon=1)).status_code == 422
 
     assert client.get(f"/api/v1/admin/incidents/{inc_id}/nearest-team").json()["team_name"] == "Near"
     preview = client.get("/api/v1/admin/auto-assign").json()
@@ -532,7 +557,147 @@ def test_auto_assign_keeps_assignment_when_team_has_no_group(client, scored, mon
     with SessionLocal() as db:
         first = dispatch_service.auto_assign_candidates(db)[0]["incident"]
         inc_id = first.id
-        client.post("/api/v1/admin/teams", json={"name": "No group", "base_lat": first.latitude, "base_lon": first.longitude})
+        _db_team(name="No group", base_lat=first.latitude, base_lon=first.longitude)  # older team, no chat ID
     with SessionLocal() as db:
         result = asyncio.run(dispatch_service.run_auto_assign(db))
     assert inc_id in result["assigned"] and inc_id in result["failed"] and not result["sent"]
+
+
+def test_team_task_has_link_buttons_only_with_public_url(client, scored, monkeypatch):
+    import asyncio
+
+    from app.config import get_settings
+    from app.models import Team
+    from app.services import dispatch_service
+    from app.services.alert_service import is_public_url
+
+    assert not is_public_url("http://localhost:3000/r/x") and not is_public_url("http://127.0.0.1:3000/r/x")
+    assert is_public_url("https://preylang.example.org/r/x")
+
+    calls = []
+
+    async def fake_send(text, chat_id=None, buttons=None):
+        calls.append(buttons)
+        return "1"
+
+    monkeypatch.setattr(dispatch_service, "send_telegram", fake_send)
+    _import(client)
+    with SessionLocal() as db:
+        inc = dispatch_service.auto_assign_candidates(db)[0]["incident"] if dispatch_service.auto_assign_candidates(db) else None
+        from app.models import Incident
+        inc = inc or db.query(Incident).first()
+        team = Team(name="Btn", telegram_chat_id="-1009999999999", active=True)
+        db.add(team)
+        db.commit()
+        asyncio.run(dispatch_service.send_team_task(db, inc, team))
+        monkeypatch.setattr(get_settings(), "public_web_url", "https://preylang.example.org")
+        asyncio.run(dispatch_service.send_team_task(db, inc, team))
+    assert calls[0] is None
+    assert calls[1][0][1].startswith("https://preylang.example.org/r/") and "maps.google.com" in calls[1][1][1]
+
+
+def test_delete_team_with_open_incidents_needs_unassign(client, scored):
+    _import(client)
+    inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
+    team = client.post("/api/v1/admin/teams", json=team_body("To delete")).json()
+    client.post(f"/api/v1/admin/incidents/{inc['id']}/assign", json={"team_id": team["id"]})
+    blocked = client.delete(f"/api/v1/admin/teams/{team['id']}")
+    assert blocked.status_code == 409 and "1 open incident" in blocked.json()["detail"]
+    assert client.delete(f"/api/v1/admin/teams/{team['id']}?unassign=true").status_code == 204
+    after = client.get(f"/api/v1/incidents/{inc['id']}").json()
+    assert after["team_id"] is None and after["status"] == "new"
+    assert all(t["id"] != team["id"] for t in client.get("/api/v1/admin/teams").json())
+
+
+def test_nearest_team_uses_base_area_when_no_coordinates(client, scored, monkeypatch):
+    from app.config import get_settings
+    from app.models import Incident
+    from app.services import dispatch_service
+
+    monkeypatch.setattr(get_settings(), "auto_assign_min_score", 0.0)
+    _import(client)
+    with SessionLocal() as db:
+        inc = (db.query(Incident).filter(Incident.protected_area_name.isnot(None))
+               .order_by(Incident.priority_rank).first())
+        inc_id, lat, lon, area = inc.id, inc.latitude, inc.longitude, inc.protected_area_name
+
+    # A team with an exact station 5 km away, and a team that only names the fire's base area.
+    other = next(n for i in range(5) if (n := _area_name(i)).lower() != area.lower())
+    client.post("/api/v1/admin/teams", json=team_body("Station 5km", base_area=other, base_lat=lat + 0.045, base_lon=lon))
+    in_area = client.post("/api/v1/admin/teams", json=team_body("Area team", base_area=area)).json()
+    _db_team(name="No location")  # older team without base area: can never be matched
+
+    best = client.get(f"/api/v1/admin/incidents/{inc_id}/nearest-team").json()
+    assert best["team_id"] == in_area["id"] and best["distance_km"] == 0.0
+
+    with SessionLocal() as db:
+        from app.models import Team
+        far = Team(name="Other area", base_area=area, active=True)
+        assert dispatch_service.team_distance_km(far, lat, lon) == 0.0
+        assert dispatch_service.team_distance_km(Team(name="x", active=True), lat, lon) is None
+        outside = dispatch_service.team_distance_km(far, lat + 3, lon)  # ~330 km north of the fire
+        assert outside is not None and outside > 50
+        assert "Inside your team's base area" in dispatch_service.team_task_message(db.get(Incident, inc_id), 0.0)
+
+
+def test_team_requires_all_details_except_station_location(client):
+    ok = client.post("/api/v1/admin/teams", json=team_body("Complete team"))
+    assert ok.status_code == 201 and ok.json()["base_lat"] is None  # station location stays optional
+    for field, label in (("leader", "Team lead"), ("base_area", "Base area"), ("phone", "Phone"),
+                         ("telegram_chat_id", "Telegram group chat ID")):
+        r = client.post("/api/v1/admin/teams", json=team_body(f"Missing {field}", **{field: "  "}))
+        assert r.status_code == 422 and f"{label} is required" in r.text, (field, r.text)
+        body = team_body(f"Absent {field}")
+        body.pop(field)
+        assert client.post("/api/v1/admin/teams", json=body).status_code == 422
+    assert client.post("/api/v1/admin/teams", json={**team_body("Blank"), "name": " "}).status_code == 422
+    assert "protected areas" in client.post("/api/v1/admin/teams", json=team_body("Area", base_area="SR")).text
+    assert "valid number" in client.post("/api/v1/admin/teams", json=team_body("Phone", phone="call me")).text
+    half = client.post("/api/v1/admin/teams", json=team_body("Half", base_lat=12.5))
+    assert half.status_code == 422 and "both latitude and longitude" in half.text
+    team = ok.json()
+    assert client.put(f"/api/v1/admin/teams/{team['id']}", json=team_body("Complete team", phone="")).status_code == 422
+
+
+def test_older_incomplete_team_can_still_be_paused(client):
+    team_id = _db_team(name="Old incomplete")
+    r = client.post(f"/api/v1/admin/teams/{team_id}/active", json={"active": False})
+    assert r.status_code == 200 and r.json()["active"] is False
+
+
+def test_input_validation_rules(client, scored):
+    from conftest import ranger_token
+
+    assert login(new_client(), "", "").status_code == 422
+    anon = new_client()
+    anon.get("/api/v1/auth/csrf?scope=user")
+    anon.headers["X-CSRF-Token"] = anon.cookies.get("pl_user_csrf")
+    assert anon.post("/api/v1/auth/request-password-reset", json={"email": "not-an-email"}).status_code == 422
+
+    _import(client)
+    inc = client.get(f"/api/v1/incidents?date={DAY}").json()["items"][0]
+    url = f"/api/v1/ranger/{ranger_token(inc['id'])}/reports"
+    assert new_client().post(url, data={"kind": "fire"}).status_code == 422           # name missing
+    assert new_client().post(url, data={"kind": "fire", "reporter": " "}).status_code == 422
+    assert new_client().post(url, data={"kind": "fire", "reporter": "Dara"}).status_code == 201
+
+    no_note = client.post(f"/api/v1/admin/incidents/{inc['id']}/status", json={"status": "closed"})
+    assert no_note.status_code == 422 and "closing note" in no_note.text
+
+
+def test_new_password_must_differ():
+    c = new_client()
+    _register(c, email="pw@test.org")
+    r = c.post("/api/v1/auth/change-password", json={"current_password": PW, "new_password": PW})
+    assert r.status_code == 422 and "different" in r.text
+
+
+def test_one_telegram_group_per_team(client):
+    a = client.post("/api/v1/admin/teams", json=team_body("Group owner", telegram_chat_id="-1004444444444")).json()
+    dup = client.post("/api/v1/admin/teams", json=team_body("Same group", telegram_chat_id="-1004444444444"))
+    assert dup.status_code == 409 and "Group owner" in dup.json()["detail"]
+    b = client.post("/api/v1/admin/teams", json=team_body("Other group", telegram_chat_id="-1005555555555")).json()
+    moved = client.put(f"/api/v1/admin/teams/{b['id']}", json=team_body("Other group", telegram_chat_id="-1004444444444"))
+    assert moved.status_code == 409
+    # Saving a team with its own group is fine.
+    assert client.put(f"/api/v1/admin/teams/{a['id']}", json=team_body("Group owner", telegram_chat_id="-1004444444444")).status_code == 200

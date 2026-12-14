@@ -175,13 +175,17 @@ def test_field_report_photo_has_no_gps(client):
     assert new_client().get(f"/api/v1/reports/{r.json()['id']}/photo").status_code == 401
     photo = client.get(f"/api/v1/reports/{r.json()['id']}/photo")
     assert photo.status_code == 200
+    # A browser <img>/<a> link sends only the admin cookie, without the X-Auth-Scope header.
+    browser = new_client()
+    browser.cookies.set("pl_admin_session", client.cookies.get("pl_admin_session"))
+    assert browser.get(f"/api/v1/reports/{r.json()['id']}/photo").status_code == 200
     out = Image.open(io.BytesIO(photo.content))
     assert out.format == "JPEG" and len(out.getexif()) == 0 and not out.info.get("exif")
 
     bad = {"photo": ("x.jpg", b"not an image", "image/jpeg")}
     assert post_report(client, inc["id"], {"kind": "fire"}, bad).status_code == 415
     assert post_report(client, inc["id"], {"kind": "arson"}).status_code == 422
-    assert client.post("/api/v1/ranger/not-a-real-token/reports", data={"kind": "fire"}).status_code == 404
+    assert client.post("/api/v1/ranger/not-a-real-token/reports", data={"kind": "fire", "reporter": "Ranger Sok"}).status_code == 404
     assert client.post(f"/api/v1/incidents/{inc['id']}/reports", data={"kind": "fire"}).status_code in (404, 405)
 
     rid = r.json()["id"]

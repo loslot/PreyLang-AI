@@ -1,13 +1,14 @@
 "use client";
 
-import { Crosshair, Loader2, MapPin, Navigation, Pencil, Phone, Plus, Power, Send, Trash2, User, Users, X } from "lucide-react";
+import { Loader2, MapPin, Navigation, Pencil, Phone, Plus, Power, Send, Trash2, User, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createTeam, deleteTeam, fetchAreaSummary, fetchAutoAssign, fetchTeams, isTelegramChatId, runAutoAssign, updateTeam, type AutoAssignStatus, type Team } from "@/lib/api";
+import { createTeam, deleteTeam, fetchAreaSummary, fetchAutoAssign, fetchTeams, isTelegramChatId, runAutoAssign, setTeamActive, updateTeam, type AutoAssignStatus, type Team } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
 import { BTN, BTN_PRIMARY, btn, INPUT, INPUT_ICON, PageHeader, SelectChevron } from "@/components/admin/PageHeader";
 import { Pagination } from "@/components/admin/IncidentTable";
 import { Banner, Card, CardHeader, Chip, EmptyState, TABLE, TD, TH, THEAD, TR, TableSkeleton } from "@/components/admin/ui";
+import { PHONE_PATTERN, RequiredLegend } from "@/components/ui/Required";
 
 type TeamForm = { name: string; leader: string; base_area: string; phone: string; telegram_chat_id: string; location: string };
 const empty: TeamForm = { name: "", leader: "", base_area: "", phone: "", telegram_chat_id: "", location: "" };
@@ -56,7 +57,6 @@ export default function TeamsPage() {
   const [auto, setAuto] = useState<AutoAssignStatus | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoNote, setAutoNote] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
 
   const load = useCallback(() => {
     fetchTeams().then(setTeams).catch((e) => setError(String(e.message)));
@@ -80,8 +80,34 @@ export default function TeamsPage() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(null);
+    const missing = ([
+      ["name", km ? "ឈ្មោះក្រុម" : "Team name"],
+      ["leader", km ? "ប្រធានក្រុម" : "Team lead"],
+      ["base_area", km ? "តំបន់មូលដ្ឋាន" : "Base area"],
+      ["phone", km ? "ទូរស័ព្ទ" : "Phone"],
+      ["telegram_chat_id", "Telegram group chat ID"],
+    ] as [keyof TeamForm, string][]).filter(([k]) => !form[k].trim()).map(([, label]) => label);
+    if (missing.length) {
+      setError((km ? "សូមបំពេញ៖ " : "Please fill in: ") + missing.join(", "));
+      return;
+    }
+    if (areaNames.length && !areaNames.includes(form.base_area)) {
+      setError(km ? "សូមជ្រើសតំបន់មូលដ្ឋានពីបញ្ជី។" : "Please select the base area from the list.");
+      return;
+    }
+    if (!/^\+?[0-9][0-9 -]{6,18}[0-9]$/.test(form.phone.trim())) {
+      setError(km ? "លេខទូរស័ព្ទមិនត្រឹមត្រូវ (ឧ. 012 345 678)។" : "Phone number is not valid (e.g. 012 345 678 or +855 12 345 678).");
+      return;
+    }
     const chat = form.telegram_chat_id.trim();
-    if (chat && !isTelegramChatId(chat)) {
+    const owner = teams?.find((x) => x.id !== editing && x.telegram_chat_id?.trim() === chat);
+    if (owner) {
+      setError(km
+        ? `ក្រុម Telegram នេះត្រូវបានប្រើដោយក្រុម «${owner.name}» រួចហើយ។ ក្រុមនីមួយៗត្រូវការក្រុម Telegram ផ្ទាល់ខ្លួន។`
+        : `This Telegram group is already used by team "${owner.name}". Each team needs its own group.`);
+      return;
+    }
+    if (!isTelegramChatId(chat)) {
       setError(lang === "km"
         ? "តំណអញ្ជើញ Telegram ឬ @username មិនអាចទទួលសារ bot បានទេ។ ប្រើលេខ chat ID របស់ក្រុម (ជាទូទៅចាប់ផ្តើមដោយ -100)។"
         : "Telegram invite links cannot receive bot messages. Use the group's numeric chat ID (usually starts with -100).");
@@ -93,8 +119,8 @@ export default function TeamsPage() {
       return;
     }
     setSaving(true);
-    const payload = { base_lat: loc[0], base_lon: loc[1], name: form.name.trim(), leader: form.leader.trim() || null, base_area: form.base_area.trim() || null,
-      phone: form.phone.trim() || null, contact: form.phone.trim() || null, telegram_chat_id: form.telegram_chat_id.trim() || null,
+    const payload = { base_lat: loc[0], base_lon: loc[1], name: form.name.trim(), leader: form.leader.trim(), base_area: form.base_area.trim(),
+      phone: form.phone.trim(), contact: form.phone.trim(), telegram_chat_id: chat,
       active: teams?.find((x) => x.id === editing)?.active ?? true };
     try {
       if (editing === null) await createTeam(payload);
@@ -105,19 +131,9 @@ export default function TeamsPage() {
   }
 
   const toggleActive = (tm: Team) =>
-    updateTeam(tm.id, { name: tm.name, base_area: tm.base_area, contact: tm.contact, leader: tm.leader, phone: tm.phone, telegram_chat_id: isTelegramChatId(tm.telegram_chat_id) ? tm.telegram_chat_id : null, base_lat: tm.base_lat, base_lon: tm.base_lon, active: !tm.active })
+    setTeamActive(tm.id, !tm.active)
       .then(load)
       .catch((e) => setError(e.message));
-
-  function useMyLocation() {
-    if (!navigator.geolocation) return;
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { field("location", `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`); setLocating(false); },
-      (e) => { setError(e.message); setLocating(false); },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
-  }
 
   async function runAuto() {
     if (!window.confirm(lang === "km" ? "ចាត់តាំងក្រុមជិតបំផុត ហើយផ្ញើការងារទៅក្រុម Telegram ឥឡូវនេះ?" : "Assign the nearest teams and send their private tasks now?")) return;
@@ -160,13 +176,14 @@ export default function TeamsPage() {
           <Field label={km ? "ឈ្មោះក្រុម" : "Team name"} required icon={<Users aria-hidden className={ICON} />}>
             <input required maxLength={100} className={FIELD} placeholder={km ? "បញ្ចូលឈ្មោះក្រុម" : "Enter team name"} value={form.name} onChange={(e) => field("name", e.target.value)} />
           </Field>
-          <Field label={km ? "ប្រធានក្រុម (ស្រេចចិត្ត)" : "Team lead (optional)"} icon={<User aria-hidden className={ICON} />}>
-            <input maxLength={100} className={FIELD} placeholder={km ? "បញ្ចូលឈ្មោះប្រធានក្រុម" : "Enter team lead name"} value={form.leader} onChange={(e) => field("leader", e.target.value)} />
+          <Field label={km ? "ប្រធានក្រុម" : "Team lead"} required icon={<User aria-hidden className={ICON} />}>
+            <input required maxLength={100} className={FIELD} placeholder={km ? "បញ្ចូលឈ្មោះប្រធានក្រុម" : "Enter team lead name"} value={form.leader} onChange={(e) => field("leader", e.target.value)} />
           </Field>
-          <Field label={km ? "តំបន់មូលដ្ឋាន" : "Base area"} icon={<MapPin aria-hidden className={ICON} />}>
+          <Field label={km ? "តំបន់មូលដ្ឋាន" : "Base area"} required icon={<MapPin aria-hidden className={ICON} />}>
             {areaOptions.length > 0 ? (
               <>
                 <select
+                  required
                   className={`${FIELD} appearance-none pr-10 ${form.base_area ? "" : "text-muted"}`}
                   value={form.base_area}
                   onChange={(e) => field("base_area", e.target.value)}
@@ -174,36 +191,33 @@ export default function TeamsPage() {
                   <option value="">{km ? "ជ្រើសរើសតំបន់មូលដ្ឋាន" : "Select base area"}</option>
                   {areaOptions.map((a) => (
                     <option key={a} value={a} className="text-text">
-                      {a}
+                      {a}{areaNames.includes(a) ? "" : km ? " (មិនមានក្នុងបញ្ជី — សូមជ្រើសថ្មី)" : " (not in list — choose again)"}
                     </option>
                   ))}
                 </select>
                 <SelectChevron />
               </>
             ) : (
-              <input maxLength={255} className={FIELD} placeholder={km ? "បញ្ចូលតំបន់មូលដ្ឋាន" : "Enter base area"} value={form.base_area} onChange={(e) => field("base_area", e.target.value)} />
+              <input required maxLength={255} className={FIELD} placeholder={km ? "បញ្ចូលតំបន់មូលដ្ឋាន" : "Enter base area"} value={form.base_area} onChange={(e) => field("base_area", e.target.value)} />
             )}
           </Field>
-          <Field label={km ? "ទូរស័ព្ទ (សម្រាប់ទាក់ទងដោយផ្ទាល់)" : "Phone (for manual contact)"} icon={<Phone aria-hidden className={ICON} />}>
-            <input type="tel" inputMode="tel" maxLength={64} className={FIELD} placeholder={km ? "បញ្ចូលលេខទូរស័ព្ទ" : "Enter phone number"} value={form.phone} onChange={(e) => field("phone", e.target.value)} />
+          <Field label={km ? "ទូរស័ព្ទ (សម្រាប់ទាក់ទងដោយផ្ទាល់)" : "Phone (for manual contact)"} required icon={<Phone aria-hidden className={ICON} />}>
+            <input required type="tel" inputMode="tel" maxLength={64} pattern={PHONE_PATTERN} className={FIELD} placeholder={km ? "បញ្ចូលលេខទូរស័ព្ទ" : "Enter phone number"} value={form.phone} onChange={(e) => field("phone", e.target.value)} />
           </Field>
           <div className="md:col-span-2">
-            <Field label={km ? "ទីតាំងមូលដ្ឋានក្រុម (រយៈទទឹង, រយៈបណ្តោយ) — សម្រាប់ចាត់តាំងក្រុមជិតបំផុត" : "Team base location (latitude, longitude) — used to assign the nearest team"} icon={<Navigation aria-hidden className={ICON} />}>
-              <span className="flex gap-2">
-                <input className={FIELD} placeholder="12.54321, 105.12345" value={form.location} onChange={(e) => field("location", e.target.value)} />
-                <button type="button" onClick={useMyLocation} disabled={locating} className={`${BTN} shrink-0`}>
-                  {locating ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Crosshair aria-hidden className="h-4 w-4" />}
-                  {km ? "ទីតាំងខ្ញុំ" : "Use my location"}
-                </button>
-              </span>
+            <Field label={km ? "ទីតាំងប៉ុស្តិ៍ឧទ្យានុរក្ស (ស្រេចចិត្ត — ច្បាស់ជាង)" : "Ranger station location (optional — more precise)"} icon={<Navigation aria-hidden className={ICON} />}>
+              <input className={FIELD} placeholder="12.54321, 105.12345" value={form.location} onChange={(e) => field("location", e.target.value)} />
             </Field>
-            <p className="mt-1 text-[13px] text-muted">{km ? "ចុចខាងស្តាំលើទីតាំងក្នុង Google Maps ដើម្បីចម្លងលេខ រួចបិទភ្ជាប់នៅទីនេះ។" : "In Google Maps, right-click the ranger station to copy its numbers, then paste them here."}</p>
+            <p className="mt-1 text-[13px] text-muted">{km
+              ? "ក្រុមត្រូវបានផ្គូផ្គងតាម តំបន់មូលដ្ឋាន ខាងលើ៖ ភ្លើងក្នុងតំបន់នោះ → ក្រុមនេះមុនគេ។ បើស្គាល់ទីតាំងប៉ុស្តិ៍ពិតប្រាកដ ចុចខាងស្តាំលើវាក្នុង Google Maps ចម្លងលេខ រួចបិទភ្ជាប់នៅទីនេះ។"
+              : "Teams are matched by the Base area above: a fire inside that area goes to this team first. If you know the exact ranger station, right-click it in Google Maps, copy the numbers and paste them here for more precise distances."}</p>
           </div>
           <div className="md:col-span-2">
-            <Field label={km ? "Telegram group numeric chat ID" : "Telegram group numeric chat ID"} icon={<Send aria-hidden className={ICON} />}>
-              <input maxLength={128} inputMode="numeric" className={FIELD} placeholder="-1001234567890" value={form.telegram_chat_id} onChange={(e) => field("telegram_chat_id", e.target.value)} />
+            <Field label={km ? "Telegram group numeric chat ID" : "Telegram group numeric chat ID"} required icon={<Send aria-hidden className={ICON} />}>
+              <input required maxLength={128} inputMode="numeric" className={FIELD} placeholder="-1001234567890" value={form.telegram_chat_id} onChange={(e) => field("telegram_chat_id", e.target.value)} />
             </Field>
           </div>
+          <RequiredLegend className="md:col-span-2" />
           <Banner tone="info" className="md:col-span-2">
             {km ? "បន្ថែម bot ទៅក្នុងក្រុម រួចផ្ញើ /chatid ក្នុងក្រុម ដើម្បីយកលេខ ID។ បញ្ចូលលេខ ID (ជាទូទៅចាប់ផ្តើមដោយ -100) នៅទីនេះ។ តំណអញ្ជើញ ឬ @username មិនអាចប្រើសម្រាប់ផ្ញើសារបានទេ។" : "Add the bot to the group, then send /chatid there to get its ID. Enter the numeric ID here (usually starts with -100). Invite links and @usernames cannot be used as message destinations."}
           </Banner>
@@ -237,7 +251,7 @@ export default function TeamsPage() {
             {auto && !auto.enabled && (km ? " បើកដោយដាក់ AUTO_ASSIGN_ENABLED=true ក្នុង backend/.env។" : " Turn on with AUTO_ASSIGN_ENABLED=true in backend/.env.")}
           </p>
           {auto && auto.teams_with_location === 0 && (
-            <Banner tone="info">{km ? "មិនទាន់មានក្រុមណាមានទីតាំងមូលដ្ឋានទេ — កែប្រែក្រុម ហើយបញ្ចូលទីតាំង។" : "No team has a base location yet — edit a team and add its location."}</Banner>
+            <Banner tone="info">{km ? "មិនទាន់មានក្រុមណាមានតំបន់មូលដ្ឋាន ឬទីតាំងទេ — កែប្រែក្រុម ហើយជ្រើសតំបន់មូលដ្ឋាន។" : "No team has a base area or station location yet — edit a team and select its base area."}</Banner>
           )}
           {auto && auto.pending.length > 0 ? (
             <ul className="divide-y divide-edge rounded-xl border border-edge">
@@ -321,10 +335,10 @@ export default function TeamsPage() {
                           </span>
                         ) : muted}
                         {fmtLoc(tm) ? (
-                          <p className="num mt-1 text-xs text-muted">{fmtLoc(tm)}</p>
-                        ) : (
-                          <p className="mt-1 text-xs text-muted">{km ? "គ្មានទីតាំង" : "No location"}</p>
-                        )}
+                          <p className="num mt-1 text-xs text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
+                        ) : !tm.base_area ? (
+                          <p className="mt-1 text-xs text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
+                        ) : null}
                       </td>
                       <td className={TD}>
                         {phone ? (
@@ -341,6 +355,14 @@ export default function TeamsPage() {
                             {tm.telegram_chat_id}
                           </span>
                         ) : muted}
+                        {(() => {
+                          const twin = tm.telegram_chat_id && list.find((x) => x.id !== tm.id && x.telegram_chat_id === tm.telegram_chat_id);
+                          return twin ? (
+                            <p className="mt-1 text-xs text-danger">
+                              {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
+                            </p>
+                          ) : null;
+                        })()}
                         {tm.telegram_chat_id && !isTelegramChatId(tm.telegram_chat_id) && (
                           <p className="mt-1 text-xs text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
                         )}
@@ -364,9 +386,15 @@ export default function TeamsPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={tm.open_incidents > 0}
-                            title={tm.open_incidents > 0 ? (km ? "ដោះការចាត់តាំងករណីបើកសិន" : "Unassign or close open incidents first") : undefined}
-                            onClick={() => { if (window.confirm(km ? `លុបក្រុម ${tm.name}?` : `Delete team ${tm.name}?`)) deleteTeam(tm.id).then(load).catch((e) => setError(e.message)); }}
+                            onClick={() => {
+                              const n = tm.open_incidents;
+                              const msg = n > 0
+                                ? (km
+                                  ? `ក្រុម ${tm.name} មានករណីបើក ${n}។ ដកក្រុមចេញពីករណីទាំងនោះ (របាយការណ៍ត្រូវរក្សាទុក) ហើយលុបក្រុម?`
+                                  : `Team ${tm.name} has ${n} open incident(s). Remove the team from them (field reports are kept) and delete it?`)
+                                : (km ? `លុបក្រុម ${tm.name}?` : `Delete team ${tm.name}?`);
+                              if (window.confirm(msg)) deleteTeam(tm.id, n > 0).then(load).catch((e) => setError(e.message));
+                            }}
                             className={btn("danger", "sm")}
                           >
                             <Trash2 aria-hidden className="h-3.5 w-3.5" /> {km ? "លុប" : "Delete"}

@@ -234,6 +234,7 @@ def ranger_token(incident_id: int) -> str:
 
 
 def post_report(c: TestClient, incident_id: int, data: dict, files=None):
+    data = {"reporter": "Ranger Sok", **data}  # the reporter's name is required
     return c.post(f"/api/v1/ranger/{ranger_token(incident_id)}/reports", data=data, files=files)
 
 

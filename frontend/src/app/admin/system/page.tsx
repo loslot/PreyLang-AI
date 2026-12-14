@@ -161,7 +161,16 @@ export default function SystemPage() {
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) run("csv", t(T.csv), () => importCsv(f));
+              if (!f) return;
+              if (!/\.csv$/i.test(f.name)) {
+                setResult({ label: t(T.csv), error: t({ km: "សូមជ្រើសឯកសារ .csv", en: "Please choose a .csv file" }) });
+                return;
+              }
+              if (f.size === 0 || f.size > 25 * 1024 * 1024) {
+                setResult({ label: t(T.csv), error: t({ km: "ឯកសារត្រូវតែមានទិន្នន័យ និងមិនលើស 25 MB", en: "The file must not be empty and must be 25 MB or less" }) });
+                return;
+              }
+              run("csv", t(T.csv), () => importCsv(f));
             }}
           />
         </div>

@@ -98,7 +98,8 @@ def auth_scope(request: Request) -> str:
     explicit = request.headers.get("X-Auth-Scope") or request.query_params.get("scope")
     if explicit in ("admin", "user"):
         return explicit
-    return "admin" if request.url.path.startswith(("/api/v1/admin", "/api/v1/hotspots")) else "user"
+    # Report photos are admin-only and opened as plain <img>/<a> links, which cannot send X-Auth-Scope.
+    return "admin" if request.url.path.startswith(("/api/v1/admin", "/api/v1/hotspots", "/api/v1/reports/")) else "user"
 
 
 def set_csrf_cookie(response: Response, scope: str = "user", value: Optional[str] = None) -> str:

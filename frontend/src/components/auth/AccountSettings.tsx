@@ -7,9 +7,14 @@ import { changePassword, deleteAccount, updateProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { Req } from "@/components/ui/Required";
 
 const T = {
   title: { km: "ការកំណត់គណនី", en: "Account settings" },
+  confirmPw: { km: "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី", en: "Confirm new password" },
+  mismatch: { km: "ពាក្យសម្ងាត់មិនដូចគ្នាទេ", en: "Passwords do not match" },
+  samePw: { km: "ពាក្យសម្ងាត់ថ្មីត្រូវតែខុសពីពាក្យសម្ងាត់បច្ចុប្បន្ន", en: "The new password must be different from the current one" },
+  fillIn: { km: "សូមបំពេញ៖ ", en: "Please fill in: " },
   name: { km: "ឈ្មោះ", en: "Name" },
   email: { km: "អ៊ីមែល", en: "Email" },
   emailHint: { km: "បញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្នដើម្បីប្តូរអ៊ីមែល", en: "Enter your current password to change your email." },
@@ -47,6 +52,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
   const [nameMsg, setNameMsg] = useState<Msg>(null);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
+  const [confirmNext, setConfirmNext] = useState("");
   const [pwMsg, setPwMsg] = useState<Msg>(null);
   const [delPw, setDelPw] = useState("");
   const [delMsg, setDelMsg] = useState<Msg>(null);
@@ -85,6 +91,13 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
         className="mt-6 flex flex-col gap-4 border-t border-edge pt-6"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!admin) {
+            const blank = [["name", name], ...Object.entries(location)].filter(([, v]) => !String(v).trim()).map(([k]) => t(T[k as keyof typeof T]));
+            if (blank.length) return setNameMsg({ ok: false, text: t(T.fillIn) + blank.join(", ") });
+          }
+          if (email.trim().toLowerCase() !== me?.email && !emailPassword) {
+            return setNameMsg({ ok: false, text: t(T.fillIn) + t(T.current) });
+          }
           run("name", async () => {
             const emailChanged = email.trim().toLowerCase() !== me?.email;
             const locationUpdate = Object.fromEntries(Object.entries(location).filter(([, value]) => value.trim()).map(([key, value]) => [key, value.trim()])) as Partial<typeof location>;
@@ -99,18 +112,18 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
         }}
       >
         {!admin && <label className="flex flex-col gap-1.5 text-sm text-muted">
-          {t(T.name)}
+          <span>{t(T.name)}<Req /></span>
           <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={input} autoComplete="name" />
         </label>}
         <label className="flex flex-col gap-1.5 text-sm text-muted">
-          {t(T.email)}
+          <span>{t(T.email)}<Req /></span>
           <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className={input} autoComplete="email" />
         </label>
         {email.trim().toLowerCase() !== me?.email && <div><PasswordField id="email-password" label={t(T.current)} value={emailPassword} onChange={setEmailPassword} autoComplete="current-password" /><p className="mt-1 text-xs text-muted">{t(T.emailHint)}</p></div>}
         {!admin && (["village", "commune", "district", "province"] as const).map((key) => (
           <label key={key} className="flex flex-col gap-1.5 text-sm text-muted">
-            {t(T[key])}
-            <input maxLength={100} value={location[key]} onChange={(e) => setLocation((old) => ({ ...old, [key]: e.target.value }))} className={input} autoComplete="off" />
+            <span>{t(T[key])}<Req /></span>
+            <input required maxLength={100} value={location[key]} onChange={(e) => setLocation((old) => ({ ...old, [key]: e.target.value }))} className={input} autoComplete="off" />
           </label>
         ))}
         {!admin && <fieldset className="flex flex-col gap-1.5">
@@ -136,19 +149,25 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
         className="mt-8 flex flex-col gap-4 border-t border-edge pt-6"
         onSubmit={(e) => {
           e.preventDefault();
+          if (next !== confirmNext) return setPwMsg({ ok: false, text: t(T.mismatch) });
+          if (next === cur) return setPwMsg({ ok: false, text: t(T.samePw) });
           run("pw", async () => {
             await changePassword(cur, next);
             setCur("");
             setNext("");
+            setConfirmNext("");
             setPwMsg({ ok: true, text: t(T.pwChanged) });
           }, setPwMsg);
         }}
       >
         <h2 className="text-lg font-semibold text-text">{t(T.pwTitle)}</h2>
         <PasswordField id="cur" label={t(T.current)} value={cur} onChange={setCur} autoComplete="current-password" />
-        <PasswordField id="new" label={t(T.newPw)} value={next} onChange={setNext} autoComplete="new-password" minLength={10} hint={t(T.pwHint)} />
+        <PasswordField id="new" label={t(T.newPw)} value={next} onChange={setNext} autoComplete="new-password" minLength={10}
+          hint={t(T.pwHint)} error={next && cur && next === cur ? t(T.samePw) : null} />
+        <PasswordField id="confirm-new" label={t(T.confirmPw)} value={confirmNext} onChange={setConfirmNext} autoComplete="new-password" minLength={10}
+          error={confirmNext && confirmNext !== next ? t(T.mismatch) : null} />
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={busy === "pw" || next.length < 10} className={`${btn} border border-edge text-text`}>
+          <button type="submit" disabled={busy === "pw" || !cur || next.length < 10 || confirmNext !== next || next === cur} className={`${btn} border border-edge text-text`}>
             {busy === "pw" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.pwTitle)}
           </button>
           {msg(pwMsg)}

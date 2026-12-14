@@ -12,6 +12,8 @@ import { PasswordField } from "@/components/auth/PasswordField";
 const T = {
   title: { km: "កំណត់ពាក្យសម្ងាត់ថ្មី", en: "Set a new password" },
   newPw: { km: "ពាក្យសម្ងាត់ថ្មី", en: "New password" },
+  confirm: { km: "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី", en: "Confirm new password" },
+  mismatch: { km: "ពាក្យសម្ងាត់មិនដូចគ្នាទេ", en: "Passwords do not match" },
   hint: { km: "យ៉ាងហោចណាស់ ១០ តួអក្សរ", en: "At least 10 characters" },
   submit: { km: "រក្សាទុក", en: "Save password" },
   done: { km: "បានប្តូរពាក្យសម្ងាត់។ សូមចូលម្តងទៀត។", en: "Password changed. Please log in." },
@@ -27,14 +29,16 @@ function ResetForm() {
   const { t } = usePrefs();
   const token = useSearchParams().get("token") ?? "";
   const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(token ? null : t(T.bad));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    if (pw !== confirm) return setError(t(T.mismatch));
+    setBusy(true);
     try {
       await resetPassword(token, pw);
       setDone(true);
@@ -56,8 +60,10 @@ function ResetForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <PasswordField id="new" label={t(T.newPw)} value={pw} onChange={setPw} autoComplete="new-password" minLength={10} hint={t(T.hint)} />
+      <PasswordField id="confirm" label={t(T.confirm)} value={confirm} onChange={setConfirm} autoComplete="new-password" minLength={10}
+        error={confirm && confirm !== pw ? t(T.mismatch) : null} />
       {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error} <Link href="/forgot-password" className="text-accent underline-offset-2 hover:underline">{t(T.again)}</Link></p>}
-      <button type="submit" disabled={busy || !token || pw.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
+      <button type="submit" disabled={busy || !token || pw.length < 10 || confirm !== pw} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
         {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
       </button>
     </form>

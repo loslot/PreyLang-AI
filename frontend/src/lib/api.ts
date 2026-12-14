@@ -628,7 +628,10 @@ export const runAutoAssign = () =>
 export const createTeam = (t: Omit<Team, "id" | "open_incidents">) => send<Team>("POST", "/api/v1/admin/teams", t);
 export const updateTeam = (id: number, t: Omit<Team, "id" | "open_incidents">) =>
   send<Team>("PUT", `/api/v1/admin/teams/${id}`, t);
-export const deleteTeam = (id: number) => send<void>("DELETE", `/api/v1/admin/teams/${id}`);
+export const setTeamActive = (id: number, active: boolean) =>
+  send<Team>("POST", `/api/v1/admin/teams/${id}/active`, { active });
+export const deleteTeam = (id: number, unassign = false) =>
+  send<void>("DELETE", `/api/v1/admin/teams/${id}${unassign ? "?unassign=true" : ""}`);
 export const assignTeam = (incidentId: number, teamId: number) =>
   send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/assign`, { team_id: teamId });
 export const notifyTeam = (incidentId: number) =>
