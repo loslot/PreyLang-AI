@@ -375,8 +375,23 @@ html[data-theme="light"] .hero-stars { display: none; }
 .bar-grow { transform-origin: left; animation: bar-grow 600ms var(--ease-forest) both; }
 
 /* Admin: page content fades up once (off with reduce motion, see rules above). */
-@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .fade-up { animation: fade-up 350ms var(--ease-forest) both; }
+
+/* Every admin page: its blocks fade up one after another (title, KPIs, cards...).
+   Fixed layers (drawers, dialogs) are skipped. Off with reduce motion (rules above). */
+.admin-page > :not(.fixed),
+.admin-page .admin-stagger > :not(.fixed) {
+  animation: fade-up 600ms var(--ease-forest) both;
+}
+.admin-page > :nth-child(2), .admin-stagger > :nth-child(2) { animation-delay: 90ms; }
+.admin-page > :nth-child(3), .admin-stagger > :nth-child(3) { animation-delay: 180ms; }
+.admin-page > :nth-child(4), .admin-stagger > :nth-child(4) { animation-delay: 270ms; }
+.admin-page > :nth-child(5), .admin-stagger > :nth-child(5) { animation-delay: 360ms; }
+.admin-page > :nth-child(6), .admin-stagger > :nth-child(6) { animation-delay: 450ms; }
+.admin-page > :nth-child(n + 7), .admin-stagger > :nth-child(n + 7) { animation-delay: 540ms; }
+/* A wrapper whose own children stagger does not move as a whole as well. */
+.admin-page > .admin-stagger { animation: none; }
 
 /* Admin: soft accent glow behind the page icon tile. */
 .accent-glow { box-shadow: 0 8px 20px -10px var(--color-accent); }

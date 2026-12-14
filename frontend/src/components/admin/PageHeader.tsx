@@ -16,7 +16,7 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="fade-up mb-8 flex flex-wrap items-center gap-4 sm:gap-5">
+    <header className="mb-8 flex flex-wrap items-center gap-4 sm:gap-5">
       {Icon && (
         <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-raised text-accent sm:h-12 sm:w-12">
           <Icon className="h-6 w-6" strokeWidth={1.9} />

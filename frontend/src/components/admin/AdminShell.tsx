@@ -24,7 +24,6 @@ import { A } from "@/lib/adminStrings";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { LangSwitch, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
-import { KhmerTextileBackdrop } from "@/components/public/KhmerTextile";
 import { ToastProvider } from "./ui";
 
 interface NavItem {
@@ -171,8 +170,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="relative min-h-full">
-            {pathname === "/admin" && <KhmerTextileBackdrop soft />}
-            <div className="relative mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8 xl:px-10">{children}</div>
+            <div className="admin-page relative mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8 xl:px-10">{children}</div>
           </div>
         </main>
       </div>

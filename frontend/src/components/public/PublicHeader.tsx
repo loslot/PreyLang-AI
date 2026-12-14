@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, House, Info, Map as MapIcon, UserRound, type LucideIcon } from "lucide-react";
+import { House, Info, Map as MapIcon, UserRound, type LucideIcon } from "lucide-react";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
@@ -13,7 +13,6 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
   const links: { href: string; label: string; Icon: LucideIcon; active: boolean }[] = [
     { href: "/", label: t(LD.home), Icon: House, active: path === "/" },
     { href: "/map", label: t(P.map), Icon: MapIcon, active: path === "/map" },
-    { href: "/#analytics", label: t(LD.analytics), Icon: BarChart3, active: false },
     { href: "/about", label: t(P.about), Icon: Info, active: path === "/about" },
   ];
   return (

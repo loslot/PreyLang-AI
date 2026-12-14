@@ -30,9 +30,9 @@ import { ageText, cambodiaTime } from "@/lib/time";
 import { useNow, useOnline } from "@/lib/useOnline";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
 import { DotPattern } from "@/components/ui/motion/DotPattern";
-import { KhmerBand, KhmerTextileBackdrop } from "@/components/public/KhmerTextile";
 import { SatelliteGlobe } from "@/components/live/SatelliteGlobe";
 import { PublicHeader } from "@/components/public/PublicHeader";
+import { Ticker } from "@/components/public/Ticker";
 import {
   ActivityTable,
   AnalyticsCard,
@@ -51,25 +51,28 @@ import {
   BantengStatue,
   DurianMonument,
   ElephantTigers,
+  HighlandCouple,
+  PursatUrn,
+  StungTrengSign,
+  SvayRiengSpire,
+  VattanacTower,
   FarmerCouple,
   HookStatue,
   HorseArcher,
   IndependenceMonument,
   RoyalCouple,
   SugarPalms,
-  VattanacTower,
   WaterCarrier,
   GarudaNagaMonument,
-  HighlandCouple,
   KratieGaruda,
   LokeshvaraStatue,
-  PursatUrn,
-  StungTrengSign,
-  SvayRiengSpire,
 } from "@/components/public/Landmarks";
 import { Logo } from "@/components/ui/TopBar";
 
 const HOUR = 3_600_000;
+
+/** Hero skyline, left to right: only what fits in the left half, clear of the globe. The rest are in the footer skyline. */
+const HERO_LANDMARKS: React.ComponentType<{ className?: string }>[] = [TempleSkyline, StatueSilhouette, PreahVihearSilhouette];
 
 export default function Landing() {
   const { t, lang } = usePrefs();
@@ -294,14 +297,19 @@ export default function Landing() {
             </div>
           </div>
 
-          {/* Angkor-style temple, Battambang statue and Preah Vihear under the headline and buttons, toward the left */}
+          {/* Cambodia skyline along the bottom of the hero, left half only (the globe covers the right half): every
+              landmark the same height, packed shoulder to shoulder (slightly overlapping) on one ground line. The
+              opacity sits on the whole row so overlaps merge into one shape. */}
           <div
             aria-hidden
-            className="pointer-events-none absolute bottom-0 left-10 hidden w-[calc((100%-120px)*0.525)] items-end justify-start gap-6 pl-[6%] lg:flex"
+            className="pointer-events-none absolute bottom-0 left-10 hidden w-[calc(50%-40px)] flex-col overflow-hidden opacity-[0.08] lg:flex"
           >
-            <TempleSkyline className="block h-[97px] w-auto opacity-[0.08]" />
-            <StatueSilhouette className="block h-[97px] w-auto opacity-[0.08]" />
-            <PreahVihearSilhouette className="block h-[97px] w-auto opacity-[0.08]" />
+            <div className="flex items-end [&>svg]:-ml-3 [&>svg]:block [&>svg]:h-[84px] [&>svg]:w-auto [&>svg]:shrink-0 xl:pl-[3%] xl:[&>svg]:h-[118px] [&>svg:first-child]:ml-0">
+              {HERO_LANDMARKS.map((Mark, i) => (
+                <Mark key={i} />
+              ))}
+            </div>
+            <div className="h-[3px] bg-accent" />
           </div>
 
           {/* Right column (mobile / tablet): globe in the flow */}
@@ -345,9 +353,11 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Latest public fire detections ticker */}
+      <Ticker items={detections.slice(0, 24)} />
+
       <div className="relative">
-        <KhmerTextileBackdrop />
-        <main className="relative mx-auto max-w-[1440px] px-5 pb-20 pt-10 md:px-10 md:pt-14">
+        <main className="relative mx-auto max-w-[1440px] px-5 pb-20 pt-2 md:px-10">
           {/* Key figures */}
           <section
             aria-label={t(P.firesToday)}
@@ -496,34 +506,36 @@ export default function Landing() {
           </section>
         </main>
 
-      {/* Cambodia skyline: the other landmarks (the hero has Angkor, the Battambang statue and Preah Vihear), on one ground line above the footer */}
+      {/* Cambodia skyline above the footer: the 18 landmarks not in the hero skyline */}
       <section aria-hidden className="relative overflow-hidden">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-end justify-center gap-x-8 gap-y-6 px-5 pt-6 md:px-10 xl:flex-nowrap xl:justify-between xl:gap-x-3 [&>svg]:block [&>svg]:h-[64px] [&>svg]:w-auto [&>svg]:shrink-0 [&>svg]:text-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))] md:[&>svg]:h-[80px] xl:[&>svg]:h-[calc((min(100vw,1440px)-300px)/14)]">
+        {/* Same city-skyline treatment as the hero: every landmark the same height, packed shoulder to shoulder
+            (slightly overlapping, one solid colour so overlaps merge) on the ground line. Centred; on narrow screens
+            the two ends run off the edges like a panorama. */}
+        <div className="mx-auto flex max-w-[1440px] items-end justify-center px-5 pt-6 md:px-10 [&>svg]:-ml-3 [&>svg]:block [&>svg]:h-[84px] [&>svg]:w-auto [&>svg]:shrink-0 [&>svg]:text-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))] md:[&>svg]:h-[96px] xl:[&>svg]:h-[108px] [&>svg:first-child]:ml-0">
           <SugarPalms />
           <IndependenceMonument />
-          <DurianMonument />
           <VattanacTower />
-          <HookStatue />
-          <FarmerCouple />
           <BantengStatue />
+          <HookStatue />
+          <DurianMonument />
           <HorseArcher />
+          <FarmerCouple />
+          <SvayRiengSpire />
           <ElephantTigers />
           <WaterCarrier />
-          <GarudaNagaMonument />
-          <RoyalCouple />
-          <LokeshvaraStatue />
           <PursatUrn />
-          <SvayRiengSpire />
-          <KratieGaruda />
+          <GarudaNagaMonument />
           <HighlandCouple />
+          <LokeshvaraStatue />
+          <KratieGaruda />
           <StungTrengSign />
+          <RoyalCouple />
         </div>
         <div aria-hidden className="h-[3px] bg-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))]" />
       </section>
       </div>
 
       <footer className="relative overflow-hidden border-t border-edge bg-panel">
-        <KhmerBand className="absolute inset-0 h-full w-full opacity-[0.06]" />
         <div className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-5 px-5 py-8 md:px-10">
           <Link href="/" className="flex items-center gap-2.5">
             <Logo className="h-8 w-8" />
