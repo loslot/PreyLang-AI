@@ -30,12 +30,27 @@ function background(color: string): LayerSpecification {
 }
 
 function borderLayers(dark: boolean): LayerSpecification[] {
+  const join = { "line-join": "round", "line-cap": "round" } as const;
   return [
+    {
+      // soft glow under the border so it stands out on busy imagery
+      id: "kh-border-glow",
+      type: "line",
+      source: "kh-border",
+      layout: join,
+      paint: {
+        "line-color": dark ? "#FFFFFF" : "#1F2937",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5, 6, 10, 10],
+        "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 4, 10, 7],
+        "line-opacity": dark ? 0.28 : 0.18,
+      },
+    },
     {
       id: "kh-border",
       type: "line",
       source: "kh-border",
-      paint: { "line-color": dark ? "#A3ADBA" : "#3A4656", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.8, 10, 1.6], "line-opacity": 0.7 },
+      layout: join,
+      paint: { "line-color": dark ? "#F8FAFC" : "#1F2937", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 10, 2.8], "line-opacity": 0.95 },
     },
   ];
 }

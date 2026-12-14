@@ -7,6 +7,7 @@ import type { Incident } from "@/lib/api";
 import { DUR, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
+import type * as GeoJSON from "geojson";
 
 export const CAMBODIA_BOUNDS: [number, number, number, number] = [102.3, 10.35, 107.65, 14.7];
 

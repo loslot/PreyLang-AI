@@ -1,6 +1,7 @@
 "use client";
 
-import maplibregl, { type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import type * as GeoJSON from "geojson"; // explicit, so the editor always finds these types
 import { Box, Globe2, Layers, Maximize, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
@@ -85,7 +86,10 @@ function detectionsGeoJSON(list: Detection[], now: number, fresh: Set<number>): 
         age_h: Math.max(0, (now - Date.parse(d.time_utc)) / 3_600_000),
         sat: d.satellite,
         sat_label: d.satellite === "N20" ? "NOAA-20" : "NOAA-21",
+        // close-up label: the most precise place name we have for this fire
+        place: d.commune || d.district || d.province || d.protected_area || "",
         critical: d.frp >= 100 ? 1 : 0,
+        risk_n: RISK_N[d.risk_level ?? ""] ?? 0,
         fresh: fresh.has(d.id) ? 1 : 0,
       },
     })),
@@ -144,39 +148,89 @@ function windGeoJSON(cells: WindCell[]): GeoJSON.FeatureCollection {
 }
 
 // Recency: bright amber for the last 6 h, then dimmer and deeper orange. Fire colours only.
-const AGE_COLOR = ["step", ["get", "age_h"], "#FCD34D", 6, "#FB923C", 24, "#F97316"];
+
+/**
+ * Risk classification from the model (CRITICAL / HIGH / MEDIUM / LOW). Fires the model has not scored
+ * (e.g. NOAA-21) stay neutral grey: we never guess a risk level. Stored as a number so a fire group can
+ * show its highest risk.
+ */
+const RISK_N: Record<string, number> = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
+export const RISK_MAP_COLORS = { CRITICAL: "#DC2626", HIGH: "#F97316", MEDIUM: "#FBBF24", LOW: "#FEF08A", NONE: "#94A3B8" } as const;
+const riskColorOf = (prop: string): ExpressionSpecification => [
+  "match", ["get", prop],
+  4, RISK_MAP_COLORS.CRITICAL, 3, RISK_MAP_COLORS.HIGH, 2, RISK_MAP_COLORS.MEDIUM, 1, RISK_MAP_COLORS.LOW,
+  RISK_MAP_COLORS.NONE,
+];
+/** A single fire's colour: its own risk level. */
+const FIRE_RISK_C = riskColorOf("risk_n");
+/** Fire group thresholds: how many fires a group holds sets its level (Low / Medium / High / Critical). */
+export const GROUP_LEVELS = [1, 10, 30, 100] as const;
+const GROUP_COUNT_C: ExpressionSpecification = [
+  "step", ["get", "point_count"],
+  RISK_MAP_COLORS.LOW, GROUP_LEVELS[1], RISK_MAP_COLORS.MEDIUM, GROUP_LEVELS[2], RISK_MAP_COLORS.HIGH, GROUP_LEVELS[3], RISK_MAP_COLORS.CRITICAL,
+];
+/** Groups are coloured by their number of fires; lone fires by their own risk level. */
+const GROUP_RISK_C: ExpressionSpecification = ["case", ["has", "point_count"], GROUP_COUNT_C, FIRE_RISK_C];
 const AGE_OPACITY = ["interpolate", ["linear"], ["get", "age_h"], 0, 1, 6, 0.95, 24, 0.7, 72, 0.5, 168, 0.38];
 const FRP_RADIUS = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["sqrt", ["get", "frp"]], 0, 2.5, 2, 4, 5, 6.5, 10, 10, 16, 14]];
+
+// Fire groups (zoom < 7): size and colour by how many fires each holds.
+const CLUSTER_R: ExpressionSpecification = ["step", ["get", "point_count"], 12, 10, 16, 50, 21, 200, 27];
+/**
+ * Signal rings sent out by each fire group, like a detector: three rings a third of a cycle apart.
+ * One ring layer per circle size, so the animation only changes plain numbers each frame (a
+ * per-feature expression would make the map rebuild the fire layer on every frame).
+ */
+const WAVE_SIZES: { key: string; filter: ExpressionSpecification; r: number; color: string | ExpressionSpecification }[] = [
+  { key: "one", filter: ["!", ["has", "point_count"]], r: 4, color: GROUP_RISK_C },
+  { key: "s", filter: ["all", ["has", "point_count"], ["<", ["get", "point_count"], 10]], r: 12, color: GROUP_RISK_C },
+  { key: "m", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 10], ["<", ["get", "point_count"], 50]], r: 16, color: GROUP_RISK_C },
+  { key: "l", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 50], ["<", ["get", "point_count"], 200]], r: 21, color: GROUP_RISK_C },
+  { key: "xl", filter: ["all", ["has", "point_count"], [">=", ["get", "point_count"], 200]], r: 27, color: GROUP_RISK_C },
+];
+const WAVE_PHASES = [0, 1 / 3, 2 / 3];
+const WAVES = WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((phase, i) => ({ id: `fire-wave-${w.key}-${i}`, r: w.r, phase })));
 
 function overlayLayers(light: boolean): LayerSpecification[] {
   const paMain = light ? "#15803D" : "#4ADE80";
   const adminLine = light ? "#3A4656" : "#A3ADBA";
   return [
-    { id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": ["match", ["get", "risk"], "CRITICAL", "#EF4444", "HIGH", "#F97316", "MEDIUM", "#FB923C", "#FCD34D"], "fill-opacity": 0.22 } },
-    { id: "risk-line", type: "line", source: "risk", paint: { "line-color": ["match", ["get", "risk"], "CRITICAL", "#EF4444", "HIGH", "#F97316", "MEDIUM", "#FB923C", "#FCD34D"], "line-width": 1, "line-opacity": 0.6 } },
+    { id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": ["match", ["get", "risk"], "CRITICAL", RISK_MAP_COLORS.CRITICAL, "HIGH", RISK_MAP_COLORS.HIGH, "MEDIUM", RISK_MAP_COLORS.MEDIUM, RISK_MAP_COLORS.LOW], "fill-opacity": 0.22 } },
+    { id: "risk-line", type: "line", source: "risk", paint: { "line-color": ["match", ["get", "risk"], "CRITICAL", RISK_MAP_COLORS.CRITICAL, "HIGH", RISK_MAP_COLORS.HIGH, "MEDIUM", RISK_MAP_COLORS.MEDIUM, RISK_MAP_COLORS.LOW], "line-width": 1, "line-opacity": 0.6 } },
     { id: "pa-fill", type: "fill", source: "pa", paint: { "fill-color": paMain, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.035, 12, 0.06] } },
     { id: "pa-line", type: "line", source: "pa", paint: { "line-color": paMain, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.6, 12, 1.6], "line-opacity": 0.4, "line-dasharray": [2, 1.5] } },
     { id: "prov-line", type: "line", source: "provinces", paint: { "line-color": adminLine, "line-width": 1, "line-opacity": 0.45 } },
     { id: "dist-line", type: "line", source: "districts", minzoom: 8, paint: { "line-color": adminLine, "line-width": 0.6, "line-opacity": 0.3, "line-dasharray": [3, 2] } },
     { id: "wind-line", type: "line", source: "wind", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#0C4A6E" : "#7DD3FC", "line-width": 1.4, "line-opacity": 0.75 } },
-    // zoom < 7: clusters
+    // zoom < 7: clusters, each sending out signal rings (animated; hidden with reduced motion)
+    ...WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((_, i) => ({
+      id: `fire-wave-${w.key}-${i}`, type: "circle", source: "fires-c", maxzoom: 6.9, filter: w.filter,
+      paint: {
+        "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": w.color, "circle-stroke-width": 2, "circle-radius": w.r, "circle-stroke-opacity": 0,
+        // updated every frame, so no built-in easing between values (it would make the rings lag and jump)
+        "circle-radius-transition": { duration: 0, delay: 0 },
+        "circle-stroke-width-transition": { duration: 0, delay: 0 },
+        "circle-stroke-opacity-transition": { duration: 0, delay: 0 },
+      },
+    }) as LayerSpecification)),
     {
       id: "fire-clusters", type: "circle", source: "fires-c", maxzoom: 7, filter: ["has", "point_count"],
       paint: {
-        "circle-color": ["step", ["get", "point_count"], "#FCD34D", 10, "#FB923C", 50, "#F97316", 200, "#EF4444"],
-        "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 21, 200, 27],
-        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0.9, 7, 0],
-        "circle-stroke-color": "#07090C", "circle-stroke-width": 1.5, "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 0.6, 7, 0],
+        "circle-color": GROUP_RISK_C,
+        "circle-radius": CLUSTER_R,
+        // solid until just before the switch to single dots at zoom 7
+        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 6.85, 1, 7, 0],
+        "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2, "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 6.85, 0.95, 7, 0],
       },
     },
     {
       id: "fire-cluster-count", type: "symbol", source: "fires-c", maxzoom: 7, filter: ["has", "point_count"],
-      layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": FONT, "text-size": 13, "text-allow-overlap": true },
-      paint: { "text-color": "#07090C", "text-opacity": ["interpolate", ["linear"], ["zoom"], 6.5, 1, 6.9, 0] },
+      layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": FONT, "text-size": 14, "text-allow-overlap": true },
+      paint: { "text-color": "#07090C", "text-opacity": ["interpolate", ["linear"], ["zoom"], 6.85, 1, 6.95, 0] },
     },
     {
       id: "fire-single", type: "circle", source: "fires-c", maxzoom: 7, filter: ["!", ["has", "point_count"]],
-      paint: { "circle-color": AGE_COLOR as never, "circle-opacity": AGE_OPACITY as never, "circle-radius": 4, "circle-stroke-color": "#07090C", "circle-stroke-width": 1 },
+      paint: { "circle-color": FIRE_RISK_C, "circle-opacity": AGE_OPACITY as never, "circle-radius": 4, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 },
     },
     // 7 – 10: heatmap that fades into dots
     {
@@ -204,7 +258,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
     {
       id: "fire-dots", type: "circle", source: "fires", minzoom: 8,
       paint: {
-        "circle-color": AGE_COLOR as never,
+        "circle-color": FIRE_RISK_C,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, FRP_RADIUS(0.7), 12, FRP_RADIUS(1), 16, FRP_RADIUS(1.5)] as never,
         "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, ["*", 0.7, AGE_OPACITY], 11, AGE_OPACITY] as never,
         "circle-stroke-color": light ? "#7C2D12" : "#07090C",
@@ -215,18 +269,21 @@ function overlayLayers(light: boolean): LayerSpecification[] {
     {
       id: "fire-sat-label", type: "symbol", source: "fires", minzoom: 11,
       layout: {
-        "text-field": ["get", "sat_label"],
+        "text-field": ["get", "place"],
         "text-font": FONT,
         "text-size": 13,
-        "text-offset": [0, 1.35],
+        "text-offset": [0, 1.2],
         "text-anchor": "top",
         "text-optional": true,
+        // when labels would overlap, the strongest fire keeps its name
+        "symbol-sort-key": ["-", 0, ["get", "frp"]],
       },
       paint: {
-        "text-color": light ? "#1F2937" : "#A3ADBA",
-        "text-halo-color": light ? "#F2F4F7" : "#07090C",
-        "text-halo-width": 1.5,
-        "text-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 11.7, 0.9],
+        "text-color": light ? "#111827" : "#FFFFFF",
+        "text-halo-color": light ? "#FFFFFF" : "#07090C",
+        "text-halo-width": 2,
+        "text-halo-blur": 0.5,
+        "text-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 11.7, 1],
       },
     },
     {
@@ -241,7 +298,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
 }
 
 const LAYER_GROUPS: Record<LayerKey, string[]> = {
-  fires: ["fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
+  fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
   protected: ["pa-fill", "pa-line"],
   admin: ["prov-line", "dist-line"],
   wind: ["wind-line"],
@@ -507,6 +564,16 @@ export default function FireMap({
     const tick = (ts: number) => {
       raf = requestAnimationFrame(tick);
       if (!visible || document.hidden || !map.getLayer("fire-pulse")) return;
+      // Signal rings: each grows out from its circle and fades, one after another.
+      for (const { id, r, phase } of WAVES) {
+        if (!map.getLayer(id)) continue;
+        const w = ((ts - start) / 3600 + phase) % 1;
+        const grow = 1 - Math.pow(1 - w, 3); // ease out: quick start, gentle finish
+        const fadeIn = Math.min(1, w / 0.12);
+        map.setPaintProperty(id, "circle-radius", r + 1 + grow * 22);
+        map.setPaintProperty(id, "circle-stroke-width", 3.2 - grow * 1.6);
+        map.setPaintProperty(id, "circle-stroke-opacity", fadeIn * Math.pow(1 - w, 1.1));
+      }
       const p = ((ts - start) % 1800) / 1800;
       map.setPaintProperty("fire-pulse", "circle-radius", 8 + p * 18);
       map.setPaintProperty("fire-pulse", "circle-stroke-opacity", 0.8 * (1 - p));
@@ -589,14 +656,14 @@ export default function FireMap({
     <div className={`isolate overflow-hidden ${className || "relative h-full w-full"}`}>
       <div ref={box} className="h-full w-full" data-base={tilesFailed ? "outline" : mode} />
       {tilesFailed && (
-        <p role="status" className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-[12px] border border-edge bg-panel/95 px-3 py-2 text-[14px] text-muted shadow-[var(--shadow-card)]">
+        <p role="status" className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-xl border border-edge bg-panel/95 px-3 py-2 text-[14px] text-muted shadow-(--shadow-card)">
           {t(M.tilesFailed)}
         </p>
       )}
       {controls && (
         <div className={`absolute z-10 flex flex-col items-end gap-2 ${controlsClassName}`}>
           {menu === "mode" && (
-            <div role="menu" aria-label={t(M.mapMode)} className="w-48 overflow-hidden rounded-[12px] border border-edge bg-panel/95 py-1 shadow-[var(--shadow-card)] backdrop-blur">
+            <div role="menu" aria-label={t(M.mapMode)} className="w-48 overflow-hidden rounded-xl border border-edge bg-panel/95 py-1 shadow-(--shadow-card) backdrop-blur">
               {BASE_MODES.map((m) => (
                 <button key={m} role="menuitemradio" aria-checked={mode === m} type="button" onClick={() => chooseMode(m)}
                   className={`flex min-h-11 w-full items-center justify-between px-3 text-left text-[15px] hover:bg-raised ${mode === m ? "text-accent" : "text-text"}`}>
@@ -612,7 +679,7 @@ export default function FireMap({
             </div>
           )}
           {menu === "layers" && onLayersChange && (
-            <div role="group" aria-label={t(M.layers)} className="w-56 rounded-[12px] border border-edge bg-panel/95 py-1 shadow-[var(--shadow-card)] backdrop-blur">
+            <div role="group" aria-label={t(M.layers)} className="w-56 rounded-xl border border-edge bg-panel/95 py-1 shadow-(--shadow-card) backdrop-blur">
               {(Object.keys(LAYER_GROUPS) as LayerKey[]).map((k) => (
                 <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3 px-3 text-[15px] text-text hover:bg-raised">
                   <input type="checkbox" className="h-4 w-4 accent-[#7DD3FC]" checked={layers[k]} onChange={(e) => onLayersChange({ ...layers, [k]: e.target.checked })} />
@@ -621,7 +688,7 @@ export default function FireMap({
               ))}
             </div>
           )}
-          <div className="flex flex-col overflow-hidden rounded-[12px] border border-edge bg-panel/95 shadow-[var(--shadow-card)] backdrop-blur">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-edge bg-panel/95 shadow-(--shadow-card) backdrop-blur">
             <button type="button" className={btn} aria-label={t(M.zoomIn)} title={t(M.zoomIn)} onClick={() => mapRef.current?.zoomIn()}>
               <Plus aria-hidden className="h-4 w-4" />
             </button>
@@ -649,7 +716,7 @@ export default function FireMap({
 
 function MapModeIcon({ mode }: { mode: BaseMode }) {
   const fill = { dark: "#141A22", satellite: "#3F6212", terrain: "#A8A29E", light: "#E5E7EB", outline: "#07090C" }[mode];
-  return <span aria-hidden className="block h-4 w-4 rounded-[4px] border border-muted" style={{ background: fill }} />;
+  return <span aria-hidden className="block h-4 w-4 rounded-sm border border-muted" style={{ background: fill }} />;
 }
 
 type T = (l: { km: string; en: string }) => string;

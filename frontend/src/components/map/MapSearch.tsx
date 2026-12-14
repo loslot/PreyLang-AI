@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { L } from "@/lib/liveStrings";
 import { usePrefs } from "@/lib/prefs";
+import type * as GeoJSON from "geojson";
 
 export interface Place {
   type: "province" | "district" | "commune" | "area";

@@ -146,16 +146,17 @@ function MapScreen() {
     if (p) pickPlace(p);
   };
 
+  const card = "rounded-xl border border-edge bg-raised p-4";
   const panel = (
-    <>
+    <div className="flex flex-col gap-4 p-4">
       {!online && (
-        <p role="status" className="flex items-center gap-2 border-b border-edge bg-raised px-5 py-2.5 text-[14px] text-text">
+        <p role="status" className="flex items-center gap-2 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-[14px] text-text">
           <WifiOff aria-hidden className="h-4 w-4 text-muted" /> {t(L.offline)}
         </p>
       )}
       <CambodiaNow summary={summary} loading={loading} error={error} onRetry={load} onLargest={showLargest}
         onProvince={(p) => showProvince(p.name)} telegramUrl={overview?.telegram_channel_url} botUrl={overview?.telegram_bot_url} stale={overview?.stale} />
-      <section className="border-b border-edge px-6 py-5">
+      <section className={card}>
         <NearMeLive detections={detections} autoFocus={near}
           onHere={(h) => {
             if (h.nearest) setSelected(h.nearest.id);
@@ -163,37 +164,37 @@ function MapScreen() {
             if (wide === false) setSheet(false);
           }} />
       </section>
-      <section className="border-b border-edge px-6 py-5">
-        <h2 className="text-[15px] font-semibold text-text">{t({ km: "ពិន្ទុ AI ថ្ងៃស្អែក (NOAA-20)", en: "Next-day AI scores (NOAA-20)" })}</h2>
-        <p className="mt-1 text-[13px] text-muted">{t(SCORE_MEANING)}</p>
+      <section className="flex flex-col gap-2 border-t border-edge pt-4">
+        <h2 className="label-caps">{t({ km: "ពិន្ទុ AI ថ្ងៃស្អែក (NOAA-20)", en: "Next-day AI scores (NOAA-20)" })}</h2>
+        <p className="text-[12px] text-muted">{t(SCORE_MEANING)}</p>
         {scored.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">{t({ km: "មិនមានពិន្ទុ NOAA-20 ក្នុងរយៈពេលនេះទេ។", en: "No NOAA-20 model scores in this time window." })}</p>
+          <p className="text-sm text-muted">{t({ km: "មិនមានពិន្ទុ NOAA-20 ក្នុងរយៈពេលនេះទេ។", en: "No NOAA-20 model scores in this time window." })}</p>
         ) : (
-          <ol className="mt-2 divide-y divide-edge border-y border-edge">
+          <ol className="flex flex-col gap-1.5">
             {scored.map((d) => (
               <li key={d.id}>
                 <button type="button" onClick={() => { setSelected(d.id); if (wide === false) setSheet(false); }}
-                  className="flex min-h-12 w-full items-center gap-3 py-2 text-left hover:bg-raised">
+                  className="flex min-h-12 w-full items-center gap-3 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-left transition-colors hover:border-accent">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
-                    <span className="num text-[13px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
+                    <span className="block truncate text-[14px] font-medium text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
+                    <span className="num text-[12px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
                   </span>
-                  <span className="num text-lg font-semibold text-text">{Math.round((d.score ?? 0) * 100)}%</span>
+                  <span className="num text-[16px] font-semibold text-fire-medium">{Math.round((d.score ?? 0) * 100)}%</span>
                 </button>
               </li>
             ))}
           </ol>
         )}
       </section>
-      <section className="border-b border-edge px-6 py-5">
+      <section className={card}>
         <Legend />
       </section>
-      <section className="px-6 py-5">
+      <section className="border-t border-edge pt-4">
         <h2 className="label-caps flex items-center gap-1.5"><Info aria-hidden className="h-3.5 w-3.5" /> {t(L.limitTitle)}</h2>
-        <p className="mt-2 border-l-2 border-edge pl-3 text-[14px] text-muted">{t(L.limitText)}</p>
-        <p className="mt-3 text-[13px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC, geoBoundaries</p>
+        <p className="mt-2 text-[13px] text-muted">{t(L.limitText)}</p>
+        <p className="num mt-2 text-[12px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC, geoBoundaries</p>
       </section>
-    </>
+    </div>
   );
 
   return (
@@ -201,8 +202,8 @@ function MapScreen() {
       <PublicHeader />
       <div className="relative flex min-h-0 flex-1">
         {wide && (
-          <aside className="scroll-quiet flex w-[380px] shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
-            <div className="sticky top-0 z-10 border-b border-edge bg-panel px-6 py-3.5">
+          <aside className="scroll-quiet flex w-95 shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
+            <div className="sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
               <MapSearch onPick={pickPlace} />
             </div>
             {panel}
@@ -229,7 +230,7 @@ function MapScreen() {
               <MapSearch onPick={pickPlace} />
             </div>
           )}
-          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-[102px] mr-[60px]"}`}>
+          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-15"}`}>
             <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
               end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
           </div>}
@@ -237,11 +238,11 @@ function MapScreen() {
 
         {wide === false && (
           <section aria-label={t(L.rightNow)}
-            className="sheet absolute inset-x-0 bottom-0 z-30 flex h-[78dvh] flex-col rounded-t-[16px] border-t border-edge bg-panel shadow-[var(--shadow-card)]"
+            className="sheet absolute inset-x-0 bottom-0 z-30 flex h-[78dvh] flex-col rounded-t-[16px] border-t border-edge bg-panel shadow-(--shadow-card)"
             style={{ transform: sheet ? "translateY(0)" : "translateY(calc(100% - 88px))" }}>
             <button type="button" onClick={() => setSheet(!sheet)} aria-expanded={sheet}
               aria-label={sheet ? t(L.sheetClose) : t(L.sheetOpen)}
-              className="flex h-[88px] w-full shrink-0 flex-col justify-center gap-1.5 px-5 text-left">
+              className="flex h-22 w-full shrink-0 flex-col justify-center gap-1.5 px-5 text-left">
               <span className="mx-auto flex items-center gap-1.5 text-muted">
                 <span aria-hidden className="h-1 w-10 rounded-full bg-edge" />
                 <ChevronUp aria-hidden className={`h-4 w-4 transition-transform ${sheet ? "rotate-180" : ""}`} />

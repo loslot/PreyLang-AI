@@ -2,6 +2,7 @@
  * District / province lookup for a point, from the bundled geoBoundaries file
  * (public/geo/districts.geojson). Loaded once, on demand, entirely in the browser.
  */
+import type * as GeoJSON from "geojson";
 
 export interface District {
   name: string;
