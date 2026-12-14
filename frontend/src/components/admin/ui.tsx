@@ -37,7 +37,10 @@ export function CardHeader({
   iconClass = "bg-raised text-accent",
   border = true,
   id,
+  size = "md",
 }: {
+  /** "lg": the home page look (40px icon tile, 18px title, roomier). */
+  size?: "md" | "lg";
   icon?: LucideIcon;
   title: React.ReactNode;
   sub?: React.ReactNode;
@@ -47,17 +50,17 @@ export function CardHeader({
   id?: string;
 }) {
   return (
-    <div className={`flex flex-wrap items-center gap-3 px-6 py-5 ${border ? "border-b border-edge" : ""}`}>
+    <div className={`flex flex-wrap items-center gap-3 ${size === "lg" ? "px-6 pb-5 pt-6 md:px-7 md:pt-7" : "px-6 py-5"} ${border ? "border-b border-edge" : ""}`}>
       {Icon && (
-        <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-[9px] ${iconClass}`}>
-          <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+        <span aria-hidden className={`grid shrink-0 place-items-center ${size === "lg" ? "h-10 w-10 rounded-xl" : "h-8 w-8 rounded-[9px]"} ${iconClass}`}>
+          <Icon className={size === "lg" ? "h-5 w-5" : "h-[18px] w-[18px]"} strokeWidth={1.9} />
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h2 id={id} className="text-base font-semibold text-text">
+        <h2 id={id} className={`font-semibold text-text ${size === "lg" ? "text-[18px]" : "text-base"}`}>
           {title}
         </h2>
-        {sub && <p className="text-xs text-muted">{sub}</p>}
+        {sub && <p className={`text-muted ${size === "lg" ? "mt-0.5 text-[13px]" : "text-xs"}`}>{sub}</p>}
       </div>
       {right && <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] text-muted">{right}</div>}
     </div>
@@ -75,7 +78,10 @@ export function Kpi({
   loading = false,
   valueClass = "",
   className = "",
+  look = "tile",
 }: {
+  /** "home": the home page stat card (round icon on the left, big number, label below). */
+  look?: "tile" | "home";
   className?: string;
   label: string;
   value: React.ReactNode;
@@ -86,6 +92,26 @@ export function Kpi({
   loading?: boolean;
   valueClass?: string;
 }) {
+  if (look === "home") {
+    return (
+      <div className={`${CARD} flex min-w-0 items-center gap-4 p-5 md:p-6 ${className}`}>
+        {Icon && (
+          <span aria-hidden className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${hot ? "bg-warn-soft text-fire" : "bg-raised text-accent"}`}>
+            <Icon className="h-6 w-6" strokeWidth={1.9} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          {loading ? (
+            <span className="block h-8 w-16 animate-pulse rounded-lg bg-raised" />
+          ) : (
+            <p className={`num truncate text-[28px] font-semibold leading-none tracking-tight md:text-[30px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+          )}
+          <p className="mt-2 truncate text-[14px] text-muted">{label}</p>
+          {sub && <div className="mt-1 truncate text-[12px] text-faint">{sub}</div>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`${CARD} relative overflow-hidden px-5 py-4 sm:px-6 sm:py-5 ${className}`}>
       <p className="relative truncate text-[13px] font-medium text-muted">{label}</p>

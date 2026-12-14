@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Moon, Sun, Wind } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 
@@ -55,35 +55,6 @@ export function ThemeSwitch() {
   );
 }
 
-export function MotionSwitch() {
-  const { reduceMotionSwitch, setReduceMotionSwitch, t } = usePrefs();
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={reduceMotionSwitch}
-      onClick={() => setReduceMotionSwitch(!reduceMotionSwitch)}
-      className="flex min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-2 text-[13px] text-muted hover:text-text"
-      title={t(S.reduceMotion)}
-    >
-      <Wind aria-hidden className="h-4 w-4 md:hidden" />
-      <span className="sr-only md:not-sr-only">{t(S.reduceMotion)}</span>
-      <span
-        aria-hidden
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200 ${
-          reduceMotionSwitch ? "bg-accent" : "bg-edge"
-        }`}
-      >
-        <span
-          className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-forest ${
-            reduceMotionSwitch ? "translate-x-4" : "translate-x-0"
-          }`}
-        />
-      </span>
-    </button>
-  );
-}
-
 export function TopBar({ children }: { children?: React.ReactNode }) {
   const { t } = usePrefs();
   return (
@@ -99,7 +70,6 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         <Link href="/about" className="surface hidden min-h-10 items-center rounded-lg px-3 text-sm text-muted sm:flex">
           {t(S.about)}
         </Link>
-        <MotionSwitch />
         <LangSwitch />
       </nav>
     </header>

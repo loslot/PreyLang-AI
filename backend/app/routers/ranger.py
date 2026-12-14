@@ -59,13 +59,15 @@ async def ranger_report(
     token: str,
     kind: str = Form(...),
     note: Optional[str] = Form(default=None, max_length=1000),
-    reporter: Optional[str] = Form(default=None, max_length=100),
+    reporter: str = Form(..., max_length=100),
     photo: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
 ) -> FieldReportOut:
     """Field report from a ranger. Photos are cleaned of GPS/metadata."""
     if kind not in REPORT_KINDS:
         raise HTTPException(status_code=422, detail=f"kind must be one of {', '.join(REPORT_KINDS)}")
+    if len(" ".join(reporter.split())) < 2:
+        raise HTTPException(status_code=422, detail="Your name is required.")
     inc = _by_token(db, token)
     filename = None
     if photo is not None and photo.filename:
@@ -75,7 +77,7 @@ async def ranger_report(
         except PhotoError as exc:
             raise HTTPException(status_code=415, detail=str(exc)) from exc
     report = FieldReport(incident_id=inc.id, kind=kind, note=(note or "").strip() or None,
-                         reporter=(reporter or "").strip() or None, photo_filename=filename)
+                         reporter=" ".join(reporter.split()), photo_filename=filename)
     db.add(report)
     if inc.status in ("assigned", "alerted"):
         inc.status = "reviewing"

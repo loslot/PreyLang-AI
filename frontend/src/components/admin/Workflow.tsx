@@ -38,6 +38,7 @@ import {
 } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
+import { PhotoViewer, reportPhotoUrl } from "@/components/admin/PhotoViewer";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { btn, INPUT, SelectChevron } from "./PageHeader";
 import { StatusBadge } from "./IncidentBadges";
@@ -112,6 +113,8 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
   const [notice, setNotice] = useState<string | null>(null);
   const [reportUrl, setReportUrl] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [closeNote, setCloseNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
   const [nearest, setNearest] = useState<{ team_name: string | null; distance_km: number | null } | null>(null);
 
   const load = useCallback(async () => {
@@ -127,6 +130,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
     setNotice(null);
     setTeamId("");
     setConfirmClose(false);
+    setCloseNote("");
     load().catch((e) => setError(String(e?.message ?? e)));
     fetchTeams().then((ts) => setTeams(ts.filter((x) => x.active))).catch(() => setTeams([]));
     setNearest(null);
@@ -449,9 +453,12 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                       <span className="font-medium text-text">{t(REPORT_KIND[r.kind] ?? { km: r.kind, en: r.kind })}</span>
                       {r.note && <span className="block text-muted">{r.note}</span>}
                       {r.has_photo && (
-                        <a className="text-accent underline" href={`/api/v1/reports/${r.id}/photo`} target="_blank" rel="noreferrer">
-                          photo
-                        </a>
+                        <button type="button" className="mt-1.5 block w-fit cursor-zoom-in" onClick={() => setPhoto(reportPhotoUrl(r.id))}
+                          aria-label={t({ km: "មើលរូបថត", en: "View photo" })}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- private, session-protected photo */}
+                          <img src={reportPhotoUrl(r.id)} alt={t({ km: "រូបថតរបាយការណ៍", en: "Report photo" })} loading="lazy"
+                            className="max-h-40 rounded-md border border-edge object-cover" />
+                        </button>
                       )}
                     </span>
                     {r.reviewed_at ? (
@@ -470,6 +477,22 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
               {confirmClose ? (
                 <div role="alertdialog" aria-label={t(A.close)} className="rounded-[10px] border border-danger/30 bg-danger-soft p-3">
                   <p className="text-sm text-text">{t(A.confirmClose)}</p>
+                  <label className="mt-3 flex flex-col gap-1 text-sm text-text">
+                    <span>
+                      {t({ km: "កំណត់ចំណាំបិទករណី", en: "Closing note" })}
+                      <span aria-hidden className="ml-0.5 text-danger">*</span>
+                    </span>
+                    <textarea
+                      required
+                      minLength={3}
+                      maxLength={1000}
+                      rows={2}
+                      value={closeNote}
+                      onChange={(e) => setCloseNote(e.target.value)}
+                      placeholder={t({ km: "ឧ. ក្រុមបានពិនិត្យ — ដុតចម្ការ ភ្លើងរលត់ហើយ", en: "e.g. Team checked — farm burning, fire is out" })}
+                      className="rounded-[10px] border border-edge bg-panel px-2.5 py-2 text-sm text-text focus:border-accent focus:outline-none"
+                    />
+                  </label>
                   <div className="mt-3 flex flex-wrap justify-end gap-2">
                     <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => setConfirmClose(false)} autoFocus>
                       {t(A.cancel)}
@@ -477,8 +500,9 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                     <button
                       type="button"
                       className={btn("danger")}
-                      disabled={!!busy}
-                      onClick={() => act("close", () => setIncidentStatus(d.id, "closed")).then(() => setConfirmClose(false))}
+                      disabled={!!busy || closeNote.trim().length < 3}
+                      title={closeNote.trim().length < 3 ? t({ km: "សូមសរសេរកំណត់ចំណាំបិទករណី", en: "Write a closing note first" }) : undefined}
+                      onClick={() => act("close", () => setIncidentStatus(d.id, "closed", closeNote.trim())).then(() => { setConfirmClose(false); setCloseNote(""); })}
                     >
                       {spin("close")} {t(A.confirmCloseYes)}
                     </button>
@@ -501,6 +525,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
           </Card>
         </div>
       )}
+      {photo && <PhotoViewer src={photo} onClose={() => setPhoto(null)} />}
     </section>
   );
 }

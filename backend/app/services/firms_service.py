@@ -164,6 +164,22 @@ def find_protected_area(lat: float, lon: float) -> Optional[str]:
     return index.names[best]
 
 
+def protected_area_geometry(name: Optional[str]):
+    """Outline of a protected area by its name (case-insensitive), or None."""
+    if not name:
+        return None
+    index = _load_protected_area_index()
+    key = name.strip().lower()
+    shapes = [g for n, g in zip(index.names, index.geometries) if n.strip().lower() == key]
+    if not shapes:
+        return None
+    if len(shapes) == 1:
+        return shapes[0]
+    from shapely.ops import unary_union
+
+    return unary_union(shapes)
+
+
 # ---------------------------------------------------------------------------
 # FIRMS CSV parsing
 # ---------------------------------------------------------------------------

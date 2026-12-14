@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Info, Map as MapIcon, UserRound, type LucideIcon } from "lucide-react";
+import { Info, Map as MapIcon, UserRound, type LucideIcon } from "lucide-react";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
@@ -11,7 +11,6 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
   const { t } = usePrefs();
   const path = usePathname();
   const links: { href: string; label: string; Icon: LucideIcon; active: boolean }[] = [
-    { href: "/", label: t(LD.home), Icon: House, active: path === "/" },
     { href: "/map", label: t(P.map), Icon: MapIcon, active: path === "/map" },
     { href: "/about", label: t(P.about), Icon: Info, active: path === "/about" },
   ];
@@ -21,7 +20,12 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
         overlay ? "absolute inset-x-0 top-0" : "border-b border-edge bg-panel"
       }`}
     >
-      <Link href="/" className="mr-2 flex shrink-0 items-center gap-2.5 md:mr-8">
+      <Link
+        href="/"
+        aria-label={`PreyLang-AI — ${t(LD.home)}`}
+        aria-current={path === "/" ? "page" : undefined}
+        className="mr-2 flex shrink-0 items-center gap-2.5 md:mr-8"
+      >
         <Logo className="h-8 w-8" />
         <span className="hidden text-[17px] font-semibold text-text sm:inline" lang="en">PreyLang-AI</span>
       </Link>

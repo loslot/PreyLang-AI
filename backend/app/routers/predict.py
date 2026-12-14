@@ -7,6 +7,7 @@ from app.security import LIMIT_PREDICT, limiter
 from app.services.firms_service import find_protected_area
 from app.services.gemini_service import generate_khmer_advisory
 from app.services.ml_service import SCORE_MEANING, ml_service
+from app.services.simulator_service import outside_training, simulator_config
 
 router = APIRouter(prefix="/api/v1", tags=["prediction & simulator"])
 
@@ -75,4 +76,13 @@ async def predict_wildfire_risk(request: Request, payload: PredictRequest) -> Pr
         model_backend=ml_service.model_backend,
         explanation=ScoreExplanation.model_validate(pred.explanation) if pred.explanation else None,
         advisory=advisory,
+        outside_training=outside_training({
+            k: float(v) for k, v in features.items() if v is not None and k != "in_protected_area"
+        }),
     )
+
+
+@router.get("/simulator/config")
+def get_simulator_config() -> dict:
+    """Slider ranges, typical defaults and each input's measured effect on the loaded model."""
+    return simulator_config()

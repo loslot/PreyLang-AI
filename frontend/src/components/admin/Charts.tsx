@@ -13,9 +13,9 @@ const SECONDARY = "var(--color-secondary)";
 
 function ChartFrame({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <figure className="m-0 flex min-w-0 flex-col rounded-card border border-edge bg-panel p-5 shadow-card">
-      <figcaption className="mb-2 flex items-baseline justify-between gap-2">
-        <span className="text-base font-semibold text-text">{title}</span>
+    <figure className="m-0 flex min-w-0 flex-col rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
+      <figcaption className="mb-4 flex items-baseline justify-between gap-2">
+        <span className="text-[18px] font-semibold text-text">{title}</span>
         {sub && <span className="text-xs text-muted">{sub}</span>}
       </figcaption>
       {children}

@@ -7,7 +7,8 @@ import type { Incident } from "@/lib/api";
 import { DUR, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
-import type * as GeoJSON from "geojson";
+import { districtAt, loadDistricts } from "@/lib/places";
+import { EOX_TILES, RISK_MAP_COLORS } from "@/components/map/riskColors";
 
 export const CAMBODIA_BOUNDS: [number, number, number, number] = [102.3, 10.35, 107.65, 14.7];
 
@@ -15,17 +16,12 @@ const BASEMAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
 const SATELLITE_ATTRIBUTION =
-  'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noreferrer">Esri</a>, Maxar, Earthstar Geographics, and the GIS User Community';
+  '<a href="https://s2maps.eu" target="_blank" rel="noreferrer">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0';
 
-/** Satellite basemap (Esri World Imagery) with a light "hybrid" overlay of roads and boundaries. */
+/** Satellite basemap (Sentinel-2 cloudless, same as the public map) with a light overlay of roads and boundaries. */
 const BASEMAP_LAYERS: maplibregl.LayerSpecification[] = [
-  // Imagery dimmed and desaturated so only real fires carry colour.
-  {
-    id: "bm-satellite",
-    type: "raster",
-    source: "sat",
-    paint: { "raster-fade-duration": 200, "raster-brightness-max": 0.62, "raster-saturation": -0.45, "raster-contrast": 0.05 },
-  },
+  // Full-colour imagery, like the public map.
+  { id: "bm-satellite", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
   {
     id: "bm-roads",
     type: "line",
@@ -78,25 +74,18 @@ const LABEL_LAYERS: maplibregl.LayerSpecification[] = [
 
 const BASEMAP_LAYER_IDS = [...BASEMAP_LAYERS, ...LABEL_LAYERS].map((l) => l.id);
 
+/** Signal rings sent out by every fire, like the public map (three rings a third of a cycle apart). */
+const WAVE_IDS = ["incident-wave-0", "incident-wave-1", "incident-wave-2"] as const;
+
 export const RISK_COLOR: maplibregl.ExpressionSpecification = [
   "match",
   ["get", "risk"],
-  "CRITICAL", "#EF4444",
-  "HIGH", "#F97316",
-  "MEDIUM", "#FB923C",
-  "LOW", "#FCD34D",
-  "#A3ADBA",
+  "CRITICAL", RISK_MAP_COLORS.CRITICAL,
+  "HIGH", RISK_MAP_COLORS.HIGH,
+  "MEDIUM", RISK_MAP_COLORS.MEDIUM,
+  "LOW", RISK_MAP_COLORS.LOW,
+  RISK_MAP_COLORS.NONE,
 ];
-
-/** Thin instrument grid: a line every 0.5° over the region. */
-function graticule(): GeoJSON.FeatureCollection {
-  const features: GeoJSON.Feature[] = [];
-  for (let lon = 100; lon <= 110; lon += 0.5)
-    features.push({ type: "Feature", properties: { major: lon % 1 === 0 }, geometry: { type: "LineString", coordinates: [[lon, 7], [lon, 17]] } });
-  for (let lat = 7; lat <= 17; lat += 0.5)
-    features.push({ type: "Feature", properties: { major: lat % 1 === 0 }, geometry: { type: "LineString", coordinates: [[100, lat], [110, lat]] } });
-  return { type: "FeatureCollection", features };
-}
 
 export const STYLE: StyleSpecification = {
   version: 8,
@@ -104,9 +93,9 @@ export const STYLE: StyleSpecification = {
   sources: {
     sat: {
       type: "raster",
-      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      tiles: EOX_TILES,
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 15,
       attribution: SATELLITE_ATTRIBUTION,
     },
     omt: { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: BASEMAP_ATTRIBUTION },
@@ -121,17 +110,10 @@ export const STYLE: StyleSpecification = {
       attribution: "Protected areas: Open Development Cambodia",
     },
     incidents: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-    grid: { type: "geojson", data: graticule() },
   },
   layers: [
     { id: "bg", type: "background", paint: { "background-color": "#0D1117" } },
     ...BASEMAP_LAYERS,
-    {
-      id: "grid-lines",
-      type: "line",
-      source: "grid",
-      paint: { "line-color": "#7DD3FC", "line-opacity": ["case", ["get", "major"], 0.14, 0.06], "line-width": 0.6 },
-    },
     { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": "#7DD3FC", "fill-opacity": 0.05 } },
     {
       id: "areas-line",
@@ -140,10 +122,23 @@ export const STYLE: StyleSpecification = {
       paint: { "line-color": "#7DD3FC", "line-opacity": 0.55, "line-width": 0.9 },
     },
     {
+      id: "border-glow",
+      type: "line",
+      source: "border",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": "#FFFFFF",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5, 6, 10, 10],
+        "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 4, 10, 7],
+        "line-opacity": 0.28,
+      },
+    },
+    {
       id: "border-edge",
       type: "line",
       source: "border",
-      paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": 1.6 },
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#F8FAFC", "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 10, 2.8] },
     },
     ...LABEL_LAYERS,
     {
@@ -159,6 +154,22 @@ export const STYLE: StyleSpecification = {
         "circle-stroke-opacity": 0,
       },
     },
+    ...WAVE_IDS.map((id) => ({
+      id,
+      type: "circle" as const,
+      source: "incidents",
+      paint: {
+        "circle-color": "rgba(0,0,0,0)",
+        "circle-stroke-color": RISK_COLOR,
+        "circle-stroke-width": 2,
+        "circle-radius": 6,
+        "circle-stroke-opacity": 0,
+        // updated every frame: no built-in easing (it would make the rings lag)
+        "circle-radius-transition": { duration: 0, delay: 0 },
+        "circle-stroke-width-transition": { duration: 0, delay: 0 },
+        "circle-stroke-opacity-transition": { duration: 0, delay: 0 },
+      },
+    })),
     {
       // Quiet glow, only under real detections.
       id: "incidents-glow",
@@ -179,8 +190,8 @@ export const STYLE: StyleSpecification = {
       paint: {
         "circle-color": RISK_COLOR,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["case", ["<=", ["get", "rank"], 5], 6, 4], 10, ["case", ["<=", ["get", "rank"], 5], 11, 8]],
-        "circle-stroke-color": "#07090C",
-        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#FFFFFF",
+        "circle-stroke-width": 2,
         "circle-opacity": 0.95,
         "circle-stroke-opacity": 0.95,
         "circle-opacity-transition": { duration: 280 },
@@ -260,6 +271,8 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Map<number, maplibregl.Marker>>(new Map());
   const placeLabels = useRef<HTMLSpanElement[]>([]);
+  const nameLabels = useRef<maplibregl.Marker[]>([]);
+  const [shapes, setShapes] = useState<Awaited<ReturnType<typeof loadDistricts>> | null>(null);
   const basemapDownRef = useRef(false);
   const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
@@ -317,7 +330,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
       map.once("load", hideBasemap);
     }
 
-    // Bilingual place names (HTML, so the browser shapes Khmer correctly). Not clickable.
+    // Place names, always in English letters (the team asked for this in both languages). Not clickable.
     placeLabels.current = MAP_LABELS.map((l) => {
       const el = document.createElement("span");
       el.className = "map-label";
@@ -359,11 +372,11 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     const map = mapRef.current;
     if (!map) return;
     placeLabels.current.forEach((el, i) => {
-      el.textContent = MAP_LABELS[i].name[lang];
-      el.lang = lang;
+      el.textContent = MAP_LABELS[i].name.en;
+      el.lang = "en";
     });
     if (ready && !basemapDownRef.current && map.getLayer(TOWN_LABEL_ID)) {
-      map.setLayoutProperty(TOWN_LABEL_ID, "visibility", lang === "en" ? "visible" : "none");
+      map.setLayoutProperty(TOWN_LABEL_ID, "visibility", "visible");
     }
     const root = container.current;
     const setTitle = (selector: string, text: string) => {
@@ -415,6 +428,38 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
         markers.current.set(i.id, marker);
       });
   }, [incidents, ranked, ready]);
+
+  // Place name under each fire, as on the public map (English letters in both languages).
+  // Shown once zoomed in (zoom >= 8) so the country view stays readable.
+  useEffect(() => {
+    loadDistricts().then(setShapes).catch(() => setShapes([]));
+  }, []);
+  useEffect(() => {
+    const map = mapRef.current;
+    nameLabels.current.forEach((m) => m.remove());
+    nameLabels.current = [];
+    if (!map || !ready) return;
+    const top = [...incidents].sort((a, b) => a.priority_rank - b.priority_rank);
+    for (const i of top) {
+      const d = shapes ? districtAt(shapes, i.latitude, i.longitude) : null;
+      const name = i.protected_area_name ?? d?.name ?? "";
+      if (!name) continue;
+      const el = document.createElement("span");
+      el.className = "map-label";
+      el.lang = "en";
+      el.dataset.kind = "fire";
+      el.textContent = name;
+      nameLabels.current.push(
+        new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 12] }).setLngLat([i.longitude, i.latitude]).addTo(map),
+      );
+    }
+    const show = () => container.current?.setAttribute("data-fire-names", map.getZoom() >= 8 ? "1" : "0");
+    show();
+    map.on("zoom", show);
+    return () => {
+      map.off("zoom", show);
+    };
+  }, [incidents, shapes, ready]);
 
   // Selection: dim the others, ring the chosen one, fly there.
   useEffect(() => {
@@ -480,6 +525,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     if (!map || !ready) return;
     if (reduceMotion) {
       map.setPaintProperty("critical-pulse", "circle-stroke-opacity", 0);
+      for (const id of WAVE_IDS) map.setPaintProperty(id, "circle-stroke-opacity", 0);
       return;
     }
     let raf = 0;
@@ -489,6 +535,13 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
       const p = ((now - start) % period) / period;
       map.setPaintProperty("critical-pulse", "circle-radius", 7 + p * 14);
       map.setPaintProperty("critical-pulse", "circle-stroke-opacity", 0.7 * (1 - p));
+      WAVE_IDS.forEach((id, i) => {
+        const w = ((now - start) / 3600 + i / 3) % 1;
+        const grow = 1 - Math.pow(1 - w, 3); // quick start, gentle finish
+        map.setPaintProperty(id, "circle-radius", 6 + grow * 20);
+        map.setPaintProperty(id, "circle-stroke-width", 3 - grow * 1.6);
+        map.setPaintProperty(id, "circle-stroke-opacity", Math.min(1, w / 0.12) * Math.pow(1 - w, 1.1));
+      });
       raf = requestAnimationFrame(tick);
     };
     const onVisibility = () => {

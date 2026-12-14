@@ -5,12 +5,13 @@ All numbers are counted from stored real NASA detections; days without data are 
 """
 
 import io
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
@@ -34,6 +35,7 @@ from app.schemas import IncidentOut
 from app.security import end_all_sessions, require_admin, role_label
 from app.services.area_service import latest_data_date
 from app.services.audit import log_event
+from app.services.firms_service import protected_area_geometry
 from app.services.dispatch_service import (
     CHAT_ID_HELP,
     auto_assign_candidates,
@@ -146,22 +148,84 @@ def activity(limit: int = Query(default=30, ge=1, le=200), db: Session = Depends
 # --------------------------------------------------------------------------- teams
 
 
+def _ensure_group_unused(db: Session, chat_id: str, team_id: Optional[int] = None) -> None:
+    """One Telegram group belongs to one team: tasks for two teams must never land in the same group."""
+    q = db.query(Team).filter(Team.telegram_chat_id == chat_id)
+    if team_id is not None:
+        q = q.filter(Team.id != team_id)
+    other = q.first()
+    if other is not None:
+        raise HTTPException(status_code=409, detail=f"This Telegram group is already used by team '{other.name}'. "
+                                                    "Each team needs its own group.")
+
+
+PHONE_RE = re.compile(r"^\+?[0-9][0-9 \-]{6,18}[0-9]$")
+
+
+def _required_text(v: Optional[str], label: str) -> str:
+    v = " ".join((v or "").split())
+    if not v:
+        raise ValueError(f"{label} is required.")
+    return v
+
+
 class TeamIn(BaseModel):
+    """Every field is required except the optional ranger station location (base_lat/base_lon)."""
+
     model_config = ConfigDict(extra="ignore")
-    name: str = Field(min_length=1, max_length=100)
-    base_area: Optional[str] = Field(default=None, max_length=255)
+    name: str = Field(max_length=100)
+    leader: str = Field(max_length=100)
+    base_area: str = Field(max_length=255)
+    phone: str = Field(max_length=64)
+    telegram_chat_id: str = Field(max_length=128)
     contact: Optional[str] = Field(default=None, max_length=255)
-    leader: Optional[str] = Field(default=None, max_length=100)
-    phone: Optional[str] = Field(default=None, max_length=64)
-    telegram_chat_id: Optional[str] = Field(default=None, max_length=128)
     base_lat: Optional[float] = Field(default=None, ge=-90, le=90)
     base_lon: Optional[float] = Field(default=None, ge=-180, le=180)
     active: bool = True
 
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _required_text(v, "Team name")
+
+    @field_validator("leader")
+    @classmethod
+    def _leader(cls, v: str) -> str:
+        return _required_text(v, "Team lead")
+
+    @field_validator("base_area")
+    @classmethod
+    def _base_area(cls, v: str) -> str:
+        v = _required_text(v, "Base area")
+        if protected_area_geometry(v) is None:
+            raise ValueError("Base area must be one of the protected areas in the list.")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str) -> str:
+        v = _required_text(v, "Phone")
+        if not PHONE_RE.fullmatch(v):
+            raise ValueError("Phone must be a valid number, for example 012 345 678 or +855 12 345 678.")
+        return v
+
     @field_validator("telegram_chat_id")
     @classmethod
-    def _numeric_chat_id(cls, v: Optional[str]) -> Optional[str]:
-        return clean_team_chat_id(v)
+    def _numeric_chat_id(cls, v: str) -> str:
+        cleaned = clean_team_chat_id(v)
+        if cleaned is None:
+            raise ValueError("Telegram group chat ID is required. Add the bot to the group and send /chatid there.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def _both_coordinates(self) -> "TeamIn":
+        if (self.base_lat is None) != (self.base_lon is None):
+            raise ValueError("Ranger station location needs both latitude and longitude, or leave it empty.")
+        return self
+
+
+class TeamActiveIn(BaseModel):
+    active: bool
 
 
 class TeamOut(BaseModel):
@@ -195,6 +259,7 @@ def create_team(body: TeamIn, db: Session = Depends(get_db), actor: User = Depen
         raise HTTPException(status_code=422, detail="Team name cannot be blank.")
     if db.query(Team.id).filter(func.lower(Team.name) == name.lower()).first():
         raise HTTPException(status_code=409, detail="A team with this name exists.")
+    _ensure_group_unused(db, body.telegram_chat_id)
     team = Team(name=name, base_area=body.base_area, contact=body.contact, leader=body.leader,
                 phone=body.phone, telegram_chat_id=body.telegram_chat_id, active=body.active,
                 base_lat=body.base_lat, base_lon=body.base_lon)
@@ -216,6 +281,7 @@ def update_team(team_id: int, body: TeamIn, db: Session = Depends(get_db),
         raise HTTPException(status_code=422, detail="Team name cannot be blank.")
     if db.query(Team.id).filter(func.lower(Team.name) == name.lower(), Team.id != team_id).first():
         raise HTTPException(status_code=409, detail="A team with this name exists.")
+    _ensure_group_unused(db, body.telegram_chat_id, team_id)
     team.name = name
     team.base_area, team.contact, team.leader = body.base_area, body.contact, body.leader
     team.phone, team.telegram_chat_id, team.active = body.phone, body.telegram_chat_id, body.active
@@ -225,17 +291,38 @@ def update_team(team_id: int, body: TeamIn, db: Session = Depends(get_db),
     return TeamOut.model_validate(team)
 
 
-@router.delete("/teams/{team_id}", status_code=204)
-def delete_team(team_id: int, db: Session = Depends(get_db), actor: User = Depends(require_admin)) -> None:
+@router.post("/teams/{team_id}/active", response_model=TeamOut)
+def set_team_active(team_id: int, body: TeamActiveIn, db: Session = Depends(get_db),
+                    actor: User = Depends(require_admin)) -> TeamOut:
+    """Pause or activate a team without re-validating its other details (older teams may be incomplete)."""
     team = db.get(Team, team_id)
     if team is None:
         raise HTTPException(status_code=404, detail="Team not found.")
-    open_count = db.query(func.count(Incident.id)).filter(
-        Incident.team_id == team_id, Incident.status != "closed"
-    ).scalar() or 0
-    if open_count:
-        raise HTTPException(status_code=409, detail="Unassign or close this team's open incidents before deleting it.")
+    team.active = body.active
+    log_event(db, actor, "team_activated" if body.active else "team_paused", detail=team.name)
+    db.commit()
+    return TeamOut.model_validate(team)
+
+
+@router.delete("/teams/{team_id}", status_code=204)
+def delete_team(team_id: int, unassign: bool = Query(default=False), db: Session = Depends(get_db),
+                actor: User = Depends(require_admin)) -> None:
+    """Delete a team. With unassign=true, its incidents lose the team first (field reports are kept)."""
+    team = db.get(Team, team_id)
+    if team is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    incidents = db.query(Incident).filter(Incident.team_id == team_id).all()
+    open_count = sum(1 for i in incidents if i.status != "closed")
+    if open_count and not unassign:
+        raise HTTPException(status_code=409, detail=f"This team has {open_count} open incident(s). "
+                                                    "Confirm to remove the team from them and delete it.")
     name = team.name
+    for inc in incidents:
+        inc.team_id, inc.assigned_at = None, None
+        if inc.status == "assigned":
+            inc.status = "new"  # back in the queue so another team can be assigned
+        if inc.status != "closed":
+            log_event(db, actor, "team_unassigned", inc.id, f"{name} (team deleted)")
     log_event(db, actor, "team_deleted", detail=name)
     db.delete(team)
     db.commit()
@@ -251,6 +338,12 @@ class AssignIn(BaseModel):
 class StatusIn(BaseModel):
     status: Literal["new", "assigned", "alerted", "reviewing", "closed"]
     note: Optional[str] = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _close_note(self) -> "StatusIn":
+        if self.status == "closed" and len((self.note or "").strip()) < 3:
+            raise ValueError("A closing note is required (what happened / why it is closed).")
+        return self
 
 
 def _incident(db: Session, incident_id: int) -> Incident:
@@ -317,7 +410,7 @@ def report_link(incident_id: int, db: Session = Depends(get_db),
 def incident_nearest_team(incident_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Suggest the closest active team with a base location (no distance limit)."""
     inc = _incident(db, incident_id)
-    match = nearest_team(db, inc.latitude, inc.longitude)
+    match = nearest_team(db, inc.latitude, inc.longitude, area_name=inc.protected_area_name)
     if match is None:
         return {"team_id": None, "team_name": None, "distance_km": None}
     return {"team_id": match[0].id, "team_name": match[0].name, "distance_km": round(match[1], 1)}
@@ -331,8 +424,10 @@ def auto_assign_status(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "enabled": s.auto_assign_enabled,
         "min_score_pct": round(s.auto_assign_min_score * 100),
         "max_km": s.auto_assign_max_km,
-        "teams_with_location": db.query(Team).filter(Team.active.is_(True), Team.base_lat.isnot(None),
-                                                     Team.base_lon.isnot(None)).count(),
+        "teams_with_location": sum(
+            1 for t in db.query(Team).filter(Team.active.is_(True))
+            if (t.base_lat is not None and t.base_lon is not None) or protected_area_geometry(t.base_area) is not None
+        ),
         "pending": [{k: v for k, v in c.items() if k != "incident"} for c in auto_assign_candidates(db)],
     }
 

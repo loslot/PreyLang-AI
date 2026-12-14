@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Home, Map } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, Home, Info, LayoutDashboard, Map, type LucideIcon } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
-import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
+import { PublicHeader } from "@/components/public/PublicHeader";
 
+// Khmer strings: NEEDS REVIEW BY A NATIVE SPEAKER.
 const T = {
   code: { km: "កំហុស ៤០៤", en: "Error 404" },
   title: { km: "រកមិនឃើញទំព័រនេះទេ", en: "Page not found" },
@@ -14,43 +15,87 @@ const T = {
     en: "The page you are looking for may have moved, been removed, or never existed.",
   },
   home: { km: "ទៅទំព័រដើម", en: "Go to home" },
-  map: { km: "មើលផែនទីភ្លើង", en: "Open the fire map" },
   back: { km: "ត្រឡប់ក្រោយ", en: "Go back" },
+  instead: { km: "ឬសាកល្បងទំព័រទាំងនេះ", en: "Or try one of these" },
+  map: { km: "ផែនទីភ្លើងផ្ទាល់", en: "Live fire map" },
+  mapSub: { km: "ចំណុចភ្លើង និងពិន្ទុហានិភ័យថ្ងៃនេះ", en: "Today's fire points and risk scores" },
+  dash: { km: "ផ្ទាំងអ្នកប្រើ", en: "Dashboard" },
+  dashSub: { km: "តំបន់ដែលអ្នកតាមដាន និងការជូនដំណឹង", en: "Your followed areas and alerts" },
+  about: { km: "អំពីគម្រោង", en: "About the project" },
+  aboutSub: { km: "របៀបដែលគំរូ AI ដំណើរការ", en: "How the AI model works" },
 };
 
 export default function NotFound() {
   const { t } = usePrefs();
   const router = useRouter();
+  const tiles: { href: string; Icon: LucideIcon; title: string; sub: string }[] = [
+    { href: "/map", Icon: Map, title: t(T.map), sub: t(T.mapSub) },
+    { href: "/dashboard", Icon: LayoutDashboard, title: t(T.dash), sub: t(T.dashSub) },
+    { href: "/about", Icon: Info, title: t(T.about), sub: t(T.aboutSub) },
+  ];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg px-6 py-6 sm:px-10">
-      <header className="flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <Logo className="h-7 w-7" />
-          <span className="font-semibold text-text" lang="en">PreyLang-AI</span>
-        </Link>
-        <div className="flex items-center gap-2"><ThemeSwitch /><LangSwitch /></div>
-      </header>
+    <div className="flex min-h-dvh flex-col bg-bg">
+      <PublicHeader />
 
-      <main className="my-auto flex w-full max-w-xl flex-col items-center self-center py-16 text-center">
-        <p aria-hidden className="select-none font-mono text-[96px] font-semibold leading-none tracking-tight text-edge sm:text-[140px]">
-          404
-        </p>
+      <main className="mx-auto my-auto flex w-full max-w-3xl flex-col items-center px-4 py-14 text-center md:py-20">
+        <div className="relative">
+          <p
+            aria-hidden
+            className="select-none bg-gradient-to-b from-accent to-[var(--color-fire)] bg-clip-text font-mono text-[104px] font-semibold leading-none tracking-tight text-transparent opacity-90 sm:text-[148px]"
+          >
+            404
+          </p>
+          <span
+            aria-hidden
+            className="absolute -right-3 -top-2 grid h-12 w-12 place-items-center rounded-full border border-edge bg-panel text-accent shadow-card sm:-right-5"
+          >
+            <Compass className="h-6 w-6" strokeWidth={1.8} />
+          </span>
+        </div>
+
         <p className="label-caps mt-6">{t(T.code)}</p>
-        <h1 className="mt-2 text-3xl font-semibold text-text sm:text-4xl">{t(T.title)}</h1>
-        <p className="mt-4 max-w-md text-base text-muted">{t(T.lead)}</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-text sm:text-4xl">{t(T.title)}</h1>
+        <p className="mt-4 max-w-md text-base leading-relaxed text-muted">{t(T.lead)}</p>
 
-        <div className="mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link href="/" className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent px-6 font-medium text-bg">
+        <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Link
+            href="/"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 font-medium text-on-accent transition-[filter] hover:brightness-110"
+          >
             <Home aria-hidden className="h-4 w-4" /> {t(T.home)}
           </Link>
-          <Link href="/map" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-edge px-6 font-medium text-text hover:bg-raised">
-            <Map aria-hidden className="h-4 w-4" /> {t(T.map)}
-          </Link>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-edge px-6 font-medium text-text transition-colors hover:border-accent hover:bg-raised"
+          >
+            <ArrowLeft aria-hidden className="h-4 w-4" /> {t(T.back)}
+          </button>
         </div>
-        <button type="button" onClick={() => router.back()} className="mt-6 inline-flex items-center gap-1.5 text-sm text-accent underline-offset-2 hover:underline">
-          <ArrowLeft aria-hidden className="h-4 w-4" /> {t(T.back)}
-        </button>
+
+        <div className="mt-14 w-full">
+          <p className="text-sm text-muted">{t(T.instead)}</p>
+          <ul className="mt-4 grid gap-3 text-left sm:grid-cols-3">
+            {tiles.map(({ href, Icon, title, sub }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className="group flex h-full flex-col gap-3 rounded-card border border-edge bg-panel p-4 shadow-card transition-colors hover:border-accent"
+                >
+                  <span aria-hidden className="grid h-10 w-10 place-items-center rounded-full bg-raised text-accent">
+                    <Icon className="h-5 w-5" strokeWidth={1.9} />
+                  </span>
+                  <span className="flex items-center justify-between gap-2 font-semibold text-text">
+                    {title}
+                    <ArrowRight aria-hidden className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+                  </span>
+                  <span className="text-sm leading-snug text-muted">{sub}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </main>
     </div>
   );
