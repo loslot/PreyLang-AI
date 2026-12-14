@@ -175,7 +175,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
         )}
 
         {/* Filters */}
-        <div className={`${card} mt-4 grid gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:p-5`}>
+        <div className={`${card} mt-6 grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-6 lg:gap-4 lg:p-6`}>
           <label className={fieldLabel}>
             <span>{t(T.from)}</span>
             <input
@@ -285,7 +285,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
         )}
 
         {/* 4 KPI cards */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {[
             {
               label: t(T.totalAlerts),
@@ -296,7 +296,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             { label: t(T.communesAffected), val: summary?.communes_affected ?? null },
             { label: t(T.inProtected), val: summary?.in_protected_areas ?? null, green: true },
           ].map((k, idx) => (
-            <div key={idx} className={`${card} relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-[18px]`}>
+            <div key={idx} className={`${card} relative overflow-hidden px-5 py-4 sm:p-6`}>
               <p className="flex items-center gap-1.5 truncate text-[13px] text-muted">
                 {k.green && <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                 {k.label}
@@ -321,10 +321,10 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
         ) : (
           <>
             {/* Row 1: Alerts Over Time + Alerts by Satellite */}
-            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(min(100%,280px),1fr)]">
-              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
+            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(min(100%,280px),1fr)]">
+              <div className="rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-text">{t(T.overTime)}</h3>
+                  <h3 className="text-[18px] font-semibold text-text">{t(T.overTime)}</h3>
                   <div className="flex items-center gap-4 text-[13px] text-muted">
                     <span className="inline-flex items-center gap-1.5">
                       <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
@@ -341,8 +341,8 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                 )}
               </div>
 
-              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
-                <h3 className="text-base font-semibold text-text">{t(T.bySat)}</h3>
+              <div className="rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
+                <h3 className="text-[18px] font-semibold text-text">{t(T.bySat)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-56 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -352,9 +352,9 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             </div>
 
             {/* Row 2: Top 10 Districts + Top 10 Communes */}
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
-                <h3 className="text-base font-semibold text-text">{t(T.topDistricts)}</h3>
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
+                <h3 className="text-[18px] font-semibold text-text">{t(T.topDistricts)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -401,8 +401,8 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                 )}
               </div>
 
-              <div className="rounded-card border border-edge bg-panel p-5 shadow-card">
-                <h3 className="text-base font-semibold text-text">{t(T.topCommunes)}</h3>
+              <div className="rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
+                <h3 className="text-[18px] font-semibold text-text">{t(T.topCommunes)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -434,8 +434,8 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
 
             {/* Row 3: Top Protected Areas */}
             {(summary?.top_protected_areas.length ?? 0) > 0 && (
-              <div className="mt-4 rounded-card border border-edge bg-panel p-5 shadow-card">
-                <h3 className="text-base font-semibold text-text">{t(T.topProtected)}</h3>
+              <div className="mt-4 rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
+                <h3 className="text-[18px] font-semibold text-text">{t(T.topProtected)}</h3>
                 <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,190px),1fr))] gap-3">
                   {summary?.top_protected_areas.slice(0, 10).map((a) => (
                     <div key={a.name} className="rounded-xl border border-edge bg-[color-mix(in_srgb,var(--color-raised)_35%,var(--color-panel))] px-3.5 py-3">

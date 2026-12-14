@@ -19,12 +19,13 @@ export function StatusLine({ data, stale }: { data: AdminOverview | null; stale:
   const latestTime = latest && latest.length > 10 ? latest.slice(11, 16) : latest;
   const loading = data === null;
   return (
-    <section aria-label={t(A.overview)} className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-      <Kpi label={t(A.firesToday)} value={<RollingNumber value={data?.fires_today} />} sub={day ? `${t(A.forDay)} ${day}` : t(S.noDataDay)} icon={Flame} hot loading={loading} />
-      <Kpi label={t(A.highCritical)} value={<RollingNumber value={data?.high_critical_today} />} icon={TriangleAlert} loading={loading} />
-      <Kpi label={t(A.waitingTeam)} value={<RollingNumber value={data?.waiting_for_team} />} sub={t(A.incidentsWord)} icon={Users} loading={loading} />
-      <Kpi label={t(A.toReview)} value={<RollingNumber value={data?.reports_to_review} />} icon={ClipboardCheck} loading={loading} />
+    <section aria-label={t(A.overview)} className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+      <Kpi look="home" label={t(A.firesToday)} value={<RollingNumber value={data?.fires_today} />} sub={day ? `${t(A.forDay)} ${day}` : t(S.noDataDay)} icon={Flame} hot loading={loading} />
+      <Kpi look="home" label={t(A.highCritical)} value={<RollingNumber value={data?.high_critical_today} />} icon={TriangleAlert} loading={loading} />
+      <Kpi look="home" label={t(A.waitingTeam)} value={<RollingNumber value={data?.waiting_for_team} />} sub={t(A.incidentsWord)} icon={Users} loading={loading} />
+      <Kpi look="home" label={t(A.toReview)} value={<RollingNumber value={data?.reports_to_review} />} icon={ClipboardCheck} loading={loading} />
       <Kpi
+        look="home"
         label={t(A.lastNasa)}
         value={<span title={latest ?? undefined}>{latestTime ?? "—"}</span>}
         sub={
@@ -38,7 +39,7 @@ export function StatusLine({ data, stale }: { data: AdminOverview | null; stale:
         }
         icon={Satellite}
         loading={loading}
-        className="col-span-2 lg:col-span-1"
+        className="sm:col-span-2 lg:col-span-1"
       />
     </section>
   );
