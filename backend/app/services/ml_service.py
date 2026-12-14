@@ -67,6 +67,51 @@ def _read_pins(path: Path) -> Dict[str, str]:
     return pins
 
 
+def _load_with_portable_rng(model_path: Path) -> Any:
+    """Load a pickled XGBoost model saved on another platform.
+
+    XGBoost stores the training random-number generator state as text written by the C++
+    standard library, and libstdc++ (Linux/macOS) and MSVC (Windows) use different formats.
+    A model trained on Linux therefore fails on Windows with "input stream corrupted".
+    That state is only used to continue training, so it is replaced with a fresh one from
+    this platform; the trees, and so every prediction, are unchanged.
+    """
+    import struct
+
+    import xgboost as xgb
+    from xgboost.core import Booster
+
+    probe = xgb.XGBClassifier(n_estimators=1).fit(np.array([[0.0], [1.0]]), [0, 1])
+    local_rng = json.loads(probe.get_booster().save_config())["learner"]["generic_param"][
+        "rng_state"
+    ].encode()
+
+    key = b"L" + struct.pack(">q", len(b"rng_state")) + b"rng_state"
+
+    def swap(buf: bytes) -> bytes:
+        start = buf.find(key)
+        value = start + len(key)
+        if start < 0 or buf[value:value + 2] != b"SL":
+            return buf
+        length = struct.unpack(">q", buf[value + 2:value + 10])[0]
+        return (buf[:value] + b"SL" + struct.pack(">q", len(local_rng)) + local_rng
+                + buf[value + 10 + length:])
+
+    original = Booster.__setstate__
+
+    def patched(self: Any, state: Dict[str, Any]) -> None:
+        state = dict(state)
+        if state.get("handle") is not None:
+            state["handle"] = bytearray(swap(bytes(state["handle"])))
+        original(self, state)
+
+    Booster.__setstate__ = patched  # type: ignore[method-assign]
+    try:
+        return joblib.load(model_path)
+    finally:
+        Booster.__setstate__ = original  # type: ignore[method-assign]
+
+
 @dataclass
 class ModelStatus:
     loaded: bool = False
@@ -145,7 +190,14 @@ class WildfireMLService:
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
-                model = joblib.load(model_path)
+                try:
+                    model = joblib.load(model_path)
+                except Exception as exc:  # noqa: BLE001
+                    try:
+                        model = _load_with_portable_rng(model_path)
+                        logger.info("Model loaded after replacing XGBoost rng_state (%s)", exc)
+                    except Exception:  # noqa: BLE001
+                        raise exc
         except Exception as exc:  # noqa: BLE001
             return self._fail("load_error", f"Could not load model: {exc}")
         version_warnings = [
