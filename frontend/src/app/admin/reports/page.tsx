@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Camera, CircleSlash, ClipboardCheck, Clock3, Droplets, Flame, Inbox, Sprout, User, Users, type LucideIcon } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { fetchReports, reviewReport, type FieldReport } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
@@ -9,6 +10,7 @@ import { usePrefs } from "@/lib/prefs";
 import { BTN_OUTLINE, btn, PageHeader } from "@/components/admin/PageHeader";
 import { Card, Chip, EmptyState, Segmented, useToast } from "@/components/admin/ui";
 import { PhotoViewer, reportPhotoUrl } from "@/components/admin/PhotoViewer";
+import { ReportDrawer } from "@/components/admin/ReportDrawer";
 
 const KIND = {
   fire: { km: "ភ្លើងពិតប្រាកដ", en: "Real fire" },
@@ -30,21 +32,28 @@ type Mode = "review" | "all";
 export default function ReportsPage() {
   const { t } = usePrefs();
   const toast = useToast();
-  const [mode, setMode] = useState<Mode>("review");
-  const [rows, setRows] = useState<FieldReport[] | null>(null);
-  const [counts, setCounts] = useState<Partial<Record<Mode, number>>>({});
+  // Open on "All" so every report is visible on the first visit; "To review" is a filter of the same list.
+  const [mode, setMode] = useState<Mode>("all");
+  const [allRows, setAllRows] = useState<FieldReport[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
   const onlyNew = mode === "review";
+  const toReview = allRows?.filter((r) => !r.reviewed_at) ?? null;
+  const rows = onlyNew ? toReview : allRows;
+  // Looked up in the full list, so marking a report reviewed (or switching tabs) keeps the drawer open.
+  const open = allRows?.find((r) => r.id === openId) ?? null;
+  const closeDrawer = useCallback(() => setOpenId(null), []);
+  const counts: Partial<Record<Mode, number>> = allRows ? { all: allRows.length, review: toReview?.length } : {};
 
   const load = useCallback(() => {
-    fetchReports(onlyNew)
+    fetchReports()
       .then((r) => {
-        setRows(r);
-        setCounts((c) => ({ ...c, [onlyNew ? "review" : "all"]: r.length }));
+        setAllRows(r);
+        setError(null);
       })
       .catch((e) => setError(String(e.message)));
-  }, [onlyNew]);
+  }, []);
   useEffect(() => {
     load();
     const timer = window.setInterval(() => { if (!document.hidden) load(); }, 30_000);
@@ -112,7 +121,16 @@ export default function ReportsPage() {
             <li key={r.id}>
               <Card
                 as="article"
-                className={`relative flex h-full flex-col overflow-hidden p-5 ${r.reviewed_at ? "" : "pl-6"}`}
+                tabIndex={0}
+                aria-label={`${t(KIND[r.kind])} #${r.id}`}
+                onClick={() => setOpenId(r.id)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    setOpenId(r.id);
+                  }
+                }}
+                className={`relative flex h-full cursor-pointer flex-col overflow-hidden p-5 transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg focus-visible:border-accent ${r.reviewed_at ? "" : "pl-6"}`}
               >
                 {!r.reviewed_at && <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: KIND_STYLE[r.kind].color }} />}
                 <div className="flex items-start gap-3">
@@ -155,13 +173,19 @@ export default function ReportsPage() {
                       <button
                         type="button"
                         className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 font-medium text-accent transition-colors hover:bg-accent/15"
-                        onClick={() => setPhoto(reportPhotoUrl(r.id))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPhoto(reportPhotoUrl(r.id));
+                        }}
                       >
                         <Camera aria-hidden className="h-[15px] w-[15px]" /> {t(A.viewPhoto)}
                       </button>
                     )}
                     {!r.reviewed_at && (
-                      <button type="button" className={`${btn("outline", "sm")} ml-auto`} onClick={() => markReviewed(r)}>
+                      <button type="button" className={`${btn("outline", "sm")} ml-auto`} onClick={(e) => {
+                        e.stopPropagation();
+                        markReviewed(r);
+                      }}>
                         <ClipboardCheck aria-hidden className="h-4 w-4" /> {t(A.markReviewed)}
                       </button>
                     )}
@@ -172,6 +196,20 @@ export default function ReportsPage() {
           ))}
         </ul>
       )}
+      <AnimatePresence>
+        {open && (
+          <ReportDrawer
+            key="report-drawer"
+            report={open}
+            kindLabel={KIND[open.kind]}
+            kindStyle={KIND_STYLE[open.kind]}
+            labelFor={(k) => KIND[k]}
+            onClose={closeDrawer}
+            onReview={markReviewed}
+            onOpenReport={setOpenId}
+          />
+        )}
+      </AnimatePresence>
       {photo && <PhotoViewer src={photo} onClose={() => setPhoto(null)} />}
     </>
   );

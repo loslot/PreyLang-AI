@@ -484,3 +484,111 @@ html[data-theme="light"] .aurora-particle { background: var(--color-accent); box
   80% { opacity: 0.45; }
   100% { transform: translate(var(--drift), -640px); opacity: 0; }
 }
+
+/* ---------- Sign-in card (user + admin login): clean, with subtle depth ---------- */
+.auth3d {
+  --tone: var(--color-accent);
+  perspective: 1400px;
+}
+.auth3d[data-tone="indigo"] {
+  --tone: var(--color-indigo);
+}
+/* Gentle entrance. On a wrapper, so the tilt transform stays free. */
+.auth3d-enter {
+  animation: auth3d-in 500ms var(--ease-forest) both;
+}
+@keyframes auth3d-in {
+  from { opacity: 0; transform: translateY(16px) rotateX(6deg); }
+  to { opacity: 1; transform: none; }
+}
+.auth3d-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, white 12%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 30px 60px -28px rgb(0 0 0 / 0.7);
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 600ms var(--ease-forest);
+}
+html[data-theme="light"] .auth3d-card {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.82);
+  box-shadow:
+    0 1px 2px rgb(16 40 28 / 0.06),
+    0 24px 48px -24px rgb(16 40 28 / 0.28);
+}
+.auth3d-card[data-active="true"] {
+  transition-duration: 200ms;
+}
+.auth3d-content {
+  padding: 28px;
+}
+@media (max-width: 420px) {
+  .auth3d-content { padding: 22px 18px; }
+}
+
+/* Primary button: a little depth that presses down on click */
+.auth3d-key {
+  background: var(--tone);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tone) 65%, #000);
+  transition: transform 100ms var(--ease-forest), box-shadow 100ms var(--ease-forest), filter 150ms;
+}
+.auth3d-key:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.auth3d-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--tone) 65%, #000);
+}
+
+/* Blurred satellite earth behind the auth forms (EarthBackdrop) */
+.earth-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-forest);
+}
+.earth-backdrop[data-ready="true"] {
+  opacity: 1;
+}
+.earth-backdrop-tiles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(115cqw, 115cqh);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  transform: translate(-50%, -50%);
+  filter: blur(14px) saturate(1.15);
+}
+.earth-backdrop-tiles img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+/* Darken (dark theme) or lighten (light theme) so the form stays easy to read */
+.earth-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent, rgb(0 0 0 / 0.35)),
+    color-mix(in srgb, var(--color-bg) 45%, transparent);
+}
+html[data-theme="light"] .earth-backdrop-shade {
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent, rgb(255 255 255 / 0.3)),
+    color-mix(in srgb, var(--color-bg) 35%, transparent);
+}

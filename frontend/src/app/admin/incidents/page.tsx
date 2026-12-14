@@ -38,9 +38,16 @@ export default function IncidentsPage() {
 
   useEffect(() => {
     setToday(localIsoDate());
-    fetchIncidentDates(30).then((d) => {
+    // Deep link from a field report: /admin/incidents?date=YYYY-MM-DD&incident=ID opens that incident.
+    const q = new URLSearchParams(window.location.search);
+    const linkDate = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") ?? "") ? q.get("date")! : "";
+    const linkId = Number(q.get("incident"));
+    if (Number.isInteger(linkId) && linkId > 0) setSelectedId(linkId);
+    // A linked (older) date must be in the day list, so look further back then.
+    fetchIncidentDates(linkDate ? 120 : 30).then((d) => {
       setDates(d);
-      if (d[0]) setDay(d[0].date);
+      if (linkDate) setDay(linkDate);
+      else if (d[0]) setDay(d[0].date);
       else setItems([]);
     });
     fetchStatus().then((s) => setRanked(s.model_loaded)).catch(() => setRanked(false));

@@ -97,7 +97,7 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
 
       <button
         type="submit" disabled={busy}
-        className="group mt-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent shadow-card transition hover:brightness-110 focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60"
+        className="auth3d-key group mt-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl font-semibold text-on-accent focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60"
       >
         {busy ? (
           <><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> {t(T.signingIn)}</>
@@ -108,7 +108,7 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
 
       {admin ? (
         <p className="flex items-center gap-2 rounded-xl bg-raised/60 px-3.5 py-3 text-[13px] text-muted">
-          <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-accent" /> {t(T.adminNote)}
+          <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-indigo" /> {t(T.adminNote)}
         </p>
       ) : (
         <p className="rounded-xl border border-edge bg-panel px-4 py-3 text-center text-sm text-muted">
