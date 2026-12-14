@@ -460,3 +460,126 @@ async def notify_subscribers_for_broadcast(db, alert: Alert) -> int:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Subscriber notify failed (%s): %s", sub.id, exc)
     return sent
+
+
+# --------------------------------------------------------------------------- automatic early warning
+# The one message kind that is sent WITHOUT admin approval (AUTO_EARLY_WARNING_ENABLED). It only
+# repeats the model's "chance of NASA detection tomorrow" for named areas: no exact coordinates.
+
+def _area_name(db, incident: Incident) -> str:
+    if incident.protected_area_name:
+        return incident.protected_area_name
+    from app.models import WildfireHotspot
+
+    top = db.get(WildfireHotspot, incident.top_detection_id) if incident.top_detection_id else None
+    return (top.province if top and top.province else None) or "Cambodia"
+
+
+def build_early_warning_facts(db, exclude_areas: Optional[set] = None) -> Optional[Dict[str, Any]]:
+    """High-chance areas for tomorrow from the latest day of real detections. None when nothing qualifies."""
+    from app.services.area_service import latest_data_date
+
+    settings = get_settings()
+    day = latest_data_date(db)
+    if day is None:
+        return None
+    rows = (
+        db.query(Incident)
+        .filter(Incident.incident_date == day, Incident.max_score.isnot(None),
+                Incident.max_score >= settings.auto_early_warning_min_score, Incident.status != "closed")
+        .order_by(Incident.max_score.desc())
+        .all()
+    )
+    areas: Dict[str, Dict[str, Any]] = {}
+    for inc in rows:
+        name = _area_name(db, inc)
+        if exclude_areas and name.lower() in exclude_areas:
+            continue
+        a = areas.setdefault(name, {"name": name, "score_pct": round(inc.max_score * 100), "fires": 0,
+                                    "risk_level": inc.risk_level, "protected": bool(inc.protected_area_name)})
+        a["fires"] += inc.detection_count
+    if not areas:
+        return None
+    top = list(areas.values())[: settings.auto_early_warning_max_areas]
+    now_ict = datetime.now(KH_TZ)
+    return {
+        "kind": "early_warning",
+        "data_date": day.isoformat(),
+        "forecast_date": (day + timedelta(days=1)).isoformat(),
+        "time_ict": now_ict.strftime("%Y-%m-%d %H:%M ICT"),
+        "min_score_pct": round(settings.auto_early_warning_min_score * 100),
+        "areas": top,
+        "more_areas": len(areas) - len(top),
+        "all_area_names": list(areas.keys()),  # every area counted as warned today, listed or not
+    }
+
+
+def compose_early_warning(f: Dict[str, Any]) -> Tuple[str, str, str]:
+    settings = get_settings()
+    headline_km = f"⚠️ ការព្រមានជាមុន៖ ហានិភ័យភ្លើងព្រៃខ្ពស់សម្រាប់ថ្ងៃ {f['forecast_date']}"
+    headline_en = f"EARLY WARNING: High wildfire chance for {f['forecast_date']}"
+    km_rows = [f"• {a['name']} — ឱកាស {a['score_pct']}% ({RISK_KM.get(a['risk_level'] or '', '')})" for a in f["areas"]]
+    en_rows = [f"• {a['name']} — {a['score_pct']}% chance ({(a['risk_level'] or '').title()})" for a in f["areas"]]
+    if f.get("more_areas"):
+        km_rows.append(f"• និងតំបន់ {f['more_areas']} ផ្សេងទៀត (មើលផែនទី)")
+        en_rows.append(f"• and {f['more_areas']} more area(s) (see map)")
+    lines = [
+        headline_km,
+        f"ផ្អែកលើទិន្នន័យ NASA ថ្ងៃ {f['data_date']} · {f['time_ict']}",
+        "",
+        *km_rows,
+        "",
+        "សូមប្រុងប្រយ័ត្ន៖ កុំដុតសំរាម ឬចម្ការនៅពេលនេះ។ កុំព្យាយាមពន្លត់ភ្លើងដោយខ្លួនឯង។ បើឃើញភ្លើងជិតភូមិ សូមទូរស័ព្ទទៅអាជ្ញាធរមូលដ្ឋាន។",
+        "",
+        f"--- EN: {headline_en} ---",
+        f"Based on NASA detections from {f['data_date']}.",
+        *en_rows,
+        "Please avoid burning rubbish or fields now. Do not try to fight fires yourself. "
+        "If you see fire near a village, call the local authorities.",
+        "",
+        "ការព្យាករណ៍ដោយម៉ូដែល AI — មិនមែនការធានាទេ / AI model forecast, not a certainty.",
+        f"ផែនទី / Map: {settings.public_web_url.rstrip('/')}/map",
+    ]
+    if settings.telegram_bot_url:
+        lines.append(f"សួរព័ត៌មាន / Ask bot: {settings.telegram_bot_url}")
+    return "\n".join([headline_km, *km_rows]), "\n".join([headline_en, *en_rows]), "\n".join(lines)
+
+
+def early_warning_areas_sent_today(db) -> set:
+    today = datetime.now(KH_TZ).date()
+    sent = (db.query(Alert).filter(Alert.kind == "early_warning", Alert.bulletin_date == today,
+                                   Alert.status == "sent").all())
+    names = set()
+    for al in sent:
+        f = al.facts or {}
+        names.update(str(n).lower() for n in (f.get("all_area_names") or [a["name"] for a in f.get("areas") or []]))
+    return names
+
+
+async def run_early_warning(db, dry_run: bool = False) -> Dict[str, Any]:
+    """Post one early warning for areas not yet warned today. Returns what happened."""
+    facts = build_early_warning_facts(db, exclude_areas=early_warning_areas_sent_today(db))
+    if facts is None:
+        return {"sent": False, "reason": "No new high-chance areas to warn about today."}
+    km, en, msg = compose_early_warning(facts)
+    if dry_run:
+        return {"sent": False, "reason": "preview", "message_text": msg, "facts": facts}
+    settings = get_settings()
+    alert = Alert(incident_id=None, kind="early_warning", bulletin_date=datetime.now(KH_TZ).date(),
+                  status="draft", summary_km=km, summary_en=en,
+                  actions_km=[SAFE_ACTIONS_KM[1], SAFE_ACTIONS_KM[2]], actions_en=[SAFE_ACTIONS_EN[1], SAFE_ACTIONS_EN[2]],
+                  message_text=msg, writer="template", validation={"passed": True, "kind": "early_warning", "auto": True},
+                  facts=facts)
+    db.add(alert)
+    try:
+        alert.telegram_message_id = await send_telegram(msg, chat_id=settings.effective_telegram_alert_chat_id)
+        alert.status, alert.sent_at, alert.error = "sent", datetime.now(timezone.utc), None
+    except Exception as exc:  # noqa: BLE001
+        alert.status, alert.error = "failed", str(exc)[:500]
+    from app.services.audit import log_event
+
+    log_event(db, None, "early_warning_sent" if alert.status == "sent" else "early_warning_failed",
+              detail=", ".join(a["name"] for a in facts["areas"]))
+    db.commit()
+    return {"sent": alert.status == "sent", "alert_id": alert.id, "error": alert.error,
+            "areas": [a["name"] for a in facts["areas"]], "message_text": msg}

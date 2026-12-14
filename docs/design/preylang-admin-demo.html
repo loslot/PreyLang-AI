@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PreyLang-AI admin demo</title>
+<meta name="claude:search" content="Clickable demo of the PreyLang-AI admin dashboard for tracking wildfires in Cambodia's protected areas. Move between Overview, Incidents, Alerts, Reports, Teams, Areas, Users and System pages, filter incidents, draft Telegram alerts and manage ranger teams. Forest-green light and dark themes with a fire map, charts and data tables, similar to a mission-control admin panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Kantumruy+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7FAF8,#121D18);--card:light-dark(#FFFFFF,#1C2B24);--pri:light-dark(#17603C,#3DBB7E);--sec:light-dark(#115E59,#2DD4BF);--ink:light-dark(#17241E,#E8F0EC);--mut:light-dark(#5A6B62,#9DB2A7);--line:light-dark(#DCE7E0,#2B3F35);--soft:light-dark(#E8F2EC,#213A2D);--soft2:light-dark(#E3F1EF,#1D3A37);--on:light-dark(#FFFFFF,#0E1A14);--low:light-dark(#B7791F,#F6C744);--med:light-dark(#C2410C,#FB923C);--high:light-dark(#DC2626,#F87171);--fire:light-dark(#EA580C,#FB923C);--warn:light-dark(#FDF1E7,#3A2A1C);--bad:light-dark(#B91C1C,#F87171);--sh:0 1px 2px rgb(16 40 28/.06),0 10px 28px -18px rgb(16 40 28/.35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Kantumruy Pro",system-ui,sans-serif;overflow-x:clip}
+:lang(km),[lang=km]{font-family:"Kantumruy Pro",Inter,sans-serif;line-height:1.7}
+.num,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
+.scroll{overflow-x:auto}
+svg.lucide{width:18px;height:18px;stroke-width:1.9;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:flex;min-height:100dvh}
+.side{width:236px;flex:none;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100dvh}
+.brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px;text-decoration:none;color:var(--ink)}
+.logo{width:32px;height:32px;border-radius:10px;background:var(--pri);color:var(--on);display:grid;place-items:center}
+.nav{list-style:none;margin:0;padding:12px 10px;display:flex;flex-direction:column;gap:2px;flex:1}
+.nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:500;position:relative;transition:background .15s,color .15s}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a[aria-current]{background:var(--soft);color:var(--pri);font-weight:600}
+.nav a[aria-current]::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--pri)}
+.nav .cnt{margin-left:auto;font-size:12px;background:var(--pri);color:var(--on);border-radius:99px;padding:1px 8px}
+.me{border-top:1px solid var(--line);padding:14px;display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;flex:none}
+.me small{display:block;color:var(--mut);font-size:12px}
+.iconbtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.iconbtn:hover{background:var(--soft)}
+.main{flex:1;display:flex;flex-direction:column}
+.top{height:64px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);position:sticky;top:0;z-index:20}
+.crumb{color:var(--mut);font-size:14px}.crumb b{color:var(--ink);font-weight:600}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--pri);background:var(--soft);padding:4px 10px;border-radius:99px;font-weight:500}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--pri);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.sp{flex:1}
+.tog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);cursor:pointer;user-select:none}
+.sw{width:36px;height:20px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog[aria-checked=true] .sw{background:var(--pri)}.tog[aria-checked=true] .sw::after{transform:translateX(16px)}
+.lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lang button{border:0;background:none;padding:0 12px;height:38px;cursor:pointer;font-weight:600;font-size:13px}
+.lang button[aria-pressed=true]{background:var(--pri);color:var(--on)}
+#view{padding:24px;max-width:1440px;width:100%;margin:0 auto}
+.tabs{display:none}
+@media(max-width:900px){.side{display:none}.tabs{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:30;overflow-x:auto}.tabs a{flex:1 0 72px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font-size:11px;color:var(--mut);text-decoration:none}.tabs a[aria-current]{color:var(--pri);font-weight:600}#view{padding:16px 14px 90px}.top{padding:0 14px}.hide-s{display:none}}
+</style>
+
+<div class="app">
+<nav class="side" aria-label="Admin menu">
+  <a class="brand" href="#overview"><span class="logo"><i data-lucide="trees"></i></span>PreyLang-AI</a>
+  <ul class="nav" id="nav"></ul>
+  <div class="me"><span class="av" style="background:#17603C">A</span><div style="flex:1"><b>Admin</b><small>admin@preylang.local</small></div><button class="iconbtn" title="Log out" data-act="logout"><i data-lucide="log-out"></i></button></div>
+</nav>
+<div class="main">
+  <header class="top">
+    <span class="crumb hide-s">PreyLang-AI / <b id="crumb">Overview</b></span>
+    <span class="live"><i></i><span class="hide-s">Live · </span>NASA FIRMS</span>
+    <span class="sp"></span>
+    <span class="tog hide-s" role="switch" aria-checked="false" tabindex="0" id="calm">Reduce motion <span class="sw"></span></span>
+    <button class="iconbtn" id="theme" title="Light / dark"><i data-lucide="moon"></i></button>
+    <div class="lang"><button data-lang="km" aria-pressed="false" lang="km">ខ្មែរ</button><button data-lang="en" aria-pressed="true">EN</button></div>
+  </header>
+  <main id="view"></main>
+</div>
+</div>
+<nav class="tabs" id="tabs" aria-label="Admin menu"></nav>
+
+<style>
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:20px}
+.ph .ic{width:52px;height:52px;border-radius:14px;background:var(--pri);color:var(--on);display:grid;place-items:center;box-shadow:0 8px 20px -10px var(--pri)}
+.ph .ic svg{width:24px;height:24px}
+.ph h1{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.01em}
+.ph p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.ph .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
+.pad{padding:20px}
+.ch{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.ch h2,.h2{margin:0;font-size:16px;font-weight:600}
+.ch .bx{width:32px;height:32px;border-radius:9px;background:var(--soft);color:var(--pri);display:grid;place-items:center}
+.ch .r{margin-left:auto;color:var(--mut);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;color:var(--ink);transition:transform .1s,background .15s}
+.btn:hover{background:var(--soft)}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--on)}.btn.pri:hover{filter:brightness(1.08)}
+.btn.out{color:var(--pri);border-color:color-mix(in srgb,var(--pri) 45%,var(--line))}
+.btn.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+@media(max-width:600px){.g4{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:14px}.kpi .v{font-size:26px}.kpi .wm{display:none}.ph h1{font-size:24px}.ph .ic{width:44px;height:44px}}
+.kpi{padding:18px 20px;position:relative;overflow:hidden}
+.kpi .l{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:34px;font-weight:700;line-height:1.15;margin-top:4px}
+.kpi .s{font-size:12px;color:var(--mut)}
+.kpi .wm{position:absolute;right:14px;top:50%;transform:translateY(-50%);opacity:.12;color:var(--pri)}.kpi .wm svg{width:56px;height:56px;stroke-width:1.4}
+.kpi.hot .v{color:var(--fire)}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap;border:1px solid transparent}
+.chip svg{width:13px;height:13px}
+.c-new{background:var(--soft);color:var(--pri)}
+.c-team{background:var(--soft2);color:var(--sec)}
+.c-sent{background:light-dark(#EEF2FF,#262B4A);color:light-dark(#4338CA,#A5B4FC)}
+.c-rev{background:light-dark(#FEF6E4,#3A311C);color:var(--low)}
+.c-closed{background:light-dark(#EEF1EF,#26302B);color:var(--mut)}
+.c-none{border-color:var(--line);color:var(--mut)}
+.r-MEDIUM{background:light-dark(#FFF1E6,#3B2A1C);color:var(--med)}
+.r-LOW{background:light-dark(#FEF7E0,#3A331C);color:var(--low)}
+.r-HIGH{background:light-dark(#FEE7E7,#3E2222);color:var(--high)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.inp{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-size:15px;width:100%}
+.inp:focus{outline:2px solid color-mix(in srgb,var(--pri) 40%,transparent);border-color:var(--pri)}
+.iw{position:relative}.iw svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}.iw .inp{padding-left:40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar>*{flex:1 1 170px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:12px 16px;background:color-mix(in srgb,var(--soft) 55%,var(--card));border-bottom:1px solid var(--line);white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+.t tr:last-child td{border-bottom:0}
+.t tbody tr{transition:background .12s}.t tbody tr:hover{background:color-mix(in srgb,var(--soft) 50%,transparent)}
+.t tr.click{cursor:pointer}
+.t .sub{display:block;font-size:12px;color:var(--mut)}
+.place{display:flex;align-items:center;gap:6px}.place svg{width:15px;height:15px;color:var(--pri)}
+.foot{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);flex-wrap:wrap}
+.pg{margin-left:auto;display:flex;gap:4px}
+.pg button{min-width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px}
+.pg button[aria-current]{background:var(--pri);color:var(--on);border-color:var(--pri)}
+.pg button:disabled{opacity:.4;cursor:default}
+.empty{text-align:center;padding:48px 20px;color:var(--mut)}
+.empty .bx{width:64px;height:64px;margin:0 auto 12px;border-radius:18px;background:var(--soft);color:var(--pri);display:grid;place-items:center}.empty .bx svg{width:30px;height:30px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--card);gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--mut);display:inline-flex;gap:6px;align-items:center}
+.seg button[aria-pressed=true]{background:var(--pri);color:var(--on)}
+.seg .n{font-size:11px;background:color-mix(in srgb,currentColor 18%,transparent);border-radius:99px;padding:0 6px}
+.sample{font-size:12px;color:var(--mut);margin:-8px 0 16px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;display:flex;gap:8px;align-items:center;transition:.25s;z-index:99;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.fade{animation:fade .35s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+</style>
+<div id="toast"></div>
+
+<style>
+.ov{display:grid;grid-template-columns:300px minmax(0,1fr) 290px;gap:16px;margin-top:16px}
+@media(max-width:1200px){.ov{grid-template-columns:minmax(0,1fr) 300px}.ov .mapc{grid-column:1/-1;order:-1}}
+@media(max-width:700px){.ov{grid-template-columns:minmax(0,1fr)}}
+.ghf li{list-style:none;display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.ghf li:hover{background:var(--soft)}
+.ghf .rk{width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--pri);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.ghf ul{margin:0;padding:0;max-height:430px;overflow:auto}
+.mapc{position:relative;overflow:hidden;min-height:440px;background:light-dark(#DDEBF0,#0E1A1F)}
+.mapc svg{display:block;width:100%;height:100%;position:absolute;inset:0}
+.mapbadge{position:absolute;left:14px;top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;box-shadow:var(--sh)}
+.mapbadge b{display:block;font-size:13px}
+.legend{position:absolute;right:14px;bottom:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;display:flex;gap:12px;box-shadow:var(--sh)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.fdot{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{opacity:.45}}
+.feed{margin:0;padding:8px 16px 16px;list-style:none}
+.feed li{position:relative;padding:10px 0 10px 18px;border-left:2px solid var(--line);margin-left:4px;font-size:13px}
+.feed li::before{content:"";position:absolute;left:-6px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--sec)}
+.feed li b{display:block;font-weight:600}
+.feed li span{color:var(--mut);font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.river{display:flex;align-items:flex-end;gap:10px;padding:14px 20px}
+.river .day{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;border:0;background:none;padding:4px;border-radius:10px}
+.river .day:hover{background:var(--soft)}
+.river .rb{width:100%;max-width:64px;border-radius:6px;background:color-mix(in srgb,var(--pri) 25%,var(--line));transition:background .2s}
+.river .day[aria-pressed=true] .rb{background:var(--pri)}
+.river .day[aria-pressed=true] .dl{color:var(--ink);font-weight:600}
+.river .dl{font-size:12px;color:var(--mut)}
+.river .dn{font-size:12px;font-weight:600}
+.hb{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.hb .tr{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.hb .tr i{display:block;height:100%;border-radius:99px;background:var(--sec)}
+.hb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .num{text-align:right}
+.vbars{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:10px}
+.vbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:11px;color:var(--mut)}
+.vbars i{width:100%;border-radius:6px 6px 2px 2px;background:var(--pri)}
+.vbars div:last-child i{background:var(--fire)}
+.sec-t{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:36px 0 16px}
+.sec-t h2{margin:0;font-size:26px;letter-spacing:-.01em}
+.sec-t p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.lc text{font-size:11px;fill:var(--mut);font-family:"JetBrains Mono",monospace}
+.pa{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px}
+.pa div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--soft) 35%,var(--card))}
+.pa b{display:block;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa .n{font-size:24px;font-weight:700;color:var(--pri);line-height:1.2}
+.pa small{color:var(--mut);font-size:11px}
+</style>
+
+<style>
+.drawer{position:fixed;inset:0;z-index:50;display:none}
+.drawer.on{display:block}
+.drawer .bk{position:absolute;inset:0;background:rgb(10 20 15/.4);animation:fade .2s}
+.drawer .pn{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:var(--card);border-left:1px solid var(--line);overflow:auto;animation:slide .28s cubic-bezier(.22,1,.36,1)}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:flex;gap:12px;padding:10px 0;position:relative}
+.steps li .d{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;background:var(--card)}
+.steps li.done .d{background:var(--pri);border-color:var(--pri);color:var(--on)}
+.steps li.cur .d{border-color:var(--pri);color:var(--pri)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:13px;top:40px;bottom:-8px;width:2px;background:var(--line)}
+.steps li.done:not(:last-child)::after{background:var(--pri)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:500}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.stepper span{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 4px;font-size:13px}
+.stepper b{width:22px;height:22px;border-radius:50%;background:var(--pri);color:var(--on);display:grid;place-items:center;font-size:12px}
+.stepper i{width:20px;height:1px;background:var(--line)}
+.envc{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px}
+.envc .bx{width:34px;height:34px;border-radius:9px;background:var(--soft);display:grid;place-items:center;flex:none;color:var(--mut)}
+.envc code{font-size:12px;font-family:"JetBrains Mono",monospace}
+.envc .st{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--med);margin-top:2px}.envc .st svg{width:14px;height:14px}
+.envc .st.ok{color:var(--pri)}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 16px;border-radius:12px;background:var(--warn);border:1px solid color-mix(in srgb,var(--med) 30%,transparent);font-size:13px;margin:16px 0}
+.banner svg{color:var(--med)}
+.msg{border:1px solid var(--line);border-left:3px solid var(--pri);border-radius:12px;padding:14px}
+.msg .bub{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:13px;margin-top:10px;white-space:pre-line;max-height:200px;overflow:auto}
+.statc{border-radius:16px;padding:18px 20px;border:1px solid var(--line);display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+.statc .bx{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--card)}
+.statc .v{font-size:26px;font-weight:700;line-height:1.1}
+.statc .l{font-size:13px}
+.statc .wm{position:absolute;right:12px;opacity:.18}.statc .wm svg{width:54px;height:54px;stroke-width:1.3}
+.s-g{background:var(--soft);color:var(--pri)}.s-t{background:var(--soft2);color:var(--sec)}
+.s-r{background:light-dark(#FDECEC,#3A2323);color:var(--bad)}.s-a{background:light-dark(#FEF5E3,#3A311C);color:var(--low)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:28px;width:112px}
+.spark i{flex:1;background:var(--sec);border-radius:3px 3px 1px 1px;min-height:2px;opacity:.85}
+.spark i.z{background:var(--line);opacity:1}
+.health{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.health div{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}
+.health small{color:var(--mut);font-size:12px;display:block}
+.health b{display:flex;align-items:center;gap:8px;font-family:"JetBrains Mono",monospace;font-size:14px;font-weight:500;margin-top:4px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.d-ok{background:var(--pri)}.d-warn{background:var(--med)}.d-info{background:var(--sec)}
+.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.imp button{display:flex;align-items:center;gap:12px;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;transition:border-color .15s,transform .1s}
+.imp button:hover{border-color:var(--pri)}.imp button:active{transform:scale(.98)}
+.imp .bx{width:40px;height:40px;border-radius:11px;background:var(--soft);color:var(--pri);display:grid;place-items:center;flex:none}
+.imp small{display:block;color:var(--mut);font-size:12px}
+</style>
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+/* ---------- data (sample, from the 12–13 Dec 2026 screenshots) ---------- */
+const L = {
+  overview:["Overview","ទិដ្ឋភាពទូទៅ","layout-grid","Today's fires, where to go first and what changed"],
+  incidents:["Incidents","ករណីភ្លើង","flame","Every fire cluster, ranked for action"],
+  alerts:["Alerts","ការប្រកាស","send","Draft, approve and send Telegram broadcasts"],
+  reports:["Reports","របាយការណ៍","clipboard-check","Field reports from rangers via their Telegram link"],
+  teams:["Teams","ក្រុម","users","Manage ranger teams and their contact details"],
+  areas:["Areas","តំបន់","trees","Protected areas · last 7 days to Saturday 12 December 2026"],
+  users:["Users","អ្នកប្រើ","user-cog","Manage users and their access rights"],
+  system:["System","ប្រព័ន្ធ","server","Health, NASA imports and model status"],
+};
+const ORDER = Object.keys(L);
+const S = {lang:"en", page:"overview", day:6, inc:{p:1,st:"",rk:"",ar:"",q:""}, rep:"review", bc:"all", showAll:false, uq:"", ur:"", us:""};
+const tr = k => S.lang==="km" ? L[k][1] : L[k][0];
+
+let seed = 7; const rnd = () => (seed = (seed*16807)%2147483647)/2147483647;
+const DAYS = [["Sun 6",99],["Mon 7",71],["Tue 8",39],["Wed 9",41],["Thu 10",84],["Fri 11",176],["Sat 12",179]];
+const PLACES = [["Koun Mom","Lomphat Wildlife Sanctuary"],["Kaoh Nheaek","Srepok Wildlife Sanctuary"],["Kaoh Nheaek","Srepok Wildlife Sanctuary"],["Lumphat","Lomphat Wildlife Sanctuary"],["Choam Ksant","Chheb Wildlife Sanctuary"],["Ou Ya Dav","Ou Ya Dav National Park"],["Sesan","Outside protected areas"],["Sambour","Prey Lang Wildlife Sanctuary"],["Kuleaen","Kulen Promtep Wildlife Sanctuary"],["Chhaeb","Chheb Wildlife Sanctuary"],["Tbaeng Mean Chey","Beng Per Wildlife Sanctuary"]];
+const TIMES = ["13:58","13:16","12:20","13:58","02:31","01:45"];
+const STATUSES = [["new","New","c-new"],["team","Team assigned","c-team"],["sent","Alert sent","c-sent"],["rev","Reviewing","c-rev"],["closed","Closed","c-closed"]];
+const INC = Array.from({length:179},(_, i) => {
+  const [place, pa] = i < 10 ? [PLACES[[0,1,1,3,4,5,3,1,1,1][i]]][0] : PLACES[Math.floor(rnd()*PLACES.length)];
+  const pr = i < 10 ? [44,44,43,42,41,40,40,40,40,39][i] : Math.max(6, Math.round(39 - i*0.18 - rnd()*4));
+  const r = rnd();
+  const st = i < 10 ? "new" : r < .78 ? "new" : r < .86 ? "team" : r < .91 ? "sent" : r < .95 ? "rev" : "closed";
+  return {id:i+1, place, pa, pr, lvl: pr>=35?"MEDIUM":"LOW", time: i<10?["13:58","13:58","13:16","13:16","13:58","12:20","13:58","13:16","13:16","13:58"][i]:TIMES[Math.floor(rnd()*TIMES.length)], st, det: 1+Math.floor(rnd()*12), frp: (5+rnd()*60).toFixed(1), team: st==="new"?null:"Shoulder"};
+});
+const PA = [
+ ["Srepok Wildlife Sanctuary","Wildlife Sanctuary · Mondul Kiri",29,111,[8,7,3,6,22,36,29]],
+ ["Lomphat Wildlife Sanctuary","Wildlife Sanctuary · Ratanak Kiri, Mondul Kiri",22,104,[7,6,4,8,18,39,22]],
+ ["Kulen Promtep Wildlife Sanctuary","Wildlife Sanctuary · Siem Reap, Preah Vihear",18,54,[5,4,2,1,6,18,18]],
+ ["Chheb Wildlife Sanctuary","Wildlife Sanctuary · Preah Vihear, Stung Treng",6,21,[2,3,0,0,0,10,6]],
+ ["Ou Ya Dav National Park","National Park · Ratanak Kiri",5,15,[0,0,0,1,3,6,5]],
+ ["Beng Per Wildlife Sanctuary","Wildlife Sanctuary · Kampong Thom",3,5,[0,0,2,0,0,0,3]],
+ ["Prey Lang Wildlife Sanctuary","Wildlife Sanctuary · Stung Treng, Kampong Thom, Kratie, Preah Vihear",2,6,[0,0,2,0,0,2,2]],
+ ["Phnom Namlear Wildlife Sanctuary","Wildlife Sanctuary · Mondul Kiri",1,5,[1,1,0,1,1,0,1]],
+ ["Preah Rokar Wildlife Sanctuary","Wildlife Sanctuary · Preah Vihear",1,3,[0,0,1,0,1,0,1]],
+ ["Protected Landscape Banteay Chmar","Protected Landscape · Banteay Meanchey, Oddar Meanchey",1,2,[0,0,1,0,0,0,1]],
+ ["Prasat Bakan Protected Landscape","Protected Landscape · Preah Vihear",1,1,[0,0,0,0,0,0,1]],
+ ["Phnom Samkos Wildlife Sanctuary","Wildlife Sanctuary · Koh Kong",0,6,[1,1,2,0,1,1,0]],
+ ["Phnom Aural Wildlife Sanctuary","Wildlife Sanctuary · Koh Kong, Pursat, Kampong Chhnang",0,3,[0,1,0,0,1,1,0]],
+ ["Phnom Prich Wildlife Sanctuary","Wildlife Sanctuary · Ratanak Kiri, Mondul Kiri",0,3,[0,0,0,1,2,0,0]],
+ ["Roniem Daun Sam I Wildlife Sanctuary","Wildlife Sanctuary · Battambang, Banteay Meanchey",0,3,[1,0,0,1,1,0,0]],
+ ["Roniem Daun Sam II Wildlife Sanctuary","Wildlife Sanctuary · Battambang",0,3,[1,1,0,0,1,0,0]],
+ ["Botum Sakor National Park","National Park · Koh Kong",0,2,[1,0,0,0,1,0,0]],
+ ["Keo Seima Wildlife Sanctuary","Wildlife Sanctuary · Mondul Kiri, Kratie",0,2,[0,0,0,0,1,1,0]],
+ ["Central Cardamom Mountains National Park","National Park · Koh Kong, Pursat, Kampong Speu",0,1,[0,0,0,0,1,0,0]],
+ ["Cultural Resort of Banteay Chmar Temple","Protected Landscape · Banteay Meanchey",0,1,[0,0,0,1,0,0,0]],
+ ["Stung Treng Protected Landscape","Protected Landscape · Stung Treng",0,1,[1,0,0,0,0,0,0]],
+ ["Tatai Wildlife Sanctuary","Wildlife Sanctuary · Koh Kong",0,1,[0,0,0,0,0,1,0]],
+ ["Kirirom National Park","National Park · Kampong Speu, Koh Kong",0,0,[0,0,0,0,0,0,0]],
+ ["Phnom Kulen National Park","National Park · Siem Reap",0,0,[0,0,0,0,0,0,0]],
+];
+const DIST = [["Kaoh Nheaek","Mondulkiri",381],["Lumphat","Ratanakiri",216],["Choam Ksant","Preah Vihear",104],["Sesan","Stung Treng",73],["Koun Mom","Ratanakiri",61],["Sambour","Kratie",51],["Ou Ya Dav","Ratanakiri",50],["Chhaeb","Preah Vihear",38],["Kuleaen","Preah Vihear",33],["Tbaeng Mean Chey","Preah Vihear",29]];
+const COMM = [["Nang Khi Lik","Kaoh Nheaek",118,"1032.2"],["Roya","Kaoh Nheaek",86,"975.3"],["Chey Otdam","Lumphat",78,"724.4"],["Ka Laeng","Lumphat",77,"768.5"],["Srae Huy","Kaoh Nheaek",74,"652.1"],["Sdau","Sesan",63,"330.8"],["Seda","Lumphat",61,"502.0"],["A Buon Leu","Kaoh Nheaek",53,"444.8"],["Serei Mongkol","Koun Mom",42,"411.2"],["Roluos Mean Chey","Sambour",36,"293.3"]];
+const TOPPA = [["Lomphat Wildlife Sanctuary",277,2717],["Srepok Wildlife Sanctuary",276,2651],["Kulen Promtep Wildlife Sanctuary",86,504],["Ou Ya Dav National Park",49,402],["Chheb Wildlife Sanctuary",47,324],["Phnom Namlear Wildlife Sanctuary",15,63],["Phnom Samkos Wildlife Sanctuary",14,58],["Prey Lang Wildlife Sanctuary",8,64],["Phnom Aural Wildlife Sanctuary",7,107],["Beng Per Wildlife Sanctuary",5,24]];
+const TEAMS = [{n:"Shoulder",lead:"Piseth Sen",base:"Phnom Yart Natural Heritage Site",ph:"081665424",tg:"R_I_S_K@168",on:true}];
+const USERS = [{n:"Admin",e:"admin@preylang.local",role:"Admin",last:"2026-12-12 17:06",on:true,me:true,c:"#17603C"},{n:"Loeun Vandeth",e:"vandethloeun.nu@gmail.com",role:"User",last:"2026-12-12 03:35",on:true,c:"#115E59"}];
+const DRAFTS = [{id:1,kind:"Daily bulletin",st:"draft",when:"Sun 13 Dec, 11:06 ICT",text:"🔥 ព័ត៌មានភ្លើងព្រៃប្រចាំថ្ងៃ — 2026-12-13\nកាលបរិច្ឆេទ: 2026-12-13 11:06 ICT\n\n• សរុប ២៤ ម៉ោង: 388 ចំណុច (NOAA-20: 270, NOAA-21: 118)\n• ខេត្តច្រើនបំផុត: Mondulkiri, Preah Vihear, Ratanakiri\n• ក្នុងតំបន់ការពារ: 218 ចំណុច (Srepok, Lomphat, Kulen Promtep)\n• ភ្លើងធំបំផុត: 69 MW នៅ Srae Sangkum\n\nសូមប្រុងប្រយ័ត្ន និងរាយការណ៍ភ្លើងដែលឃើញ។"}];
+const REPORTS = [{t:"Ka Laeng · Lomphat WS",by:"Shoulder",when:"11 Dec, 16:40",note:"Small ground fire near old logging road, about 2 ha. Put out with beaters; no animals hurt.",st:"Reviewed"},{t:"Nang Khi Lik · Srepok WS",by:"Shoulder",when:"10 Dec, 09:12",note:"Smoke seen from ridge; burnt area already cold on arrival. Likely farm clearing that spread.",st:"Reviewed"}];
+const IMPORTS = [[11,"2026-12-13 04:06","ok",12770,767,767,0],[10,"2026-12-13 04:06","ok",14476,928,10,918],[9,"2026-12-12 14:57","ok",14111,918,260,658],[8,"2026-12-12 03:31","ok",14538,753,6,747],[7,"2026-12-12 02:08","error",0,0,0,0],[6,"2026-12-11 13:01","ok",14298,747,0,747],[5,"2026-12-11 10:30","ok",14298,747,0,747],[4,"2026-12-11 10:29","ok",14298,747,0,747],[3,"2026-12-11 10:29","ok",14298,747,0,747],[2,"2026-12-11 10:26","ok",14298,747,0,747],[1,"2026-12-11 10:19","ok",14298,747,747,0]];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const ic = n => `<i data-lucide="${n}"></i>`;
+const fmt = n => n.toLocaleString("en-US");
+const chipSt = k => { const s = STATUSES.find(x=>x[0]===k); return `<span class="chip ${s[2]}">${s[1]}</span>`; };
+const risk = i => `<span class="chip r-${i.lvl}">${ic("triangle-alert")}${i.pr} · ${i.lvl[0]+i.lvl.slice(1).toLowerCase()}</span>`;
+const noScore = `<span class="chip c-none">${ic("ban")}No score</span>`;
+const head = (k, acts="", extra="") => `<div class="ph fade"><span class="ic">${ic(L[k][2])}</span><div><h1 ${S.lang==="km"?'lang="km"':""}>${tr(k)}</h1><p>${L[k][3]}${extra}</p></div><div class="acts">${acts}</div></div>`;
+function toast(m, icon="check-circle-2"){ const t=$("#toast"); t.innerHTML=ic(icon)+m; lucide.createIcons({nodes:[t]}); t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2400); }
+const pager = (p, pages) => { let b=[`<button data-pg="${p-1}" ${p<=1?"disabled":""} aria-label="Previous">‹</button>`]; const set=new Set([1,pages,p-1,p,p+1]); let last=0; for(let i=1;i<=pages;i++){ if(!set.has(i)) continue; if(i-last>1) b.push(`<button disabled>…</button>`); b.push(`<button data-pg="${i}" ${i===p?'aria-current="page"':""}>${i}</button>`); last=i; } b.push(`<button data-pg="${p+1}" ${p>=pages?"disabled":""} aria-label="Next">›</button>`); return `<div class="pg">${b.join("")}</div>`; };
+
+/* ---------- Cambodia map ---------- */
+const POLY=[[102.35,13.6],[102.95,14.2],[103.7,14.42],[104.8,14.43],[105.2,14.35],[105.55,14.15],[106.0,14.37],[106.5,14.55],[107.0,14.42],[107.55,14.7],[107.5,13.6],[107.6,12.5],[107.4,12.3],[106.4,11.97],[106.2,11.7],[105.85,11.3],[106.05,11.0],[105.1,10.85],[104.45,10.42],[104.1,10.55],[103.6,10.5],[103.1,10.9],[102.95,11.6],[102.55,12.18],[102.7,12.8],[102.45,13.2]];
+const W=600,H=470, px=([x,y])=>[((x-102.0)/6.0*W).toFixed(1),((14.95-y)/4.85*H).toFixed(1)];
+const inside=(x,y)=>{let c=false;for(let i=0,j=POLY.length-1;i<POLY.length;j=i++){const[a,b]=POLY[i],[d,e]=POLY[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c;}return c;};
+const CL=[[107.05,12.65,.32,.38],[106.95,13.6,.3,.25],[105.0,13.95,.35,.18],[106.0,13.65,.3,.2],[106.25,12.75,.25,.25],[105.45,13.2,.3,.25],[104.2,13.75,.3,.15]];
+const FIRES=[]; while(FIRES.length<220){const c=CL[FIRES.length<90?(FIRES.length%2):Math.floor(rnd()*CL.length)];const x=c[0]+(rnd()-.5)*2*c[2],y=c[1]+(rnd()-.5)*2*c[3];if(inside(x,y))FIRES.push([x,y,rnd()]);}
+function mapSvg(n){
+  const d="M"+POLY.map(p=>px(p).join(",")).join("L")+"Z";
+  const lab=[["Ratanakiri",107.0,13.95],["Mondulkiri",106.75,12.15],["Preah Vihear",104.85,14.12],["Stung Treng",106.0,13.35],["Kratie",106.05,12.4],["Siem Reap",103.85,13.25],["Battambang",103.0,12.95],["Kampong Thom",104.9,12.75],["Koh Kong",103.25,11.35]];
+  const ctry=[["THAILAND",102.5,14.75],["LAOS",106.2,14.8],["VIETNAM",107.3,11.1],["Gulf of Thailand",102.9,10.55]];
+  const grid=[...Array(7)].map((_,i)=>`<line x1="${i*100}" y1="0" x2="${i*100}" y2="${H}"/>`).join("")+[...Array(5)].map((_,i)=>`<line x1="0" y1="${i*100+20}" x2="${W}" y2="${i*100+20}"/>`).join("");
+  const dots=FIRES.slice(0,n).map(([x,y,r],i)=>{const[a,b]=px([x,y]);const col=r>.93?"var(--high)":r>.55?"var(--fire)":"var(--low)";return `<circle class="fdot" cx="${a}" cy="${b}" r="${r>.93?5:3.6}" fill="${col}" stroke="var(--card)" stroke-width="1" style="animation-delay:${(i%9)*.27}s"/>`;}).join("");
+  const[pp,pq]=px([104.92,11.56]);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Cambodia with ${n} fire detections">
+   <g stroke="light-dark(#C8DCE3,#16272D)" stroke-width="1">${grid}</g>
+   <path d="${d}" fill="light-dark(#EEF5EF,#1A2B22)" stroke="var(--pri)" stroke-width="1.6" stroke-linejoin="round"/>
+   <path d="${d}" fill="none" stroke="var(--pri)" stroke-width="6" opacity=".08"/>
+   ${ctry.map(([t,x,y])=>{const[a,b]=px([x,y]);return `<text x="${a}" y="${b}" font-size="11" letter-spacing="2" fill="var(--mut)" opacity=".7" text-anchor="middle">${t}</text>`}).join("")}
+   ${lab.map(([t,x,y])=>{const[a,b]=px([x,y]);return `<text x="${a}" y="${b}" font-size="11.5" font-weight="600" fill="var(--ink)" opacity=".75" text-anchor="middle" paint-order="stroke" stroke="light-dark(#EEF5EF,#1A2B22)" stroke-width="3">${t}</text>`}).join("")}
+   ${dots}
+   <circle cx="${pp}" cy="${pq}" r="4" fill="var(--sec)"/><text x="${+pp+8}" y="${+pq+4}" font-size="11.5" font-weight="600" fill="var(--sec)">Phnom Penh</text>
+  </svg>`;
+}
+
+/* ---------- pages ---------- */
+const P = {};
+P.overview = () => {
+  const [dl, dn] = DAYS[S.day], date = ["Sunday 6","Monday 7","Tuesday 8","Wednesday 9","Thursday 10","Friday 11","Saturday 12"][S.day]+" December 2026";
+  const max = Math.max(...DAYS.map(d=>d[1]));
+  const kpis = [["Fires today",dn,`for ${dl} Dec`,"flame","hot"],["High / critical",0,"model not ready","triangle-alert",""],["Waiting for a team",INC.filter(i=>i.st==="new").length,"incidents","users",""],["Reports to review",0,"from rangers","clipboard-check",""],["Last NASA update","04:06","imported 13 Dec UTC","satellite",""]];
+  const top = INC.slice(0,8);
+  const byArea = [["Outside protected areas",336],["Srepok Wildlife Sanctuary",111],["Lomphat Wildlife Sanctuary",104],["Kulen Promtep Wildlife Sanctuary",54],["Chheb Wildlife Sanctuary",21],["Ou Ya Dav National Park",15],["Prey Lang Wildlife Sanctuary",6],["Other areas",42]];
+  const sts = [["New",689],["Team assigned",0],["Alert sent",0],["Reviewing",0],["Closed",0]];
+  return head("overview",`<button class="btn out" data-act="xls">${ic("download")}Excel</button>`) + `
+  <p class="sample">Sample data from your 12–13 Dec screenshots.</p>
+  <div class="grid g4 fade">${kpis.map(([l,v,s,i,c])=>`<div class="card kpi ${c}"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s}</div><span class="wm">${ic(i)}</span></div>`).join("")}</div>
+  <div class="ov fade">
+    <section class="card ghf"><div class="ch"><span class="bx">${ic("navigation")}</span><div><h2>Go here first</h2><span style="font-size:12px;color:var(--mut)">Model not ready — newest fires shown by priority</span></div></div>
+      <ul>${top.map((i,n)=>`<li data-inc="${i.id}"><span class="rk">${n+1}</span><div style="flex:1"><b style="font-weight:500;font-size:14px;display:block;line-height:1.35">${i.pa}</b><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--mut)">${risk(i)}<span class="num">${i.time} · ${i.det} det.</span></span></div></li>`).join("")}</ul></section>
+    <section class="card mapc"><div id="map">${mapSvg(Math.round(dn/max*220))}</div>
+      <div class="mapbadge"><span style="color:var(--mut);font-size:11px">${date.toUpperCase()}</span><b>${dn} fires</b></div>
+      <div class="legend"><span><i style="background:var(--low)"></i>Low</span><span><i style="background:var(--fire)"></i>Medium</span><span><i style="background:var(--high)"></i>High</span></div></section>
+    <section class="card"><div class="ch"><span class="bx">${ic("activity")}</span><h2>Live activity</h2></div>
+      <ul class="feed">${[["NASA data imported","NASA FIRMS NOAA-21 VIIRS 7-day","1 min ago"],["NASA data imported","NASA FIRMS NOAA-20 VIIRS 7-day","2 min ago"],["Team created","Shoulder · by Admin","12 h ago"],["NASA data imported","NASA FIRMS NOAA-20 VIIRS 7-day","13 h ago"],["User signed in","Loeun Vandeth","1 day ago"]].map(([a,b,c])=>`<li><b>${a}</b><span>${b}</span><span class="num">${c}</span></li>`).join("")}</ul></section>
+  </div>
+  <section class="card fade" style="margin-top:16px"><div class="ch"><button class="iconbtn" data-act="play" title="Play the week">${ic("play")}</button><h2>Time river</h2><span class="r">Pick a day to see it on the map</span></div>
+    <div class="river">${DAYS.map(([d,n],i)=>`<button class="day" data-day="${i}" aria-pressed="${i===S.day}"><span class="dn num">${n}</span><span class="rb" style="height:${8+n/max*56}px"></span><span class="dl">${d}</span></button>`).join("")}</div></section>
+  <div class="grid fade" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:16px">
+    <section class="card pad"><div style="display:flex"><h2 class="h2">Fires per day</h2><span style="margin-left:auto;color:var(--mut);font-size:12px">last 7 days</span></div><p style="margin:2px 0 0;font-size:12px;color:var(--mut)">Sat 12 Dec · 179 fires · 388 detections</p>
+      <div class="vbars">${DAYS.map(([d,n])=>`<div><span class="num" style="color:var(--ink)">${n}</span><i style="height:${n/max*100}%"></i>${d.split(" ")[0]}</div>`).join("")}</div></section>
+    <section class="card pad"><div style="display:flex;margin-bottom:8px"><h2 class="h2">Fires by protected area</h2><span style="margin-left:auto;color:var(--mut);font-size:12px">last 7 days</span></div>
+      ${byArea.map(([a,n])=>`<div class="hb"><span class="nm" title="${a}">${a}</span><span class="tr"><i style="width:${n/336*100}%"></i></span><span class="num">${n}</span></div>`).join("")}</section>
+    <section class="card pad"><div style="display:flex;margin-bottom:8px"><h2 class="h2">Incidents by status</h2><span style="margin-left:auto;color:var(--mut);font-size:12px">last 7 days</span></div>
+      ${sts.map(([a,n])=>`<div class="hb"><span class="nm">${a}</span><span class="tr"><i style="width:${n/689*100}%;background:var(--pri)"></i></span><span class="num">${n}</span></div>`).join("")}</section>
+  </div>
+  <div class="sec-t"><div><h2>Cambodia fire analytics</h2><p>NOAA-20 & NOAA-21 detections · Sources: NASA FIRMS, ODC, geoBoundaries</p></div><span class="sp"></span><span style="font-size:12px;color:var(--mut)">Last update: Sun 13 Dec, 11:06 ICT</span><button class="btn out" data-act="xls">${ic("download")}Excel</button></div>
+  <section class="card pad fade"><div class="bar">
+    <label class="field">From<input class="inp" type="date" value="2026-12-07"></label><label class="field">To<input class="inp" type="date" value="2026-12-13"></label>
+    ${["Province:All provinces,Mondulkiri,Ratanakiri,Preah Vihear,Stung Treng,Kratie","District:All districts,Kaoh Nheaek,Lumphat,Choam Ksant","Commune:All communes,Nang Khi Lik,Roya,Chey Otdam","Satellite:All satellites,NOAA-20,NOAA-21"].map(s=>{const[l,o]=s.split(":");return `<label class="field">${l}<select class="inp">${o.split(",").map(x=>`<option>${x}</option>`).join("")}</select></label>`}).join("")}
+  </div><div style="display:flex;align-items:center;margin-top:12px;font-size:14px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox"> Protected areas only</label><button class="btn sm" style="margin-left:auto">${ic("rotate-ccw")}Reset</button></div></section>
+  <div class="grid g4 fade" style="margin-top:16px">${[["Total detections","1,337","Total fire power: 10,689 MW"],["Districts affected","78",""],["Communes affected","160",""],["In protected areas","813","61% of all detections"]].map(([l,v,s])=>`<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s num">${s}</div></div>`).join("")}</div>
+  <div class="grid fade" style="grid-template-columns:minmax(0,2fr) minmax(min(100%,280px),1fr);margin-top:16px">
+    <section class="card pad"><div style="display:flex;flex-wrap:wrap;gap:12px"><h2 class="h2">Detections over time</h2><span style="margin-left:auto;font-size:12px;display:flex;gap:14px"><span><i class="dot" style="display:inline-block;background:var(--sec);margin-right:5px"></i>NOAA-20</span><span><i class="dot" style="display:inline-block;background:var(--fire);margin-right:5px"></i>NOAA-21</span></span></div>
+      <svg id="lc" class="lc" style="width:100%;height:240px;display:block;margin-top:8px"></svg></section>
+    <section class="card pad"><h2 class="h2">By satellite</h2>
+      <div style="display:grid;place-items:center;margin:14px 0"><svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--fire)" stroke-width="14"/><circle cx="60" cy="60" r="48" fill="none" stroke="var(--sec)" stroke-width="14" stroke-dasharray="${.54*301.6} 301.6" transform="rotate(-90 60 60)"/><text x="60" y="60" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)" font-family="JetBrains Mono">1,337</text><text x="60" y="76" text-anchor="middle" font-size="9" fill="var(--mut)">VIIRS</text></svg></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${[["NOAA-20","721","54%","var(--sec)"],["NOAA-21","616","46%","var(--fire)"]].map(([a,b,c,d])=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px"><span style="font-size:12px;display:flex;align-items:center;gap:6px"><i class="dot" style="background:${d}"></i>${a}</span><b class="num" style="font-size:18px">${b}</b> <small style="color:var(--mut)">(${c})</small></div>`).join("")}</div></section>
+  </div>
+  <div class="grid g2 fade" style="margin-top:16px">
+    <section class="card pad"><h2 class="h2" style="margin-bottom:10px">Top 10 districts</h2>${DIST.map(([d,p,n],i)=>`<div style="padding:7px 0"><div style="display:flex;font-size:14px"><span><span class="num" style="color:var(--mut)">${i+1}</span> ${d} <small style="color:var(--mut)">(${p})</small></span><b class="num" style="margin-left:auto;font-weight:500">${n}</b></div><div style="height:6px;border-radius:99px;background:var(--soft);margin-top:5px"><div style="height:100%;width:${n/381*100}%;border-radius:99px;background:var(--pri)"></div></div></div>`).join("")}</section>
+    <section class="card"><div class="ch"><h2>Top 10 communes</h2></div><div class="scroll"><table class="t"><thead><tr><th>Commune</th><th>District</th><th style="text-align:right">Detections</th><th style="text-align:right">FRP (MW)</th></tr></thead><tbody>${COMM.map(([c,d,n,f])=>`<tr><td>${c}</td><td style="color:var(--sec)">${d}</td><td class="num" style="text-align:right">${n}</td><td class="num" style="text-align:right">${f}</td></tr>`).join("")}</tbody></table></div></section>
+  </div>
+  <section class="card pad fade" style="margin-top:16px"><h2 class="h2" style="margin-bottom:12px">Top protected areas</h2><div class="pa">${TOPPA.map(([n,d,m])=>`<div><b title="${n}">${n}</b><span class="n num">${d}</span><br><small class="num">${fmt(m)} MW</small></div>`).join("")}</div></section>`;
+};
+function drawLine(){
+  const svg=$("#lc"); if(!svg) return; const w=svg.clientWidth, h=240, l=36, b=24, t=10;
+  const xs=["12-07","12-08","12-09","12-10","12-11","12-12","12-13"], a=[62,18,6,45,282,270,10], c=[48,22,30,112,168,100,13], mx=282;
+  const X=i=>l+i*(w-l-10)/6, Y=v=>t+(h-t-b)*(1-v/mx);
+  const path=(arr)=>arr.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  svg.innerHTML=[0,141,282].map(v=>`<line x1="${l}" x2="${w-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join("")
+   +xs.map((x,i)=>`<text x="${X(i)}" y="${h-6}" text-anchor="middle">${x}</text>`).join("")
+   +`<path d="${path(a)} L${X(6)},${Y(0)} L${X(0)},${Y(0)}Z" fill="var(--sec)" opacity=".08"/>`
+   +[[a,"var(--sec)"],[c,"var(--fire)"]].map(([arr,col])=>`<path d="${path(arr)}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`+arr.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="var(--card)" stroke="${col}" stroke-width="2"><title>${xs[i]}: ${v}</title></circle>`).join("")).join("");
+}
+
+P.incidents = () => {
+  const f=S.inc, q=f.q.toLowerCase();
+  const rows=INC.filter(i=>(!f.st||i.st===f.st)&&(!f.rk||i.lvl===f.rk)&&(!f.ar||i.pa===f.ar)&&(!q||(i.place+" "+i.pa).toLowerCase().includes(q)));
+  const pages=Math.max(1,Math.ceil(rows.length/10)); f.p=Math.min(f.p,pages);
+  const pageRows=rows.slice((f.p-1)*10,f.p*10);
+  const areas=[...new Set(INC.map(i=>i.pa))].sort();
+  return head("incidents",`<button class="btn out" data-act="xls">${ic("download")}Download Excel</button>`,` · <span class="chip c-new">Viewing: Sat 12 Dec</span>`) + `
+  <section class="card pad fade" style="margin-bottom:16px"><div class="bar">
+    <select class="inp"><option>Sat 12 Dec • 179</option><option>Fri 11 Dec • 176</option><option>Thu 10 Dec • 84</option></select>
+    <select class="inp" data-f="st"><option value="">All statuses</option>${STATUSES.map(s=>`<option value="${s[0]}" ${f.st===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select>
+    <select class="inp" data-f="rk"><option value="">All risk levels</option>${["MEDIUM","LOW"].map(r=>`<option value="${r}" ${f.rk===r?"selected":""}>${r[0]+r.slice(1).toLowerCase()}</option>`).join("")}</select>
+    <select class="inp" data-f="ar"><option value="">All areas</option>${areas.map(a=>`<option ${f.ar===a?"selected":""}>${a}</option>`).join("")}</select>
+    <div class="iw" style="flex:2 1 220px">${ic("search")}<input class="inp" data-f="q" id="iq" placeholder="Search sanctuary or location" value="${f.q}"></div>
+  </div></section>
+  <section class="card fade"><div class="scroll"><table class="t"><thead><tr><th>#</th><th>Place</th><th>Wildlife sanctuary</th><th>Chance of fire tomorrow</th><th>Priority</th><th>Local time</th><th>Team</th><th>Status</th><th></th></tr></thead>
+  <tbody>${pageRows.map(i=>`<tr class="click" data-inc="${i.id}"><td class="num" style="color:var(--mut)">${i.id}</td><td><span class="place">${ic("map-pin")}<b style="font-weight:500">${i.place}</b></span></td><td>${i.pa}</td><td>${noScore}</td><td>${risk(i)}</td><td class="num"><span class="place" style="color:var(--mut)">${ic("clock")}${i.time}</span></td><td>${i.team?`<span class="chip c-team">${ic("users")}${i.team}</span>`:`<span style="color:var(--mut)">—</span>`}</td><td>${chipSt(i.st)}</td><td><button class="btn sm" aria-label="Open">${ic("chevron-right")}</button></td></tr>`).join("") || `<tr><td colspan="9"><div class="empty"><div class="bx">${ic("search-x")}</div><b>No incidents match</b>Try a different filter.</div></td></tr>`}</tbody></table></div>
+  <div class="foot">Showing ${rows.length?(f.p-1)*10+1:0}–${Math.min(f.p*10,rows.length)} of ${rows.length} incidents${pager(f.p,pages)}</div></section>`;
+};
+
+const STEPS=["Assign team","Approve alert","Send Telegram","Review report","Close"];
+const stIdx={new:0,team:1,sent:3,rev:4,closed:5};
+function openInc(id){
+  const i=INC.find(x=>x.id===id), k=stIdx[i.st];
+  const nextBtn = k===0?`<select class="inp" id="tsel" style="margin-bottom:10px">${TEAMS.map(t=>`<option>${t.n}</option>`).join("")}</select><button class="btn pri" data-adv="${id}" style="width:100%">${ic("user-plus")}Assign team</button>`
+    : k===1?`<button class="btn pri" data-adv="${id}" style="width:100%">${ic("check")}Approve & send alert</button>`
+    : k===3?`<button class="btn pri" data-adv="${id}" style="width:100%">${ic("clipboard-check")}Mark report reviewed</button>`
+    : k===4?`<button class="btn pri" data-adv="${id}" style="width:100%">${ic("circle-check-big")}Close incident</button>`
+    : `<button class="btn" data-reopen="${id}" style="width:100%">${ic("rotate-ccw")}Reopen</button>`;
+  $("#dr").innerHTML=`<div class="bk" data-close></div><aside class="pn" role="dialog" aria-label="Incident ${id}">
+   <div class="ch"><span class="bx" style="background:light-dark(#FFF1E6,#3B2A1C);color:var(--fire)">${ic("flame")}</span><div><h2>${i.place}</h2><span style="font-size:13px;color:var(--mut)">${i.pa}</span></div><button class="iconbtn" style="margin-left:auto" data-close aria-label="Close">${ic("x")}</button></div>
+   <div class="pad">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${risk(i)}${chipSt(i.st)}${noScore}</div>
+    <div style="border-radius:14px;overflow:hidden;border:1px solid var(--line);height:180px;position:relative;background:light-dark(#DDEBF0,#0E1A1F)">${mapSvg(Math.min(220,30+i.det*6))}</div>
+    <dl class="kv" style="margin:16px 0">${[["Incident",`#${i.id}`],["Detected",`Sat 12 Dec, ${i.time}`],["Detections",i.det],["Fire power",`${i.frp} MW`],["Satellite","NOAA-20 VIIRS"],["Team",i.team||"Not assigned"]].map(([a,b])=>`<dt>${a}</dt><dd class="${/\d/.test(b)?"num":""}">${b}</dd>`).join("")}</dl>
+    <h3 class="h2" style="margin:20px 0 8px">Workflow</h3>
+    <ol class="steps">${STEPS.map((s,n)=>`<li class="${n<k?"done":n===k?"cur":""}"><span class="d">${n<k?"✓":n+1}</span><span style="padding-top:3px;${n>k?"color:var(--mut)":""}">${s}</span></li>`).join("")}</ol>
+    <div style="margin-top:16px">${nextBtn}</div>
+   </div></aside>`;
+  $("#dr").classList.add("on"); lucide.createIcons();
+}
+
+P.alerts = () => {
+  const top=INC.slice(0,10), cnt=k=>k==="all"?DRAFTS.length:DRAFTS.filter(d=>d.st===k).length;
+  const shown=DRAFTS.filter(d=>S.bc==="all"||d.st===S.bc);
+  return head("alerts") + `
+  <section class="card pad fade" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center"><div><h2 class="h2">Telegram broadcasts & news bot</h2><div class="stepper"><span><b>1</b>Draft</span><i></i><span><b>2</b>Preview & approve</span><i></i><span><b>3</b>Send to Telegram</span></div></div><button class="btn pri" style="margin-left:auto" data-act="bulletin">${ic("newspaper")}Draft daily news bulletin</button></section>
+  <div class="grid fade" style="grid-template-columns:minmax(min(100%,260px),1fr) minmax(0,2fr);margin-top:16px">
+    <div class="grid"><div class="statc s-g"><span class="bx">${ic("users")}</span><div><div class="l">Subscribers</div><div class="v num">0</div></div><span class="wm">${ic("users")}</span></div>
+      <div class="statc s-t"><span class="bx">${ic("bot")}</span><div><div class="l">Bot</div><div style="font-weight:600">Not configured</div></div><span class="wm">${ic("bot")}</span></div></div>
+    <section class="card pad"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="bx" style="width:32px;height:32px;border-radius:9px;background:var(--soft);color:var(--pri);display:grid;place-items:center">${ic("key-round")}</span><h2 class="h2">Telegram setup</h2></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px">${[["key-round","TELEGRAM_BOT_TOKEN","Not configured"],["megaphone","TELEGRAM_CHANNEL_ID","Not configured"],["users","TELEGRAM_ALERT_CHAT_ID","Using default channel"],["webhook","TELEGRAM_WEBHOOK_SECRET","Not configured"]].map(([i,k,s])=>`<div class="envc"><span class="bx">${ic(i)}</span><div><code>${k}</code><div class="st">${ic("circle-alert")}${s}</div></div></div>`).join("")}</div></section>
+  </div>
+  <div class="banner fade">${ic("triangle-alert")}<span>Not configured — set <code class="mono">TELEGRAM_BOT_TOKEN</code>, <code class="mono">TELEGRAM_CHANNEL_ID</code> and <code class="mono">TELEGRAM_WEBHOOK_SECRET</code> in backend/.env</span></div>
+  <section class="card fade"><div class="ch"><span class="bx" style="background:light-dark(#FFF1E6,#3B2A1C);color:var(--fire)">${ic("flame")}</span><h2>Top priority fires</h2><span class="r chip c-closed">Saturday 12 December 2026</span></div>
+   <div class="scroll"><table class="t"><thead><tr><th>#</th><th>Place</th><th>Chance of fire</th><th>Priority</th><th>Time</th><th style="text-align:right">Actions</th></tr></thead><tbody>${top.map((i,n)=>`<tr><td class="num">${n+1}</td><td><span class="place">${ic("map-pin")}<span>${i.pa}<span class="sub">${i.det} detections</span></span></span></td><td>${noScore}</td><td>${risk(i)}</td><td class="num" style="color:var(--mut)">${i.time}</td><td style="text-align:right"><button class="btn sm out" data-draft="${i.id}">${ic("megaphone")}Draft alert</button></td></tr>`).join("")}</tbody></table></div></section>
+  <section class="card fade" style="margin-top:16px"><div class="ch"><span class="bx">${ic("megaphone")}</span><h2>Broadcasts & drafts</h2><span class="r chip c-closed num">${DRAFTS.length}</span></div>
+   <div class="pad"><div class="seg">${[["all","All"],["draft","Draft"],["approved","Approved"],["sent","Sent"],["failed","Failed"],["discarded","Discarded"]].map(([k,l])=>`<button data-bc="${k}" aria-pressed="${S.bc===k}">${l}<span class="n">${cnt(k)}</span></button>`).join("")}</div>
+    <div class="grid g2" style="margin-top:16px">${shown.map(d=>`<div class="msg"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${d.st==="draft"?`<span class="chip c-new">Draft</span>`:d.st==="approved"?`<span class="chip c-team">Approved</span>`:d.st==="sent"?`<span class="chip c-sent">Sent</span>`:`<span class="chip c-closed">Discarded</span>`}<span class="chip c-none">${ic("newspaper")}${d.kind}</span><span class="num" style="margin-left:auto;color:var(--mut);font-size:12px">#${d.id}</span></div>
+      <div style="font-size:12px;color:var(--mut);margin-top:6px">Written by: template · ${d.when}</div><div class="bub" lang="km">${d.text}</div>
+      ${d.st==="draft"?`<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn sm bad" data-disc="${d.id}">${ic("ban")}Discard</button><button class="btn sm pri" data-appr="${d.id}">${ic("check")}Approve</button></div>`:d.st==="approved"?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn sm pri" data-send="${d.id}">${ic("send")}Send to Telegram</button></div>`:""}</div>`).join("") || `<div class="empty"><div class="bx">${ic("inbox")}</div><b>Nothing here</b>No broadcasts with this status.</div>`}</div></div></section>
+  <div class="grid g2 fade" style="margin-top:16px"><section class="card pad"><h2 class="h2" style="display:flex;gap:8px;align-items:center">${ic("message-square")}Recent questions (no personal data)</h2><p style="color:var(--mut);font-size:13px;margin:8px 0 0">No questions logged yet</p></section>
+   <section class="card pad"><h2 class="h2" style="display:flex;gap:8px;align-items:center">${ic("message-square-warning")}Failed / fallback replies</h2><p style="color:var(--pri);font-size:13px;margin:8px 0 0;display:flex;gap:6px;align-items:center">${ic("circle-check")}No failed replies</p></section></div>`;
+};
+
+P.reports = () => {
+  const seg=`<div class="seg"><button data-rep="review" aria-pressed="${S.rep==="review"}">Reports to review<span class="n">0</span></button><button data-rep="all" aria-pressed="${S.rep==="all"}">All<span class="n">${REPORTS.length}</span></button></div>`;
+  return head("reports",seg) + (S.rep==="review"
+   ? `<section class="card fade"><div class="empty" style="padding:72px 20px"><div class="bx">${ic("clipboard-check")}</div><b>Nothing to review</b>When a ranger team sends a field report through its Telegram link, it appears here for you to check.<div style="margin-top:16px"><a class="btn out" href="#teams">${ic("users")}Manage teams</a></div></div></section>`
+   : `<p class="sample">Sample reports.</p><div class="grid g2 fade">${REPORTS.map(r=>`<section class="card pad"><div style="display:flex;gap:10px;align-items:center"><span class="place">${ic("map-pin")}<b>${r.t}</b></span><span class="chip c-team" style="margin-left:auto">${r.st}</span></div><p style="margin:10px 0;font-size:14px">${r.note}</p><div style="font-size:12px;color:var(--mut);display:flex;gap:14px"><span class="place">${ic("users")}${r.by}</span><span class="place num">${ic("clock")}${r.when}</span></div></section>`).join("")}</div>`);
+};
+
+P.teams = () => head("teams") + `
+  <section class="card fade"><div class="ch"><span class="bx" style="background:var(--pri);color:var(--on);border-radius:50%">${ic("plus")}</span><h2>Add new team</h2></div>
+  <form class="pad" id="tf"><div class="grid g2">
+    <label class="field">Team name *<div class="iw">${ic("users")}<input class="inp" name="n" required placeholder="Enter team name"></div></label>
+    <label class="field">Team lead (optional)<div class="iw">${ic("user")}<input class="inp" name="lead" placeholder="Enter team lead name"></div></label>
+    <label class="field">Base area<div class="iw">${ic("map-pin")}<select class="inp" name="base"><option value="">Select base area</option>${PA.map(p=>`<option>${p[0]}</option>`).join("")}<option>Phnom Yart Natural Heritage Site</option></select></div></label>
+    <label class="field">Phone (for manual contact)<div class="iw">${ic("phone")}<input class="inp" name="ph" inputmode="tel" placeholder="Enter phone number"></div></label>
+  </div>
+  <label class="field" style="margin-top:16px">Telegram group chat ID or @username<div class="iw">${ic("send")}<input class="inp" name="tg" placeholder="Enter Telegram group chat ID or @username"></div></label>
+  <div class="banner" style="background:var(--soft2);border-color:transparent">${ic("info")}<span>For automatic task delivery, add your bot to the Telegram group first. A phone number is for manual calls only; a personal username alone cannot receive bot messages.</span></div>
+  <button class="btn pri">${ic("send")}Add team</button></form></section>
+  <section class="card fade" style="margin-top:16px"><div class="ch"><span class="bx">${ic("users")}</span><h2>Existing teams</h2><span class="r chip c-closed">Total: ${TEAMS.length} team${TEAMS.length>1?"s":""}</span></div>
+  <div class="scroll"><table class="t"><thead><tr><th>#</th><th>Team name</th><th>Team lead</th><th>Base area</th><th>Phone</th><th>Telegram group</th><th>Status</th><th style="text-align:center">Actions</th></tr></thead><tbody>
+  ${TEAMS.map((t,i)=>`<tr style="${t.on?"":"opacity:.55"}"><td class="num">${i+1}</td><td><span class="place">${ic("users")}<b style="font-weight:600">${t.n}</b></span></td><td>${t.lead||"—"}</td><td><span class="place">${ic("map-pin")}${t.base||"—"}</span></td><td class="num"><span class="place">${ic("phone")}${t.ph||"—"}</span></td><td><span class="place" style="color:var(--sec)">${ic("send")}${t.tg||"—"}</span></td><td>${t.on?`<span class="chip c-new">Active</span>`:`<span class="chip c-closed">Paused</span>`}</td><td style="white-space:nowrap;text-align:center"><button class="btn sm out" data-act="soon">${ic("pencil")}Edit</button> <button class="btn sm" data-tog="${i}" title="${t.on?"Pause":"Activate"}">${ic("power")}</button> <button class="btn sm bad" data-del="${i}">${ic("trash-2")}Delete</button></td></tr>`).join("") || `<tr><td colspan="8"><div class="empty"><div class="bx">${ic("users")}</div><b>No teams yet</b>Add your first ranger team above.</div></td></tr>`}
+  </tbody></table></div><div class="foot">Showing 1–${TEAMS.length} of ${TEAMS.length} teams</div></section>`;
+
+P.areas = () => {
+  const rows=PA.filter(p=>S.showAll||p[3]>0), tot=PA.reduce((s,p)=>s+p[2],0), mx=Math.max(...PA.map(p=>p[3]));
+  return head("areas",`<label class="btn" style="cursor:pointer"><input type="checkbox" id="allpa" ${S.showAll?"checked":""}> Show all areas</label>`) + `
+  <div class="grid g4 fade" style="margin-bottom:16px">${[["Areas with fires today",PA.filter(p=>p[2]).length,"trees"],["Fires in areas today",tot,"flame"],["Fires in areas, 7 days",PA.reduce((s,p)=>s+p[3],0),"calendar-days"],["Busiest area","Srepok WS","crosshair"]].map(([l,v,i])=>`<div class="card kpi"><div class="l">${l}</div><div class="v num" style="${typeof v==="string"?"font-size:22px;padding-top:8px":""}">${v}</div><span class="wm">${ic(i)}</span></div>`).join("")}</div>
+  <section class="card fade"><div class="scroll"><table class="t"><thead><tr><th>Protected area</th><th style="text-align:right">Fires today</th><th style="text-align:right">7 days</th><th style="width:30%">Share of 7-day fires</th><th>Last 7 days</th></tr></thead><tbody>
+  ${rows.map(([n,s,t,d,sp])=>{const m=Math.max(...sp,1);return `<tr><td><b style="font-weight:500">${n}</b><span class="sub">${s}</span></td><td class="num" style="text-align:right;${t?"color:var(--fire);font-weight:600":"color:var(--mut)"}">${t}</td><td class="num" style="text-align:right">${d}</td><td><div style="height:8px;border-radius:99px;background:var(--soft)"><div style="height:100%;width:${d/mx*100}%;border-radius:99px;background:var(--pri)"></div></div></td><td><div class="spark" title="${sp.join(", ")}">${sp.map(v=>`<i class="${v?"":"z"}" style="height:${v?Math.max(18,v/m*100):8}%"></i>`).join("")}</div></td></tr>`}).join("")}
+  </tbody></table></div><div class="foot">${rows.length} of ${PA.length} protected areas</div></section>`;
+};
+
+P.users = () => {
+  const q=S.uq.toLowerCase(), rows=USERS.filter(u=>(!q||(u.n+u.e).toLowerCase().includes(q))&&(!S.ur||u.role===S.ur)&&(!S.us||(S.us==="on")===u.on));
+  return head("users") + `
+  <div class="grid g4 fade">${[["Total users",USERS.length,"circle-user","s-g"],["Active users",USERS.filter(u=>u.on).length,"circle-check","s-t"],["Blocked users",USERS.filter(u=>!u.on).length,"ban","s-r"],["Admins",USERS.filter(u=>u.role==="Admin").length,"crown","s-a"]].map(([l,v,i,c])=>`<div class="statc ${c}"><span class="bx">${ic(i)}</span><div><div class="l">${l}</div><div class="v num">${v}</div></div><span class="wm">${ic(i)}</span></div>`).join("")}</div>
+  <section class="card pad fade" style="margin:16px 0"><div class="bar"><div class="iw" style="flex:3 1 240px">${ic("search")}<input class="inp" id="uq" placeholder="Search by name, email…" value="${S.uq}"></div>
+   <select class="inp" id="ur"><option value="">All roles</option><option ${S.ur==="Admin"?"selected":""}>Admin</option><option ${S.ur==="User"?"selected":""}>User</option></select>
+   <select class="inp" id="us"><option value="">All status</option><option value="on" ${S.us==="on"?"selected":""}>Active</option><option value="off" ${S.us==="off"?"selected":""}>Blocked</option></select></div></section>
+  <section class="card fade"><div class="scroll"><table class="t"><thead><tr><th>#</th><th>User</th><th>Email</th><th>Role</th><th>Last login</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  ${rows.map((u,i)=>`<tr><td class="num">${i+1}</td><td><span class="place"><span class="av" style="background:${u.c};width:34px;height:34px">${u.n[0]}</span><span><b style="font-weight:600">${u.n}${u.me?" (you)":""}</b>${u.me?`<span class="sub" style="color:var(--pri)">Your account</span>`:""}</span></span></td><td>${u.e}</td><td><span class="chip ${u.role==="Admin"?"c-new":"c-team"}">${ic(u.role==="Admin"?"shield":"user")}${u.role}</span></td><td class="num" style="color:var(--mut)">${u.last}</td><td>${u.on?`<span class="chip c-new">● Active</span>`:`<span class="chip s-r">● Blocked</span>`}</td><td style="white-space:nowrap"><button class="btn sm" data-act="soon">${ic("eye")}View</button> ${u.me?"":`<button class="btn sm ${u.on?"bad":"out"}" data-blk="${USERS.indexOf(u)}">${ic(u.on?"ban":"unlock")}${u.on?"Block":"Unblock"}</button>`}</td></tr>`).join("")||`<tr><td colspan="7"><div class="empty"><b>No users match</b></div></td></tr>`}
+  </tbody></table></div><div class="foot">Showing 1–${rows.length} of ${USERS.length} users</div></section>`;
+};
+
+P.system = () => head("system") + `
+  <h2 class="h2 fade" style="margin-bottom:10px">System health</h2>
+  <div class="health fade">${[["Model","load_error","d-warn","Retrain or check model file"],["Border filter","polygon","d-info","Cambodia boundary"],["Live import","every 3 h · NOAA-20","d-ok","Next run 07:06 UTC"],["Telegram","not set","d-warn","See Alerts setup"],["Data","fresh","d-ok","Updated 7 h ago"]].map(([a,b,c,d])=>`<div><small>${a}</small><b><span class="dot ${c}"></span>${b}</b><small style="margin-top:4px">${d}</small></div>`).join("")}</div>
+  <h2 class="h2 fade" style="margin:28px 0 10px">Import NASA data</h2>
+  <div class="imp fade">${[["cloud-download","Download latest NASA data","Fetch NOAA-20 & NOAA-21 now"],["history","Load replay data (offline)","Use the saved demo week"],["upload","Upload a FIRMS CSV","Add a file by hand"],["refresh-cw","Re-score everything","Run the model on all fires"]].map(([i,a,b])=>`<button data-imp="${a}"><span class="bx">${ic(i)}</span><span><b style="font-weight:600">${a}</b><small>${b}</small></span></button>`).join("")}</div>
+  <h2 class="h2 fade" style="margin:28px 0 10px">Recent imports</h2>
+  <section class="card fade"><div class="scroll"><table class="t"><thead><tr><th>#</th><th>When (UTC)</th><th>Trigger</th><th>Status</th><th style="text-align:right">Read</th><th style="text-align:right">Cambodia</th><th style="text-align:right">New</th><th style="text-align:right">Updated</th><th style="text-align:right">Scored</th></tr></thead><tbody>
+  ${IMPORTS.map(([n,w,s,r,c,nw,u])=>`<tr><td class="num">${n}</td><td class="num">${w}</td><td><span class="chip c-closed">${typeof s==="string"&&w.includes("now")?"manual":"schedule"}</span></td><td>${s==="ok"?`<span class="chip c-new">${ic("check")}ok</span>`:`<span class="chip s-r">${ic("x")}error</span>`}</td>${[r,c,nw,u,0].map(v=>`<td class="num" style="text-align:right">${fmt(v)}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div></section>`;
+
+/* ---------- render + router ---------- */
+function nav(){
+  const items=ORDER.map(k=>`<a href="#${k}" ${S.page===k?'aria-current="page"':""}>${ic(L[k][2])}<span ${S.lang==="km"?'lang="km"':""}>${tr(k)}</span>${k==="incidents"?`<span class="cnt num">${INC.filter(i=>i.st==="new").length}</span>`:""}</a>`);
+  $("#nav").innerHTML=items.map(a=>`<li>${a}</li>`).join(""); $("#tabs").innerHTML=items.join("");
+}
+function render(keepFocus){
+  nav(); $("#crumb").textContent=tr(S.page);
+  const f=document.activeElement?.id;
+  $("#view").innerHTML=P[S.page]();
+  lucide.createIcons(); drawLine();
+  if(keepFocus&&f){const el=document.getElementById(f); if(el){el.focus(); if(el.setSelectionRange) el.setSelectionRange(el.value.length,el.value.length);}}
+}
+function route(){ const h=location.hash.slice(1); S.page=ORDER.includes(h)?h:"overview"; render(); window.scrollTo(0,0); }
+addEventListener("hashchange",route);
+new ResizeObserver(()=>drawLine()).observe(document.body);
+
+/* ---------- events ---------- */
+let playT=null;
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,[data-inc],[data-close]"); if(!t) return;
+  const d=t.dataset;
+  if(d.close!==undefined){$("#dr").classList.remove("on");return;}
+  if(d.lang){S.lang=d.lang;document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===S.lang));render();return;}
+  if(d.day){clearInterval(playT);playT=null;S.day=+d.day;render();return;}
+  if(d.act==="play"){if(playT){clearInterval(playT);playT=null;render();return;}S.day=0;render();playT=setInterval(()=>{if(S.day>=6||S.page!=="overview"){clearInterval(playT);playT=null;return;}S.day++;render();},900);return;}
+  if(d.inc){openInc(+d.inc);return;}
+  if(d.adv){const i=INC.find(x=>x.id===+d.adv);const nxt={new:"team",team:"sent",sent:"rev",rev:"closed"}[i.st];if(i.st==="new")i.team=$("#tsel")?.value||"Shoulder";i.st=nxt;toast({team:`Team ${i.team} assigned`,sent:"Alert approved and sent (demo)",rev:"Report marked reviewed",closed:"Incident closed"}[nxt]);openInc(i.id);render();return;}
+  if(d.reopen){const i=INC.find(x=>x.id===+d.reopen);i.st="new";i.team=null;openInc(i.id);render();return;}
+  if(d.pg){S.inc.p=+d.pg;render();return;}
+  if(d.bc){S.bc=d.bc;render();return;}
+  if(d.rep){S.rep=d.rep;render();return;}
+  if(d.draft){const i=INC.find(x=>x.id===+d.draft);DRAFTS.unshift({id:DRAFTS.length+1,kind:"Fire alert",st:"draft",when:"Sun 13 Dec, 11:20 ICT",text:`🔥 ការប្រកាសភ្លើង — ${i.pa}\nទីតាំង: ${i.place}\nម៉ោង: ${i.time} · ${i.det} ចំណុច\nអាទិភាព: ${i.pr} (${i.lvl})\n\nក្រុមល្បាត សូមពិនិត្យទីតាំងនេះ។`});S.bc="all";render();toast("Alert drafted — see Broadcasts & drafts");return;}
+  if(d.act==="bulletin"){DRAFTS.unshift({...DRAFTS[DRAFTS.length-1],id:DRAFTS.length+1,st:"draft",when:"Sun 13 Dec, 11:21 ICT"});S.bc="all";render();toast("Daily bulletin drafted");return;}
+  if(d.appr){DRAFTS.find(x=>x.id===+d.appr).st="approved";render();toast("Approved — ready to send");return;}
+  if(d.disc){DRAFTS.find(x=>x.id===+d.disc).st="discarded";render();toast("Draft discarded","trash-2");return;}
+  if(d.send){toast("Telegram is not configured — set the bot token first","triangle-alert");return;}
+  if(d.tog){const tm=TEAMS[+d.tog];tm.on=!tm.on;render();toast(tm.on?"Team activated":"Team paused");return;}
+  if(d.del){const [tm]=TEAMS.splice(+d.del,1);render();toast(`Deleted ${tm.n}`,"trash-2");return;}
+  if(d.blk){const u=USERS[+d.blk];u.on=!u.on;render();toast(u.on?`${u.n} unblocked`:`${u.n} blocked`);return;}
+  if(d.imp){if(d.imp.startsWith("Download")){IMPORTS.unshift([IMPORTS.length+1,"2026-12-13 now","ok",12801,771,4,767]);render();}toast(`${d.imp} — done (demo)`);return;}
+  if(d.act==="xls"){toast("Excel export runs on your backend (demo)","download");return;}
+  if(d.act==="soon"||d.act==="logout"){toast("Not part of this demo","info");return;}
+});
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.dataset.f){S.inc[el.dataset.f]=el.value;S.inc.p=1;render(true);}
+  else if(el.id==="uq"){S.uq=el.value;render(true);}
+  else if(el.id==="ur"){S.ur=el.value;render();}
+  else if(el.id==="us"){S.us=el.value;render();}
+  else if(el.id==="allpa"){S.showAll=el.checked;render();}
+});
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="tf")return; e.preventDefault(); const f=new FormData(e.target);
+  TEAMS.push({n:f.get("n"),lead:f.get("lead"),base:f.get("base"),ph:f.get("ph"),tg:f.get("tg"),on:true}); render(); toast(`Team ${f.get("n")} added`);
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") $("#dr").classList.remove("on"); if(e.key==="Enter"&&e.target.dataset?.inc) openInc(+e.target.dataset.inc); });
+
+const root=document.documentElement;
+const dark=()=>root.dataset.theme? root.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+const themeIcon=()=>{$("#theme").innerHTML=ic(dark()?"sun":"moon");lucide.createIcons({nodes:[$("#theme")]});};
+$("#theme").addEventListener("click",()=>{root.dataset.theme=dark()?"light":"dark";themeIcon();});
+const calm=$("#calm"); const setCalm=v=>{calm.setAttribute("aria-checked",v);root.classList.toggle("calm",v);};
+calm.addEventListener("click",()=>setCalm(calm.getAttribute("aria-checked")!=="true"));
+calm.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();calm.click();}});
+
+const dr=document.createElement("div"); dr.id="dr"; dr.className="drawer"; document.body.append(dr);
+themeIcon(); route();
+}
+</script>
+</body>
+</html>

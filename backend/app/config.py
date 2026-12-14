@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     cookie_secure_override: bool = False  # env COOKIE_SECURE_OVERRIDE=true forces Secure cookies
     session_hours: int = 24 * 7
     reset_link_minutes: int = 30
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    facebook_client_id: str = ""
+    facebook_client_secret: str = ""
+    facebook_graph_api_version: str = "v27.0"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
 
     # Live NASA FIRMS import (public 7-day South-East Asia VIIRS files, no key needed)
     firms_url_template: str = (
@@ -59,6 +69,17 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str = ""
     # Public channel link shown to users (e.g. https://t.me/PreyLangAI). Empty = not shown.
     telegram_public_url: str = ""
+    # Automatic early warning: after each import, post areas with a high model chance of fire tomorrow
+    # to the channel WITHOUT admin approval. Each area is warned at most once per Cambodia day.
+    auto_early_warning_enabled: bool = False
+    auto_early_warning_min_score: float = 0.55  # 0.55 = HIGH, 0.80 = CRITICAL
+    auto_early_warning_max_areas: int = 5
+    # Automatic dispatch: after each import, assign new high-chance incidents to the nearest active team
+    # (by team base location) and send that team's Telegram group the private task + report link.
+    auto_assign_enabled: bool = False
+    auto_assign_min_score: float = 0.55
+    auto_assign_max_km: float = 150.0  # incidents farther than this from every team stay unassigned
+    auto_assign_max_per_run: int = 20
 
     # Field reports
     upload_dir: str = str(BASE_DIR / "uploads")

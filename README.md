@@ -15,8 +15,10 @@ docker compose up -d postgres
 
 **Terminal 2 – Backend** (FastAPI on http://localhost:8002):
 ```bash
+cd ~/PreyLangAI/backend && .venv/bin/python -m scripts.telegram_poll
 cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8002
-```
+
+``
 
 **Terminal 3 – Frontend** (Next.js on http://localhost:3000):
 ```bash
@@ -27,14 +29,17 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
 
 - **Map:** satellite basemap (Esri World Imagery, roads/boundaries from OpenFreeMap). Place names follow the
   language switch (ខ្មែរ / EN) in the top bar.
-- **Accounts:** http://localhost:3000/login. Admins go to `/admin`, users to `/dashboard`.
-  - Create your admin (asks for email + password, nothing is stored in Git):
+- **Accounts:** users sign in at http://localhost:3000/login and use `/dashboard`; admins sign in separately at `/admin/login` and use `/admin/dashboard`. The two roles have separate browser sessions, so both can stay signed in in separate tabs.
+  - Create your admin (the admin username is their email; asks for email + password, nothing is stored in Git):
     `cd backend && source .venv/bin/activate && python -m scripts.create_admin`
   - Users register themselves at `/register` (always role USER) and land on `/dashboard`.
+  - Registration collects village, commune, district, and province. Users and admins can edit their own name, email, password, and location in account settings; changing email requires the current password.
+  - User sign-in and registration also support Google and Facebook when the corresponding client ID and secret are set in `backend/.env`. Configure each provider's callback as `http://localhost:3000/api/v1/auth/oauth/google/callback` or `/api/v1/auth/oauth/facebook/callback` (replace the origin in production).
+  - User password recovery is at `/forgot-password`. Configure SMTP settings in `backend/.env` for reset emails to be delivered; the reset endpoint gives the same response whether or not the email matches an account.
+  - Admins can permanently delete user accounts from **Admin → Users**. Other admin accounts and the current admin account cannot be deleted there.
   - Optional: `TELEGRAM_PUBLIC_URL=https://t.me/<channel>` in `backend/.env` shows the public
     alert channel on the user dashboard (hidden when empty).
-  - Forgot password (no email service): `python -m scripts.reset_link someone@example.org`
-    prints a one-time link valid 30 minutes. Send it privately; nothing is emailed.
+  - Admin recovery fallback: `python -m scripts.reset_link someone@example.org` prints a one-time link valid 30 minutes. Send it privately when SMTP is not configured.
   - The frontend proxies `/api/*` to FastAPI (`API_PROXY_TARGET`, default `http://localhost:8002`,
     fixed at build time), so the HttpOnly session cookie stays same-origin.
 - **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
@@ -101,7 +106,7 @@ python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 ```
-Open `backend\.env` in an editor if you want Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_PUBLIC_URL`) or Gemini (`GEMINI_API_KEY`). Everything else works with the defaults. Never commit `.env`.
+Open `backend\.env` in an editor if you want Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_PUBLIC_URL`), Gemini (`GEMINI_API_KEY`), social sign-in (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID` / `FACEBOOK_CLIENT_SECRET`), or password reset email (`SMTP_*`). Everything else works with the defaults. Never commit `.env`.
 
 Database tables are created automatically (Alembic migrations) when the API starts.
 
@@ -139,7 +144,11 @@ npm run dev
 
 Open **http://localhost:3000**:
 - `/` landing page and `/map` live map (no login)
-- `/login`: admins go to `/admin`, users to `/dashboard`
+- `/login`: user accounts only; admin sign-in is at `/admin/login`
+- `/dashboard`: private user dashboard; `/admin/dashboard`: private admin dashboard
+- Admin accounts are created by the backend script. Admin sign-in uses the admin email as the username; public registration always creates a User account.
+- The browser keeps independent `pl_user_session` and `pl_admin_session` cookies, so a user tab and an admin tab can be signed in at once.
+  - **Web security:** Backend passwords use Argon2id; sessions use random opaque tokens stored as SHA-256 hashes, with role-specific `HttpOnly`, `SameSite=Lax` cookies (`Secure` in production). Mutating requests use role-specific double-submit CSRF tokens, API routes enforce roles server-side, login attempts are rate-limited and locked after repeated failures, and login errors do not reveal whether an account exists. OAuth uses one-time state cookies, verified Google email, and stores provider subject IDs without provider access tokens. Password reset links are random, single-use, hashed in the database, and time-limited. Frontend route middleware protects dashboard pages and sends `Cache-Control: private, no-store`; Next.js adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers.
 - `/register`: create a normal user account
 - API docs: http://localhost:8002/docs
 

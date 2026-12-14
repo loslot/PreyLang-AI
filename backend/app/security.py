@@ -3,7 +3,7 @@
 - Passwords: Argon2id (argon2-cffi defaults).
 - Session: random token in an HttpOnly, SameSite=Lax cookie (Secure when COOKIE_SECURE=true).
   Only its SHA-256 is stored in user_sessions.
-- CSRF: double-submit. The server sets a readable `pl_csrf` cookie; every POST/PUT/PATCH/DELETE
+- CSRF: double-submit. The server sets a readable role-specific CSRF cookie; every POST/PUT/PATCH/DELETE
   that carries a session cookie, and every /auth/ call, must send the same value in X-CSRF-Token.
 - Roles are checked here on the server for every protected route:
   no/invalid session -> 401, wrong role -> 403.
@@ -40,8 +40,8 @@ LIMIT_ADMIN = "20/minute"
 LIMIT_IMPORT = "6/minute"
 LIMIT_AUTH = "10/minute"
 
-SESSION_COOKIE = "pl_session"
-CSRF_COOKIE = "pl_csrf"
+SESSION_COOKIES = {"admin": "pl_admin_session", "user": "pl_user_session"}
+CSRF_COOKIES = {"admin": "pl_admin_csrf", "user": "pl_user_csrf"}
 CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -93,33 +93,42 @@ def _cookie_kwargs() -> dict:
     return {"secure": s.cookie_secure, "samesite": "lax", "path": "/"}
 
 
-def set_csrf_cookie(response: Response, value: Optional[str] = None) -> str:
+def auth_scope(request: Request) -> str:
+    """Choose a role-specific browser session; defaults to the user area."""
+    explicit = request.headers.get("X-Auth-Scope") or request.query_params.get("scope")
+    if explicit in ("admin", "user"):
+        return explicit
+    return "admin" if request.url.path.startswith(("/api/v1/admin", "/api/v1/hotspots")) else "user"
+
+
+def set_csrf_cookie(response: Response, scope: str = "user", value: Optional[str] = None) -> str:
     value = value or secrets.token_urlsafe(32)
-    response.set_cookie(CSRF_COOKIE, value, httponly=False, max_age=60 * 60 * 24 * 30, **_cookie_kwargs())
+    response.set_cookie(CSRF_COOKIES[scope], value, httponly=False, max_age=60 * 60 * 24 * 30, **_cookie_kwargs())
     return value
 
 
-def start_session(db: Session, user: User, response: Response) -> None:
+def start_session(db: Session, user: User, response: Response, scope: str) -> None:
     """Create a session row and set the cookies. Rotates the CSRF token."""
     token = secrets.token_urlsafe(32)
     hours = get_settings().session_hours
     db.add(UserSession(token_hash=token_hash(token), user_id=user.id, expires_at=utcnow() + timedelta(hours=hours)))
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, max_age=hours * 3600, **_cookie_kwargs())
-    set_csrf_cookie(response)
+    response.set_cookie(SESSION_COOKIES[scope], token, httponly=True, max_age=hours * 3600, **_cookie_kwargs())
+    set_csrf_cookie(response, scope)
 
 
 def end_session(db: Session, request: Request, response: Response) -> None:
-    token = request.cookies.get(SESSION_COOKIE)
+    scope = auth_scope(request)
+    token = request.cookies.get(SESSION_COOKIES[scope])
     if token:
         db.query(UserSession).filter(UserSession.token_hash == token_hash(token)).delete()
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    set_csrf_cookie(response)
+    response.delete_cookie(SESSION_COOKIES[scope], path="/")
+    set_csrf_cookie(response, scope)
 
 
 def end_all_sessions(db: Session, user_id: int, keep_request: Optional[Request] = None) -> None:
     q = db.query(UserSession).filter(UserSession.user_id == user_id)
     if keep_request is not None:
-        token = keep_request.cookies.get(SESSION_COOKIE)
+        token = keep_request.cookies.get(SESSION_COOKIES[auth_scope(keep_request)])
         if token:
             q = q.filter(UserSession.token_hash != token_hash(token))
     q.delete(synchronize_session=False)
@@ -134,9 +143,11 @@ class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         if request.method not in SAFE_METHODS:
             path = request.url.path
-            needs = SESSION_COOKIE in request.cookies or path.startswith("/api/v1/auth/")
+            scope = auth_scope(request)
+            session_cookie = SESSION_COOKIES[scope]
+            needs = session_cookie in request.cookies or path.startswith("/api/v1/auth/")
             if needs:
-                cookie = request.cookies.get(CSRF_COOKIE, "")
+                cookie = request.cookies.get(CSRF_COOKIES[scope], "")
                 header = request.headers.get(CSRF_HEADER, "")
                 if not cookie or not header or not hmac.compare_digest(cookie, header):
                     return JSONResponse({"detail": "CSRF check failed. Reload the page and try again."}, status_code=403)
@@ -147,7 +158,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
 
 def optional_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
-    token = request.cookies.get(SESSION_COOKIE)
+    token = request.cookies.get(SESSION_COOKIES[auth_scope(request)])
     if not token:
         return None
     sess = db.query(UserSession).filter(UserSession.token_hash == token_hash(token)).first()

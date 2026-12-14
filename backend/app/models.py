@@ -243,6 +243,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True, index=True)  # lower-case
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)  # Argon2id
+    village: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    commune: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    district: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    province: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=ROLE_USER, server_default=ROLE_USER)
     language: Mapped[str] = mapped_column(String(2), nullable=False, default="km", server_default="km")
     is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -271,6 +275,21 @@ class UserSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     user: Mapped["User"] = relationship("User")
+
+
+class OAuthIdentity(Base):
+    """An external identity that can sign in to one user account."""
+
+    __tablename__ = "oauth_identities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    user: Mapped["User"] = relationship("User")
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_oauth_provider_subject"),)
 
 
 class PasswordReset(Base):
@@ -305,6 +324,9 @@ class Team(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     base_area: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    # Base camp / ranger station, used to auto-assign the nearest team. Admin-only, never public.
+    base_lat: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    base_lon: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     contact: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     leader: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     phone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

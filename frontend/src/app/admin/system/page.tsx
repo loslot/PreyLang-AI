@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Check, CloudDownload, History, Loader2, RefreshCw, Server, Upload, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchImportRuns,
@@ -12,15 +12,17 @@ import {
   type ImportRun,
   type StatusResponse,
 } from "@/lib/api";
+import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { Card, Chip, EmptyState, TABLE, TD, TH, THEAD, TR } from "@/components/admin/ui";
 
 const T = {
   title: { km: "ប្រព័ន្ធ", en: "System" },
-  health: { km: "ស្ថានភាពប្រព័ន្ធ", en: "System health" },
+  health: { km: "ស្ថានភាពប្រព័ន្ធ", en: "System Health" },
   model: { km: "គំរូ", en: "Model" },
-  border: { km: "ព្រំដែន", en: "Border filter" },
-  liveImport: { km: "នាំចូលស្វ័យប្រវត្តិ", en: "Live import" },
+  border: { km: "ព្រំដែន", en: "Border Filter" },
+  liveImport: { km: "នាំចូលស្វ័យប្រវត្តិ", en: "Live Import" },
   data: { km: "ទិន្នន័យ", en: "Data" },
   none: { km: "មិនទាន់មានការនាំចូលទេ", en: "No imports yet" },
   importTitle: { km: "នាំចូលទិន្នន័យ NASA", en: "Import NASA data" },
@@ -46,6 +48,16 @@ const RUN_COLUMNS = [
 ];
 
 type Result = { label: string; lines: [string, string | number][] } | { label: string; error: string };
+
+/** Every word starts with a capital: "load_error" -> "Load Error", "every 3 h" -> "Every 3 h" (units stay), "ok" -> "OK". */
+function niceValue(v: string): string {
+  if (v.toLowerCase() === "ok") return "OK";
+  return v
+    .replace(/_/g, " ")
+    .split(" ")
+    .map((w) => (w === "h" || !w ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
 
 export default function SystemPage() {
   const { t } = usePrefs();
@@ -81,128 +93,148 @@ export default function SystemPage() {
     }
   }
 
-  const btn =
-    "surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-edge px-4 text-left text-text disabled:opacity-50";
-  const health: [string, string, boolean][] = status
+  const health: [string, string, "ok" | "warn" | "info", string][] = status
     ? [
-        [t(T.model), status.model_loaded ? "NOAA-20 XGBoost · ok" : status.model_status, status.model_loaded],
-        [t(T.border), status.border_filter, status.border_filter === "polygon"],
-        [t(T.liveImport), status.live_import_enabled ? `every ${status.live_import_interval_hours} h · NOAA-20` : "off", status.live_import_enabled],
-        ["Telegram", status.telegram_configured ? "ok" : "not set", status.telegram_configured],
-        [t(T.data), status.stale ? "old" : "fresh", !status.stale],
+        [t(T.model), status.model_loaded ? "NOAA-20 XGBoost · ok" : status.model_status, status.model_loaded ? "ok" : "warn", t(status.model_loaded ? A.hintModelOk : A.hintModelBad)],
+        [t(T.border), status.border_filter, "info", t(A.hintBorder)],
+        [t(T.liveImport), status.live_import_enabled ? `every ${status.live_import_interval_hours} h · NOAA-20` : "off", status.live_import_enabled ? "ok" : "warn", t(status.live_import_enabled ? A.hintLiveOn : A.hintLiveOff)],
+        ["Telegram", status.telegram_configured ? "ok" : "not set", status.telegram_configured ? "ok" : "warn", t(status.telegram_configured ? A.hintTelegramOk : A.hintTelegramBad)],
+        [t(T.data), status.stale ? "old" : "fresh", status.stale ? "warn" : "ok", t(status.stale ? A.hintDataOld : A.hintDataOk)],
       ]
     : [];
+  const DOT = { ok: "bg-accent", warn: "bg-warn", info: "bg-secondary" } as const;
+  const actions: { id: string; label: string; hint: string; Icon: LucideIcon; onClick: () => void }[] = [
+    { id: "live", label: t(T.live), hint: t(A.hintLive), Icon: CloudDownload, onClick: () => run("live", t(T.live), importLive) },
+    { id: "replay", label: t(T.replay), hint: t(A.hintReplay), Icon: History, onClick: () => run("replay", t(T.replay), importReplay) },
+    { id: "csv", label: t(T.csv), hint: t(A.hintCsv), Icon: Upload, onClick: () => fileRef.current?.click() },
+    { id: "rescore", label: t(T.rescore), hint: t(A.hintRescore), Icon: RefreshCw, onClick: () => run("rescore", t(T.rescore), rescoreAll) },
+  ];
 
   return (
     <>
-      <PageHeader title={t(T.title)} />
-      <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6">
-        <section>
-          <h2 className="label-caps">{t(T.health)}</h2>
-          <dl className="mt-2 grid border-l border-t border-edge sm:grid-cols-2 lg:grid-cols-5">
-            {health.map(([k, v, ok]) => (
-              <div key={k} className="border-b border-r border-edge px-3 py-2.5">
-                <dt className="text-[13px] text-muted">{k}</dt>
-                <dd className="flex items-center gap-2 font-mono text-sm text-text">
-                  <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: ok ? "#7DD3FC" : "#FB923C" }} />
-                  {v}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      <PageHeader icon={Server} title={t(T.title)} sub={t(A.subSystem)} />
 
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold text-text">{t(T.importTitle)}</h2>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <button type="button" disabled={!!busy} className={btn} onClick={() => run("live", t(T.live), importLive)}>
-              {busy === "live" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.live)}
-            </button>
-            <button type="button" disabled={!!busy} className={btn} onClick={() => run("replay", t(T.replay), importReplay)}>
-              {busy === "replay" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.replay)}
-            </button>
-            <button type="button" disabled={!!busy} className={btn} onClick={() => fileRef.current?.click()}>
-              {busy === "csv" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.csv)}
-            </button>
-            <button type="button" disabled={!!busy} className={btn} onClick={() => run("rescore", t(T.rescore), rescoreAll)}>
-              {busy === "rescore" && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.rescore)}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="sr-only"
-              aria-label={t(T.csv)}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) run("csv", t(T.csv), () => importCsv(f));
-              }}
-            />
-          </div>
-        </section>
+      <section  aria-labelledby="sys-health">
+        <h2 id="sys-health" className="mb-2.5 text-base font-semibold text-text">{t(T.health)}</h2>
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-4">
+          {status === null
+            ? Array.from({ length: 5 }, (_, k) => <div key={k} className="h-[88px] animate-pulse rounded-[14px] border border-edge bg-panel" />)
+            : health.map(([k, v, tone, hint]) => (
+                <div key={k} className="rounded-[14px] border border-edge bg-panel px-4 py-3.5">
+                  <dt className="text-sm font-semibold text-text">{k}</dt>
+                  <dd className="mt-1 flex items-center gap-2 font-mono text-sm font-medium text-text">
+                    <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
+                    <span className="truncate" title={v}>{niceValue(v)}</span>
+                  </dd>
+                  <dd className="mt-1 text-xs text-muted">{niceValue(hint)}</dd>
+                </div>
+              ))}
+        </dl>
+      </section>
 
-        {result && (
-          <section role="status" className="mt-6 rounded-md border border-edge bg-panel p-4">
-            <h3 className="font-semibold text-text">
-              {t(T.result)}: {result.label}
-            </h3>
-            {"error" in result ? (
-              <p className="mt-2 text-text">
-                {t(T.failed)}: {result.error}
-              </p>
-            ) : (
-              <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                {result.lines.map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 border-b border-edge/50 py-1 text-sm">
-                    <dt className="text-muted">{k}</dt>
-                    <dd className="break-all text-right font-mono text-text">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-        )}
+      <section className="mt-10" aria-labelledby="sys-import">
+        <h2 id="sys-import" className="mb-2.5 text-base font-semibold text-text">{t(T.importTitle)}</h2>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-4">
+          {actions.map(({ id, label, hint, Icon, onClick }) => (
+            <button
+              key={id}
+              type="button"
+              disabled={!!busy}
+              onClick={onClick}
+              className="flex min-h-[72px] items-center gap-3 rounded-[14px] border border-edge bg-panel p-4 text-left transition-[border-color,transform] duration-150 ease-forest hover:border-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-raised text-accent">
+                {busy === id ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-text">{label}</span>
+                <span className="block text-xs text-muted">{hint}</span>
+              </span>
+            </button>
+          ))}
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            aria-label={t(T.csv)}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) run("csv", t(T.csv), () => importCsv(f));
+            }}
+          />
+        </div>
+      </section>
 
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold text-text">{t(T.runs)}</h2>
-          <div className="mt-3 overflow-x-auto rounded-md border border-edge">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-panel text-muted">
+      {result && (
+        <Card role="status" className="mt-8 p-6">
+          <h3 className="font-semibold text-text">
+            {t(T.result)}: {result.label}
+          </h3>
+          {"error" in result ? (
+            <p className="mt-2 text-danger">
+              {t(T.failed)}: {result.error}
+            </p>
+          ) : (
+            <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              {result.lines.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3 border-b border-edge py-1 text-sm">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="break-all text-right font-mono text-text">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+      )}
+
+      <section className="mt-10" aria-labelledby="sys-runs">
+        <h2 id="sys-runs" className="mb-2.5 text-base font-semibold text-text">{t(T.runs)}</h2>
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className={`${TABLE} min-w-[760px]`}>
+              <thead className={THEAD}>
                 <tr>
-                  {RUN_COLUMNS.map((h) => (
-                    <th key={h.en} className="whitespace-nowrap px-3 py-2 font-medium">
+                  {RUN_COLUMNS.map((h, i) => (
+                    <th key={h.en} scope="col" className={`${TH} ${i >= 4 ? "text-right" : ""}`}>
                       {t(h)}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="font-mono text-text">
+              <tbody>
                 {runs.length === 0 && (
                   <tr>
-                    <td colSpan={RUN_COLUMNS.length} className="px-3 py-4 font-sans text-muted">
-                      {t(T.none)}
+                    <td colSpan={RUN_COLUMNS.length}>
+                      <EmptyState icon={History} title={t(T.none)} />
                     </td>
                   </tr>
                 )}
                 {runs.map((r) => (
-                  <tr key={r.id} className="border-t border-edge" title={r.message ?? undefined}>
-                    <td className="px-3 py-2">{r.id}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{r.started_at.slice(0, 16).replace("T", " ")}</td>
-                    <td className="px-3 py-2">{r.trigger}</td>
-                    <td className="px-3 py-2">{r.status}</td>
-                    <td className="px-3 py-2">{r.rows_read}</td>
-                    <td className="px-3 py-2">{r.cambodia_rows}</td>
-                    <td className="px-3 py-2">{r.inserted}</td>
-                    <td className="px-3 py-2">{r.updated}</td>
-                    <td className="px-3 py-2">{r.scored}</td>
+                  <tr key={r.id} className={TR} title={r.message ?? undefined}>
+                    <td className={`${TD} num`}>{r.id}</td>
+                    <td className={`${TD} num whitespace-nowrap`}>{r.started_at.slice(0, 16).replace("T", " ")}</td>
+                    <td className={TD}><Chip variant="closed">{r.trigger}</Chip></td>
+                    <td className={TD}>
+                      {r.status === "ok" || r.status === "success" ? (
+                        <Chip variant="new" icon={Check}>{r.status}</Chip>
+                      ) : r.status === "running" ? (
+                        <Chip variant="team" icon={Loader2}>{r.status}</Chip>
+                      ) : (
+                        <Chip variant="bad" icon={X}>{r.status}</Chip>
+                      )}
+                    </td>
+                    {[r.rows_read, r.cambodia_rows, r.inserted, r.updated, r.scored].map((v, i) => (
+                      <td key={i} className={`${TD} num text-right`}>{v.toLocaleString("en-US")}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
-      </div>
+        </Card>
+      </section>
     </>
   );
 }

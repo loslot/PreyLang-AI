@@ -12,11 +12,14 @@ const TITLE = { km: "ហេតុអ្វីបានពិន្ទុនេ�
  * "Why this score": the top 3 model factors, each marked as raising or lowering the score.
  * Shows how the model responds; it does not say what causes fire. No percentages.
  */
-export default function WhyThisScore({ explanation }: { explanation: ScoreExplanation | null }) {
+export default function WhyThisScore({ explanation, icon }: { explanation: ScoreExplanation | null; icon?: React.ReactNode }) {
   const { t } = usePrefs();
   return (
     <section>
-      <h3 className="text-base font-semibold text-text">{t(TITLE)}</h3>
+      <h3 className="flex items-center gap-2 text-base font-semibold text-text">
+        {icon}
+        {t(TITLE)}
+      </h3>
       {!explanation || explanation.top_factors.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{t(UNAVAILABLE)}</p>
       ) : (

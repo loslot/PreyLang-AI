@@ -1,87 +1,354 @@
 "use client";
 
-import { Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { blockUser, fetchUsers, type UserRow } from "@/lib/api";
+import { Ban, CalendarDays, Check, CircleCheck, CircleUserRound, Clock3, Copy, Crown, Eye, LockOpen, Mail, MapPin, Search, Shield, Trash2, User, UserCog, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { blockUser, deleteUser, fetchUsers, type UserRow } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
-import { BTN_GHOST, INPUT, PageHeader } from "@/components/admin/PageHeader";
+import { btn, FilterSelect, PageHeader, SearchInput } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/IncidentTable";
+import { CARD, Card, Chip, EmptyState, StatCard, TABLE, TD, TH, THEAD, TR, TableSkeleton } from "@/components/admin/ui";
 
-/** Search, block/unblock. Passwords are never sent to this page. */
+const PAGE_SIZE = 10;
+const BATCH = 50;
+const MAX_USERS = 2000;
+const AVATAR_COLORS = ["#17603C", "#115E59", "#0F766E", "#4338CA", "#B45309", "#9D174D", "#1D4ED8", "#047857"];
+
+function when(iso: string | null) {
+  return iso ? iso.slice(0, 16).replace("T", " ") : null;
+}
+
+function Avatar({ u, size = "md" }: { u: UserRow; size?: "md" | "lg" }) {
+  const color = AVATAR_COLORS[u.id % AVATAR_COLORS.length];
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${size === "lg" ? "h-16 w-16 text-2xl" : "h-[34px] w-[34px] text-sm"}`}
+      style={{ background: color }}
+    >
+      {(u.name.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
+/** Search, filter, view and block/unblock. Passwords are never sent to this page. */
 export default function UsersPage() {
   const { t, lang } = usePrefs();
   const { me } = useAuth();
+  const km = lang === "km";
+  const [users, setUsers] = useState<UserRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [data, setData] = useState<{ total: number; items: UserRow[] } | null>(null);
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [copied, setCopied] = useState<number | null>(null);
 
-  const load = useCallback((query: string) => {
-    fetchUsers(query).then(setData).catch((e) => setError(String(e.message)));
-  }, []);
-  useEffect(() => {
-    const id = window.setTimeout(() => load(q), 250);
-    return () => window.clearTimeout(id);
-  }, [q, load]);
-
-  async function toggle(u: UserRow) {
-    setError(null);
+  // All users, in batches of the existing list endpoint, so the counts and filters cover everyone.
+  const load = useCallback(async () => {
     try {
-      await blockUser(u.id, !u.is_blocked);
-      load(q);
+      const all: UserRow[] = [];
+      for (let offset = 0; offset < MAX_USERS; offset += BATCH) {
+        const r = await fetchUsers("", offset);
+        all.push(...r.items);
+        if (r.items.length < BATCH || all.length >= r.total) break;
+      }
+      setUsers(all);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setUsers((u) => u ?? []);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => setPage(1), [q, role, status]);
+
+  async function toggle(u: UserRow) {
+    if (!u.is_blocked && !window.confirm(km ? `បិទសិទ្ធិ ${u.name}?` : `Block ${u.name}? They will no longer be able to sign in.`)) return;
+    setError(null);
+    setBusy(u.id);
+    try {
+      const r = await blockUser(u.id, !u.is_blocked);
+      setUsers((xs) => xs?.map((x) => (x.id === u.id ? { ...x, is_blocked: r.is_blocked } : x)) ?? xs);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
     }
   }
 
+  async function remove(u: UserRow) {
+    const confirm = km ? `លុបគណនី ${u.email} ជាអចិន្ត្រៃយ៍?` : `Permanently delete ${u.email}?`;
+    if (!window.confirm(confirm)) return;
+    setError(null);
+    setBusy(u.id);
+    try {
+      await deleteUser(u.id);
+      setViewing((v) => (v === u.id ? null : v));
+      setUsers((xs) => xs?.filter((x) => x.id !== u.id) ?? xs);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function copy(u: UserRow) {
+    navigator.clipboard?.writeText(u.email).then(() => {
+      setCopied(u.id);
+      window.setTimeout(() => setCopied((c) => (c === u.id ? null : c)), 1500);
+    });
+  }
+
+  const list = useMemo(() => users ?? [], [users]);
+  const stats = users && {
+    total: list.length,
+    active: list.filter((u) => !u.is_blocked).length,
+    blocked: list.filter((u) => u.is_blocked).length,
+    admins: list.filter((u) => u.role === "MANAGER").length,
+  };
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return list.filter((u) => {
+      if (role && u.role !== role) return false;
+      if (status === "active" && u.is_blocked) return false;
+      if (status === "blocked" && !u.is_blocked) return false;
+      return !s || u.name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s);
+    });
+  }, [list, q, role, status]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const selected = list.find((u) => u.id === viewing) ?? null;
+
+  const roleLabel = (u: UserRow) => (u.role === "MANAGER" ? t(A.admin) : km ? "អ្នកប្រើ" : "User");
+  const rolePill = (u: UserRow) =>
+    u.role === "MANAGER" ? (
+      <Chip variant="new" icon={Shield}>{roleLabel(u)}</Chip>
+    ) : (
+      <Chip variant="team" icon={User}>{roleLabel(u)}</Chip>
+    );
+  const statusPill = (u: UserRow) => (
+    <Chip variant={u.is_blocked ? "bad" : "new"}>
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${u.is_blocked ? "bg-danger" : "bg-accent"}`} />
+      {u.is_blocked ? t(A.blocked) : t(A.active)}
+    </Chip>
+  );
+
   return (
     <>
-      <PageHeader title={t(A.users)} sub={data ? `${data.total}` : undefined}>
-        <label className="relative flex items-center">
-          <Search aria-hidden className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
-          <span className="sr-only">{t(A.search)}</span>
-          <input type="search" className={`${INPUT} w-64 pl-9`} placeholder={lang === "km" ? "ឈ្មោះ ឬអ៊ីមែល" : "Name or email"} value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-      </PageHeader>
-      {error && <p role="alert" className="px-6 pt-3 text-text">{error}</p>}
-      <div className="overflow-x-auto md:px-6">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-muted">
-            <tr className="border-b border-edge">
-              <th className="px-3 py-2 font-medium">{lang === "km" ? "ឈ្មោះ" : "Name"}</th>
-              <th className="px-3 py-2 font-medium">{lang === "km" ? "អ៊ីមែល" : "Email"}</th>
-              <th className="px-3 py-2 font-medium">{lang === "km" ? "តួនាទី" : "Role"}</th>
-              <th className="px-3 py-2 font-medium">{lang === "km" ? "ចូលចុងក្រោយ" : "Last login"}</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {data?.items.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-muted">{lang === "km" ? "រកមិនឃើញ" : "No users found"}</td></tr>
-            )}
-            {data?.items.map((u) => {
-              const self = u.id === me?.id;
-              return (
-                <tr key={u.id} className="border-b border-edge/60">
-                  <td className="px-3 py-2.5 text-text">{u.name}{self && <span className="text-muted"> ({t(A.you)})</span>}</td>
-                  <td className="px-3 py-2.5 font-mono text-muted">{u.email}</td>
-                  <td className="px-3 py-2.5 text-text">{u.role === "MANAGER" ? t(A.admin) : lang === "km" ? "អ្នកប្រើ" : "User"}</td>
-                  <td className="px-3 py-2.5 font-mono text-muted">{u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "—"}</td>
-                  <td className="px-3 py-2.5">{u.is_blocked ? <span className="text-[#F97316]">{t(A.blocked)}</span> : <span className="text-muted">{t(A.active)}</span>}</td>
-                  <td className="px-3 py-2.5 text-right">
-                    {!self && (
-                      <button type="button" className={BTN_GHOST} onClick={() => toggle(u)}>
-                        {u.is_blocked ? t(A.unblock) : t(A.block)}
-                      </button>
-                    )}
+      <PageHeader icon={UserCog} title={t(A.users)} sub={t(A.subUsers)} />
+
+      {/* Stats */}
+      <section aria-label={km ? "សង្ខេប" : "Summary"} className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={km ? "អ្នកប្រើសរុប" : "Total users"} value={stats?.total} loading={!stats} tone="green" icon={CircleUserRound} />
+        <StatCard label={km ? "អ្នកប្រើសកម្ម" : "Active users"} value={stats?.active} loading={!stats} tone="teal" icon={CircleCheck} />
+        <StatCard label={km ? "អ្នកប្រើដែលបានបិទ" : "Blocked users"} value={stats?.blocked} loading={!stats} tone="red" icon={Ban} />
+        <StatCard label={km ? "អ្នកគ្រប់គ្រង" : "Admins"} value={stats?.admins} loading={!stats} tone="amber" icon={Crown} />
+      </section>
+
+      {/* Filters */}
+      <Card aria-label="Filters" className="my-8 grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-6">
+        <SearchInput
+          label={km ? "ស្វែងរកតាមឈ្មោះ អ៊ីមែល…" : "Search by name, email…"}
+          value={q}
+          onChange={setQ}
+          icon={<Search />}
+          className="sm:col-span-2 lg:col-span-1"
+        />
+        <FilterSelect label={km ? "តួនាទី" : "Role"} value={role} onChange={setRole}>
+          <option value="">{km ? "តួនាទីទាំងអស់" : "All roles"}</option>
+          <option value="MANAGER">{t(A.admin)}</option>
+          <option value="USER">{km ? "អ្នកប្រើ" : "User"}</option>
+        </FilterSelect>
+        <FilterSelect label={t(A.status)} value={status} onChange={setStatus}>
+          <option value="">{km ? "ស្ថានភាពទាំងអស់" : "All status"}</option>
+          <option value="active">{t(A.active)}</option>
+          <option value="blocked">{t(A.blocked)}</option>
+        </FilterSelect>
+      </Card>
+
+      {error && <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+
+      {/* Table */}
+      <Card aria-label={t(A.users)} className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className={`${TABLE} min-w-[920px]`}>
+            <thead className={THEAD}>
+              <tr>
+                <th scope="col" className={`${TH} w-12`}>#</th>
+                <th scope="col" className={TH}>{km ? "អ្នកប្រើ" : "User"}</th>
+                <th scope="col" className={TH}>{km ? "អ៊ីមែល" : "Email"}</th>
+                <th scope="col" className={TH}>{km ? "តួនាទី" : "Role"}</th>
+                <th scope="col" className={TH}>{km ? "ចូលចុងក្រោយ" : "Last login"}</th>
+                <th scope="col" className={TH}>{t(A.status)}</th>
+                <th scope="col" className={TH}>{km ? "សកម្មភាព" : "Actions"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users === null ? (
+                <TableSkeleton rows={3} cols={7} />
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>
+                    <EmptyState icon={Search} title={km ? "រកមិនឃើញ" : "No users match"} />
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                rows.map((u, idx) => {
+                  const self = u.id === me?.id;
+                  return (
+                    <tr key={u.id} className={TR}>
+                      <td className={`${TD} num text-muted`}>{(current - 1) * PAGE_SIZE + idx + 1}</td>
+                      <td className={TD}>
+                        <span className="flex items-center gap-2.5">
+                          <Avatar u={u} />
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-text">
+                              {u.name}
+                              {self && ` (${t(A.you)})`}
+                            </span>
+                            {self && <span className="block text-xs text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
+                          </span>
+                        </span>
+                      </td>
+                      <td className={TD}>
+                        <span className="inline-flex items-center gap-1.5 text-text">
+                          {u.email}
+                          <button
+                            type="button"
+                            onClick={() => copy(u)}
+                            aria-label={km ? "ចម្លងអ៊ីមែល" : `Copy email ${u.email}`}
+                            title={km ? "ចម្លង" : "Copy"}
+                            className="grid h-7 w-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
+                          >
+                            {copied === u.id ? <Check aria-hidden className="h-4 w-4 text-accent" /> : <Copy aria-hidden className="h-4 w-4" />}
+                          </button>
+                        </span>
+                      </td>
+                      <td className={TD}>{rolePill(u)}</td>
+                      <td className={`${TD} num whitespace-nowrap text-muted`}>{when(u.last_login_at) ?? "—"}</td>
+                      <td className={TD}>{statusPill(u)}</td>
+                      <td className={`${TD} whitespace-nowrap`}>
+                        <span className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => setViewing(u.id)} className={btn("default", "sm")}>
+                            <Eye aria-hidden className="h-4 w-4" /> {km ? "មើល" : "View"}
+                          </button>
+                          {!self && u.role === "USER" &&
+                            (u.is_blocked ? (
+                              <button type="button" disabled={busy === u.id} onClick={() => toggle(u)} className={btn("outline", "sm")}>
+                                <LockOpen aria-hidden className="h-4 w-4" /> {t(A.unblock)}
+                              </button>
+                            ) : (
+                              <button type="button" disabled={busy === u.id} onClick={() => toggle(u)} className={btn("danger", "sm")}>
+                                <Ban aria-hidden className="h-4 w-4" /> {t(A.block)}
+                              </button>
+                            ))}
+                          {!self && u.role === "USER" && (
+                            <button
+                              type="button"
+                              disabled={busy === u.id}
+                              onClick={() => remove(u)}
+                              aria-label={km ? "លុបអ្នកប្រើ" : `Delete ${u.email}`}
+                              title={km ? "លុបអ្នកប្រើ" : "Delete user"}
+                              className={btn("danger", "sm")}
+                            >
+                              <Trash2 aria-hidden className="h-4 w-4" />
+                            </button>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        {users !== null && shown.length > 0 && (
+          <Pagination page={current} pageSize={PAGE_SIZE} total={shown.length} onPage={setPage} noun={km ? "អ្នកប្រើ" : shown.length === 1 ? "user" : "users"} />
+        )}
+      </Card>
+
+      {selected && (
+        <UserDialog
+          u={selected}
+          self={selected.id === me?.id}
+          rolePill={rolePill(selected)}
+          statusPill={statusPill(selected)}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </>
+  );
+}
+
+function UserDialog({
+  u,
+  self,
+  rolePill,
+  statusPill,
+  onClose,
+}: {
+  u: UserRow;
+  self: boolean;
+  rolePill: React.ReactNode;
+  statusPill: React.ReactNode;
+  onClose: () => void;
+}) {
+  const { t, lang } = usePrefs();
+  const km = lang === "km";
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const row = (Icon: typeof Mail, label: string, value: React.ReactNode) => (
+    <div className="flex items-center gap-3 py-3">
+      <Icon aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+      <dt className="w-32 shrink-0 text-sm text-muted">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-[15px] text-text">{value}</dd>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4">
+      <div aria-hidden className="absolute inset-0 bg-[rgb(10_20_15/0.4)]" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" className={`${CARD} relative w-full max-w-md p-6`}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={km ? "បិទ" : "Close"}
+          autoFocus
+          className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-[10px] text-muted transition-colors hover:bg-raised hover:text-text"
+        >
+          <X aria-hidden className="h-5 w-5" />
+        </button>
+        <div className="flex items-center gap-4">
+          <Avatar u={u} size="lg" />
+          <div className="min-w-0">
+            <h2 id="user-dialog-title" className="truncate text-xl font-bold text-text">
+              {u.name}
+              {self && ` (${t(A.you)})`}
+            </h2>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {rolePill}
+              {statusPill}
+            </div>
+          </div>
+        </div>
+        <dl className="mt-5 divide-y divide-edge border-t border-edge">
+          {row(Mail, km ? "អ៊ីមែល" : "Email", u.email)}
+          {row(CalendarDays, km ? "បានចុះឈ្មោះ" : "Joined", when(u.created_at))}
+          {row(Clock3, km ? "ចូលចុងក្រោយ" : "Last login", when(u.last_login_at) ?? "—")}
+          {row(MapPin, km ? "តំបន់តាមដាន" : "Followed areas", u.followed_areas)}
+        </dl>
+      </div>
+    </div>
   );
 }

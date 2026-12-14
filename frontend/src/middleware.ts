@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Page guard, checked on the server for every /admin and /dashboard page:
- * asks the API who the session belongs to. No session -> /login. Wrong role -> own home.
+ * Page guard, checked on the server for every private page using the matching role session.
  * The API checks the role again on every call; this only decides which page to show.
  */
 const API = (process.env.API_PROXY_TARGET || "http://localhost:8002").replace(/\/$/, "");
@@ -12,13 +11,16 @@ interface Me {
   home: string;
 }
 
-async function whoAmI(req: NextRequest): Promise<Me | null> {
+async function whoAmI(req: NextRequest, scope: "admin" | "user"): Promise<Me | null> {
   const cookie = req.headers.get("cookie");
-  if (!cookie || !cookie.includes("pl_session=")) return null;
+  const sessionCookie = scope === "admin" ? "pl_admin_session=" : "pl_user_session=";
+  if (!cookie || !cookie.includes(sessionCookie)) return null;
   try {
-    const res = await fetch(`${API}/api/v1/auth/me`, { headers: { cookie }, cache: "no-store" });
+    const res = await fetch(`${API}/api/v1/auth/me`, { headers: { cookie, "X-Auth-Scope": scope }, cache: "no-store" });
     if (!res.ok) return null;
-    return (await res.json()) as Me;
+    const me = (await res.json()) as Me;
+    if ((scope === "admin" && me.role !== "MANAGER") || (scope === "user" && me.role !== "USER")) return null;
+    return me;
   } catch {
     return null;
   }
@@ -26,10 +28,13 @@ async function whoAmI(req: NextRequest): Promise<Me | null> {
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  const me = await whoAmI(req);
+  const adminLogin = pathname === "/admin/login";
+  const userLogin = pathname === "/login" || pathname === "/register";
+  const scope = pathname.startsWith("/admin") ? "admin" : "user";
+  const me = await whoAmI(req, scope);
 
-  if (pathname === "/login" || pathname === "/register") {
-    return me ? NextResponse.redirect(new URL(me.home, req.url)) : NextResponse.next();
+  if (adminLogin || userLogin) {
+    return me ? NextResponse.redirect(new URL(scope === "admin" ? "/admin/dashboard" : "/dashboard", req.url)) : NextResponse.next();
   }
 
   const wantsAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -37,21 +42,15 @@ export async function middleware(req: NextRequest) {
   if (!wantsAdmin && !wantsUser) return NextResponse.next();
 
   if (!me) {
-    const login = new URL("/login", req.url);
+    const login = new URL(wantsAdmin ? "/admin/login" : "/login", req.url);
     login.searchParams.set("next", pathname + search);
     return NextResponse.redirect(login);
   }
   if (wantsAdmin && me.role !== "MANAGER") {
-    const denied = new URL("/access", req.url);
-    denied.searchParams.set("home", "/dashboard");
-    denied.searchParams.set("requested", "admin");
-    return NextResponse.redirect(denied);
+    return NextResponse.redirect(new URL("/admin/login", req.url));
   }
   if (wantsUser && me.role !== "USER") {
-    const denied = new URL("/access", req.url);
-    denied.searchParams.set("home", "/admin");
-    denied.searchParams.set("requested", "dashboard");
-    return NextResponse.redirect(denied);
+    return NextResponse.redirect(new URL("/login", req.url));
   }
   const res = NextResponse.next();
   res.headers.set("Cache-Control", "private, no-store");

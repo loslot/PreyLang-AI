@@ -297,7 +297,7 @@ export default function FireMap({
   /** Bumped on every style load (mode switch), so per-style settings are applied again. */
   const [styleTick, setStyleTick] = useState(0);
   const [webgl, setWebgl] = useState(true);
-  const [mode, setMode] = useState<BaseMode>("dark");
+  const [mode, setMode] = useState<BaseMode>("satellite");
   const [proj, setProj] = useState<ProjectionMode>("mercator");
   const [tilesFailed, setTilesFailed] = useState(false);
   const [menu, setMenu] = useState<null | "mode" | "layers">(null);
@@ -313,7 +313,7 @@ export default function FireMap({
 
   // Restore the remembered map mode / projection once.
   useEffect(() => {
-    setMode(readPref<BaseMode>(MODE_KEY, BASE_MODES, "dark"));
+    setMode(readPref<BaseMode>(MODE_KEY, BASE_MODES, "satellite"));
     setProj(readPref<ProjectionMode>(PROJ_KEY, ["mercator", "globe"], "mercator"));
   }, []);
 

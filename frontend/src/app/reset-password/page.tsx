@@ -16,10 +16,11 @@ const T = {
   submit: { km: "រក្សាទុក", en: "Save password" },
   done: { km: "បានប្តូរពាក្យសម្ងាត់។ សូមចូលម្តងទៀត។", en: "Password changed. Please log in." },
   bad: {
-    km: "តំណនេះមិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។ សូមសុំតំណថ្មីពីអ្នកគ្រប់គ្រង។",
-    en: "This link is invalid or has expired. Ask an admin for a new one.",
+    km: "តំណនេះមិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។ សូមស្នើសុំតំណថ្មី។",
+    en: "This link is invalid or has expired. Request a new one.",
   },
   login: { km: "ចូល", en: "Log in" },
+  again: { km: "ស្នើសុំតំណថ្មី", en: "Request a new link" },
 };
 
 function ResetForm() {
@@ -55,7 +56,7 @@ function ResetForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <PasswordField id="new" label={t(T.newPw)} value={pw} onChange={setPw} autoComplete="new-password" minLength={10} hint={t(T.hint)} />
-      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
+      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error} <Link href="/forgot-password" className="text-accent underline-offset-2 hover:underline">{t(T.again)}</Link></p>}
       <button type="submit" disabled={busy || !token || pw.length < 10} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
         {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
       </button>

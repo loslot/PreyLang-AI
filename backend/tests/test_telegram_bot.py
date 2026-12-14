@@ -141,6 +141,13 @@ def test_admin_daily_bulletin_and_telegram_status(client):
     assert "recent_questions" in body
     assert "failed_replies" in body
 
+    tr = client.get("/api/v1/admin/telegram/tracking")
+    assert tr.status_code == 200
+    tb = tr.json()
+    assert tb["subscribers"]["total"] == body["subscriber_count"]
+    assert len(tb["subscribers"]["growth_30d"]) == 30
+    assert "groups" in tb["ranger_groups"]
+
 
 def test_public_excel_export(client):
     r = client.get("/api/v1/public/export.xlsx?hours=168")

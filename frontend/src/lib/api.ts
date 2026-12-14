@@ -218,24 +218,30 @@ function readCookie(name: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-/** Double-submit CSRF: the server set pl_csrf; we echo it in a header on every change. */
+function authScope(): "admin" | "user" {
+  return typeof window !== "undefined" && window.location.pathname.startsWith("/admin") ? "admin" : "user";
+}
+
+/** Double-submit CSRF: echo this area's CSRF cookie in a header on every change. */
 async function csrfHeader(): Promise<Record<string, string>> {
-  let token = readCookie("pl_csrf");
+  const scope = authScope();
+  const cookie = scope === "admin" ? "pl_admin_csrf" : "pl_user_csrf";
+  let token = readCookie(cookie);
   if (!token) {
-    await fetch(`${API_BASE}/api/v1/auth/csrf`, { cache: "no-store", credentials: "same-origin" });
-    token = readCookie("pl_csrf");
+    await fetch(`${API_BASE}/api/v1/auth/csrf?scope=${scope}`, { cache: "no-store", credentials: "same-origin" });
+    token = readCookie(cookie);
   }
   return token ? { "X-CSRF-Token": token } : {};
 }
 
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal, credentials: "same-origin" });
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal, credentials: "same-origin", headers: { "X-Auth-Scope": authScope() } });
   return handleJson<T>(res);
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
-  const headers: Record<string, string> = { ...(await csrfHeader()) };
+  const headers: Record<string, string> = { "X-Auth-Scope": authScope(), ...(await csrfHeader()) };
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const res = await fetch(`${API_BASE}${path}`, {
     method,
@@ -437,6 +443,16 @@ export const fetchAlerts = (limit = 30) => get<Alert[]>(`/api/v1/admin/alerts?li
 
 export const draftAlert = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/incidents/${incidentId}/alerts`);
 export const draftDailyBulletin = () => adminPost<Alert>("/api/v1/admin/alerts/daily");
+export type EarlyWarningStatus = {
+  enabled: boolean;
+  min_score_pct: number;
+  destination_configured: boolean;
+  pending_areas: string[];
+  message_text: string | null;
+};
+export const fetchEarlyWarning = () => get<EarlyWarningStatus>("/api/v1/admin/early-warning");
+export const sendEarlyWarningNow = () =>
+  adminPost<{ sent: boolean; reason?: string; areas?: string[] }>("/api/v1/admin/early-warning/send");
 export const draftUrgentBulletin = (incidentId: number) => adminPost<Alert>(`/api/v1/admin/alerts/urgent/${incidentId}`);
 export const approveAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/approve`);
 export const sendAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/send`);
@@ -468,6 +484,39 @@ export interface TelegramBotStatus {
 
 export const fetchTelegramStatus = () => get<TelegramBotStatus>("/api/v1/admin/telegram/status");
 
+export interface RangerGroupRow {
+  id: number;
+  name: string;
+  base_area: string | null;
+  leader: string | null;
+  active: boolean;
+  telegram_linked: boolean;
+  open_incidents: number;
+  tasks_sent: number;
+  last_task_at: string | null;
+}
+
+export interface TelegramTracking {
+  subscribers: {
+    total: number;
+    new_7d: number;
+    new_30d: number;
+    with_area_subscriptions: number;
+    by_language: Record<string, number>;
+    top_areas: { area: string; count: number }[];
+    growth_30d: { date: string; new: number; total: number }[];
+  };
+  ranger_groups: {
+    total: number;
+    active: number;
+    telegram_linked: number;
+    active_unlinked: number;
+    groups: RangerGroupRow[];
+  };
+}
+
+export const fetchTelegramTracking = () => get<TelegramTracking>("/api/v1/admin/telegram/tracking");
+
 // --------------------------------------------------------------------------- accounts
 
 export type Role = "MANAGER" | "USER";
@@ -481,21 +530,27 @@ export interface Me {
   role_label: string;
   language: "km" | "en";
   onboarded: boolean;
+  village: string | null;
+  commune: string | null;
+  district: string | null;
+  province: string | null;
   home: "/admin" | "/dashboard";
 }
 
 export const fetchMe = () => get<Me>("/api/v1/auth/me");
 export const login = (email: string, password: string) => send<Me>("POST", "/api/v1/auth/login", { email, password });
-export const register = (name: string, email: string, password: string, language: "km" | "en") =>
-  send<Me>("POST", "/api/v1/auth/register", { name, email, password, language });
+export const register = (data: { name: string; email: string; password: string; language: "km" | "en"; village: string; commune: string; district: string; province: string }) =>
+  send<Me>("POST", "/api/v1/auth/register", data);
 export const logout = () => send<void>("POST", "/api/v1/auth/logout");
-export const updateProfile = (p: Partial<Pick<Me, "name" | "language" | "onboarded">>) =>
+export const updateProfile = (p: Partial<Pick<Me, "name" | "email" | "language" | "onboarded" | "village" | "commune" | "district" | "province">> & { current_password?: string }) =>
   send<Me>("PATCH", "/api/v1/auth/me", p);
 export const changePassword = (current_password: string, new_password: string) =>
   send<void>("POST", "/api/v1/auth/change-password", { current_password, new_password });
 export const deleteAccount = (password: string) => send<void>("POST", "/api/v1/auth/delete-account", { password });
 export const resetPassword = (token: string, new_password: string) =>
   send<void>("POST", "/api/v1/auth/reset-password", { token, new_password });
+export const requestPasswordReset = (email: string) =>
+  send<{ detail: string }>("POST", "/api/v1/auth/request-password-reset", { email });
 
 // --------------------------------------------------------------------------- admin dashboard
 
@@ -537,6 +592,8 @@ export interface Team {
   leader: string | null;
   phone: string | null;
   telegram_chat_id: string | null;
+  base_lat: number | null;
+  base_lon: number | null;
   active: boolean;
   open_incidents: number;
 }
@@ -556,6 +613,18 @@ export interface UserRow {
 export const fetchAdminOverview = (days = 7) => get<AdminOverview>(`/api/v1/admin/overview?days=${days}`);
 export const fetchActivity = (limit = 30) => get<ActivityItem[]>(`/api/v1/admin/activity?limit=${limit}`);
 export const fetchTeams = () => get<Team[]>("/api/v1/admin/teams");
+export const fetchNearestTeam = (incidentId: number) =>
+  get<{ team_id: number | null; team_name: string | null; distance_km: number | null }>(`/api/v1/admin/incidents/${incidentId}/nearest-team`);
+export type AutoAssignStatus = {
+  enabled: boolean;
+  min_score_pct: number;
+  max_km: number;
+  teams_with_location: number;
+  pending: { incident_id: number; area: string; score_pct: number; team_id: number | null; team_name: string | null; distance_km: number | null; can_send: boolean }[];
+};
+export const fetchAutoAssign = () => get<AutoAssignStatus>("/api/v1/admin/auto-assign");
+export const runAutoAssign = () =>
+  send<{ assigned: number[]; sent: number[]; failed: number[]; no_team_in_range: number[] }>("POST", "/api/v1/admin/auto-assign/run");
 export const createTeam = (t: Omit<Team, "id" | "open_incidents">) => send<Team>("POST", "/api/v1/admin/teams", t);
 export const updateTeam = (id: number, t: Omit<Team, "id" | "open_incidents">) =>
   send<Team>("PUT", `/api/v1/admin/teams/${id}`, t);
@@ -563,13 +632,18 @@ export const deleteTeam = (id: number) => send<void>("DELETE", `/api/v1/admin/te
 export const assignTeam = (incidentId: number, teamId: number) =>
   send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/assign`, { team_id: teamId });
 export const notifyTeam = (incidentId: number) =>
-  send<{ sent: boolean; message_id: string }>("POST", `/api/v1/admin/incidents/${incidentId}/notify-team`);
+  send<{ sent: boolean; message_id: string; report_url: string }>("POST", `/api/v1/admin/incidents/${incidentId}/notify-team`);
+export const fetchReportLink = (incidentId: number) =>
+  send<{ report_url: string }>("POST", `/api/v1/admin/incidents/${incidentId}/report-link`);
+/** Telegram bots can only post to numeric chat IDs (groups usually start with -100). */
+export const isTelegramChatId = (v: string | null | undefined) => !!v && /^-?\d{5,20}$/.test(v.trim());
 export const setIncidentStatus = (incidentId: number, status: IncidentStatus, note?: string) =>
   send<Incident>("POST", `/api/v1/admin/incidents/${incidentId}/status`, { status, note });
 export const fetchUsers = (q = "", offset = 0) =>
   get<{ total: number; items: UserRow[] }>(`/api/v1/admin/users?limit=50&offset=${offset}&q=${encodeURIComponent(q)}`);
 export const blockUser = (id: number, blocked: boolean) =>
   send<{ id: number; is_blocked: boolean }>("POST", `/api/v1/admin/users/${id}/${blocked ? "block" : "unblock"}`);
+export const deleteUser = (id: number) => send<void>("DELETE", `/api/v1/admin/users/${id}`);
 export const fetchIncidentDetail = (id: number) => get<IncidentDetail>(`/api/v1/incidents/${id}`);
 export const fetchReports = (unreviewed = false) =>
   get<FieldReport[]>(`/api/v1/admin/reports?limit=200${unreviewed ? "&unreviewed=true" : ""}`);

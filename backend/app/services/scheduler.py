@@ -7,7 +7,8 @@ from datetime import datetime, timedelta, timezone
 from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Alert, ImportRun
-from app.services.alert_service import KH_TZ, create_daily_bulletin_draft
+from app.services.alert_service import KH_TZ, create_daily_bulletin_draft, run_early_warning
+from app.services.dispatch_service import run_auto_assign
 from app.services.import_service import run_live_import
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,11 @@ async def live_import_loop(first_delay_s: float = 20.0) -> None:
             result = await run_live_import(db, trigger="schedule")
             logger.info("Scheduled import ok: %d new, %d updated", result.inserted, result.updated)
             _maybe_draft_daily_bulletin(db)
+            if settings.auto_early_warning_enabled:
+                outcome = await run_early_warning(db)
+                logger.info("Early warning: %s", outcome.get("areas") or outcome.get("reason"))
+            if settings.auto_assign_enabled:
+                logger.info("Auto-assign: %s", await run_auto_assign(db))
         except Exception as exc:  # noqa: BLE001  (logged in import_runs; keep the loop alive)
             logger.warning("Scheduled import failed: %s", exc)
         finally:

@@ -11,18 +11,21 @@ import {
   Menu,
   Send,
   Server,
+  Settings,
   Trees,
   UserCog,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchAdminOverview } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { A } from "@/lib/adminStrings";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
-import { LangSwitch, Logo, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
+import { LangSwitch, MotionSwitch, ThemeSwitch } from "@/components/ui/TopBar";
+import { ToastProvider } from "./ui";
 
 interface NavItem {
   href: string;
@@ -31,7 +34,7 @@ interface NavItem {
 }
 
 export const ADMIN_NAV: NavItem[] = [
-  { href: "/admin", label: A.overview, Icon: LayoutGrid },
+  { href: "/admin/dashboard", label: A.overview, Icon: LayoutGrid },
   { href: "/admin/incidents", label: A.incidents, Icon: Flame },
   { href: "/admin/alerts", label: A.alerts, Icon: Send },
   { href: "/admin/reports", label: A.reports, Icon: ClipboardCheck },
@@ -39,97 +42,145 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/areas", label: A.areas, Icon: Trees },
   { href: "/admin/users", label: A.users, Icon: UserCog },
   { href: "/admin/system", label: A.system, Icon: Server },
+  { href: "/admin/settings", label: A.settings, Icon: Settings },
 ];
 
 const PHONE_PRIMARY = ADMIN_NAV.slice(0, 4);
 
 function isActive(pathname: string, href: string) {
-  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Mission-control frame: left rail (desktop/tablet), bottom menu (phone), thin top bar. */
+const REFRESH_MS = 60_000;
+
+/** Mission-control frame: left rail (desktop/tablet), bottom menu (phone), sticky top bar. */
 export function AdminShell({ children, status }: { children: React.ReactNode; status?: React.ReactNode }) {
   const { t } = usePrefs();
   const { me, logout } = useAuth();
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [newCount, setNewCount] = useState<number | null>(null);
+  const current = ADMIN_NAV.find((n) => isActive(pathname, n.href)) ?? ADMIN_NAV[0];
+
+  // Count pill on Incidents: incidents still waiting for a team (status "new").
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetchAdminOverview(7)
+        .then((o) => alive && setNewCount(o.waiting_for_team))
+        .catch(() => undefined);
+    load();
+    const id = window.setInterval(() => !document.hidden && load(), REFRESH_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [pathname]);
 
   return (
+    <ToastProvider>
     <div className="flex h-dvh flex-col bg-bg md:flex-row">
       {/* Rail: icons on tablet, icons + words on desktop */}
       <nav
         aria-label={t(A.adminMenu)}
-        className="hidden shrink-0 flex-col border-r border-edge bg-bg md:flex md:w-16 xl:w-52"
+        className="hidden shrink-0 flex-col border-r border-edge bg-panel md:flex md:w-[72px] lg:w-[236px]"
       >
-        <Link href="/" className="flex h-14 items-center gap-2 border-b border-edge px-4" aria-label="PreyLang-AI">
-          <Logo className="h-7 w-7 shrink-0" />
-          <span className="hidden font-semibold text-text xl:inline" lang="en">
+        <Link href="/" className="flex h-16 items-center gap-2.5 border-b border-edge px-[18px]" aria-label="PreyLang-AI">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent text-on-accent">
+            <Trees className="h-[18px] w-[18px]" strokeWidth={1.9} />
+          </span>
+          <span className="hidden text-base font-bold text-text lg:inline" lang="en">
             PreyLang-AI
           </span>
         </Link>
-        <ul className="flex flex-1 flex-col gap-0.5 p-2">
+        <ul className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
           {ADMIN_NAV.map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
+            const count = href === "/admin/incidents" && newCount ? newCount : null;
             return (
               <li key={href}>
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
                   title={t(label)}
-                  className={`surface relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm ${
-                    active ? "text-text" : "text-muted"
+                  className={`relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors md:justify-center lg:justify-start ${
+                    active ? "bg-raised font-semibold text-accent" : "font-medium text-muted hover:bg-raised hover:text-text"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="admin-nav-active"
-                      className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent"
+                      className="absolute inset-y-2.5 -left-2.5 w-[3px] rounded-[3px] bg-accent"
                       transition={{ duration: DUR.panel, ease: EASE }}
                     />
                   )}
-                  <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-                  <span className="sr-only xl:not-sr-only">{t(label)}</span>
+                  <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                  <span className="sr-only truncate lg:not-sr-only">{t(label)}</span>
+                  {count !== null && (
+                    <span className="num absolute right-1 top-1 rounded-full bg-accent px-1.5 text-[11px] leading-4 text-on-accent lg:static lg:ml-auto lg:px-2 lg:text-xs lg:leading-5">
+                      {count}
+                    </span>
+                  )}
                 </Link>
               </li>
             );
           })}
         </ul>
-        <div className="border-t border-edge p-2">
+        <div className="flex items-center gap-3 border-t border-edge p-4 md:flex-col lg:flex-row">
           {me && (
-            <div className="hidden px-3 pb-2 pt-1 xl:block">
-              <p className="truncate text-sm text-text">{me.name}</p>
-              <p className="label-caps">{t(A.admin)}</p>
-            </div>
+            <>
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent font-semibold text-on-accent">
+                {(me.name.trim()[0] ?? "A").toUpperCase()}
+              </span>
+              <div className="hidden min-w-0 flex-1 lg:block">
+                <p className="truncate text-sm font-semibold text-text">{me.name}</p>
+                <p className="truncate text-xs text-muted">{me.email}</p>
+              </div>
+            </>
           )}
           <button
             type="button"
             onClick={logout}
             title={t(A.logout)}
-            className="surface flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-muted"
+            aria-label={t(A.logout)}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-edge bg-panel text-text transition-colors hover:bg-raised"
           >
-            <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-            <span className="sr-only xl:not-sr-only">{t(A.logout)}</span>
+            <LogOut aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
           </button>
         </div>
       </nav>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-edge px-3 md:px-4">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-edge bg-bg/95 px-4 md:gap-3 md:px-8 xl:px-10">
           <Link href="/" className="md:hidden" aria-label="PreyLang-AI">
-            <Logo className="h-7 w-7" />
+            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent text-on-accent">
+              <Trees className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            </span>
           </Link>
+          <p className="hidden min-w-0 truncate text-sm text-muted sm:block">
+            <span lang="en">PreyLang-AI</span> / <span className="font-semibold text-text">{t(current.label)}</span>
+          </p>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-[13px] font-medium text-accent">
+            <span aria-hidden className="live-dot h-[7px] w-[7px] rounded-full bg-accent" />
+            <span className="hidden sm:inline">{t(A.liveWord)} · </span>
+            <span lang="en">NASA FIRMS</span>
+          </span>
           <div className="min-w-0 flex-1">{status}</div>
           <MotionSwitch />
           <ThemeSwitch />
           <LangSwitch />
         </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">{children}</main>
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-full">
+            <div className="admin-page relative mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8 xl:px-10">{children}</div>
+          </div>
+        </main>
       </div>
 
       {/* Phone: bottom menu */}
       <nav
         aria-label={t(A.adminMenu)}
-        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-edge bg-bg md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-edge bg-panel md:hidden"
       >
         {PHONE_PRIMARY.map(({ href, label, Icon }) => {
           const active = isActive(pathname, href);
@@ -138,7 +189,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${active ? "text-accent" : "text-muted"}`}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${active ? "font-semibold text-accent" : "text-muted"}`}
             >
               <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
               <span className="max-w-full truncate px-1">{t(label)}</span>
@@ -215,5 +266,6 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
         )}
       </AnimatePresence>
     </div>
+    </ToastProvider>
   );
 }

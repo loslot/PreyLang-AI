@@ -7,7 +7,7 @@ import type { BiLabel } from "@/lib/scoreLabels";
 export const U = {
   myAreas: { km: "តំបន់របស់ខ្ញុំ", en: "My areas" },
   map: { km: "ផែនទី", en: "Map" },
-  profile: { km: "គណនី", en: "Profile" },
+  profile: { km: "ការកំណត់គណនី", en: "Account settings" },
   question: { km: "តើតំបន់របស់ខ្ញុំមានភ្លើងទេ ហើយខ្ញុំគួរធ្វើអ្វី?", en: "Is my area safe, and what should I do?" },
   statusFires: { km: "រកឃើញភ្លើង", en: "Fires detected" },
   statusNone: { km: "មិនរកឃើញភ្លើងថ្ងៃនេះទេ", en: "No fires detected today" },
