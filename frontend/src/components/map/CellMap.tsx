@@ -7,6 +7,7 @@ import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
 import { usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { CAMBODIA_BOUNDS, RISK_COLOR, STYLE, hasWebGL } from "@/components/manager/MapView";
+import type * as GeoJSON from "geojson";
 
 const HALF = 0.125; // a 0.25° cell around its centre
 

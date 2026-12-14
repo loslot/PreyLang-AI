@@ -6,6 +6,7 @@ import type { GeoJSONSource, Map as MLMap, MapGeoJSONFeature, MapMouseEvent, Sty
 import type { Detection } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { DottedGlobe, G, GlobeTipBody, type Hover } from "./DottedGlobe";
+import type * as GeoJSON from "geojson";
 
 const KH: [number, number] = [104.9, 12.6];
 const START: [number, number] = [38, 6];
