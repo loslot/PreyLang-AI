@@ -621,7 +621,7 @@ export function PreahVihearSilhouette({ className = "" }: { className?: string }
   const gable = "M160,112 C160,92 172,72 187,50 C202,72 214,92 214,112 Z";
   const finials: string[] = [];
   for (const [x, y, a] of [[163, 96, -60], [168, 82, -50], [175, 68, -40], [199, 68, 40], [206, 82, 50], [211, 96, 60]] as const) {
-    finials.push(`M${x},${y} l${Math.cos(((a - 90) * Math.PI) / 180) * 7},${Math.sin(((a - 90) * Math.PI) / 180) * 7} l3,3 Z`);
+    finials.push(`M${x},${y} l${(Math.cos(((a - 90) * Math.PI) / 180) * 7).toFixed(2)},${(Math.sin(((a - 90) * Math.PI) / 180) * 7).toFixed(2)} l3,3 Z`);
   }
   const holes: string[] = [
     rect(176, 128, 14, 40), // doorway

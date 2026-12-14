@@ -6,7 +6,6 @@ import { usePrefs } from "@/lib/prefs";
 import { SCORE_MEANING, featureLabel } from "@/lib/scoreLabels";
 import RiskSimulator from "@/components/RiskSimulator";
 import { TopBar } from "@/components/ui/TopBar";
-import { KhmerTextileBackdrop } from "@/components/public/KhmerTextile";
 
 const T = {
   title: { km: "អំពី PreyLang-AI", en: "About PreyLang-AI" },
@@ -50,7 +49,6 @@ export default function AboutPage() {
     <div className="flex min-h-dvh flex-col">
       <TopBar />
       <div className="relative flex-1">
-      <KhmerTextileBackdrop soft />
       <main className="relative mx-auto w-full max-w-5xl flex-1 px-5 py-10 md:px-8 md:py-16">
         <h1 className="text-3xl font-semibold tracking-tight text-text md:text-4xl">{t(T.title)}</h1>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{t(T.intro)}</p>

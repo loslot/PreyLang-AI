@@ -19,9 +19,63 @@ const SIZE = ["case", ["has", "point_count"], ["interpolate", ["linear"], ["get"
 const EOX_ATTR =
   '<a href="https://s2maps.eu" target="_blank" rel="noreferrer">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0';
 
-/** MapLibre globe radius in CSS px at zoom z (world size = 512 · 2^z, radius = size / 2π), and back. */
-const radiusAt = (z: number) => (512 * Math.pow(2, z)) / (2 * Math.PI);
+/**
+ * MapLibre globe radius in CSS px at zoom z with the view centred on latitude `lat`
+ * (world size = 512 · 2^z, radius = size / 2π / cos(lat) — MapLibre scales the planet up toward the poles
+ * and lowers the zoom while panning to keep it the same size), and back (at the equator).
+ */
+const radiusAt = (z: number, lat = 0) => (512 * Math.pow(2, z)) / (2 * Math.PI) / Math.cos((lat * Math.PI) / 180);
 const zoomForRadius = (r: number) => Math.log2((r * 2 * Math.PI) / 512);
+/**
+ * On-screen radius of the planet's outline. MapLibre draws the globe with a perspective camera that sits
+ * `d` px from the point under the screen centre, so a sphere of radius R looks smaller than R:
+ * the outline is at angle asin(R / (d + R)), i.e. d·R / √(d² + 2dR) px from the centre.
+ */
+const silhouette = (R: number, d: number) => (d * R) / Math.sqrt(d * d + 2 * d * R);
+/** How far north / south the view may be dragged: keeps the poles (no imagery there) out of view. */
+const LAT_MIN = -55;
+const LAT_MAX = 65;
+
+/**
+ * Idle drift: the globe slowly moves up, down, left and right around Cambodia.
+ * Each waypoint is [x, y] in units of DRIFT_AMP (x > 0 = globe moves right, y > 0 = globe moves up).
+ * The swing is a fraction of the shorter side of the box, so Cambodia always stays near the middle.
+ */
+const DRIFT_PATH: [number, number][] = [
+  [0, 0],
+  [0, 1], // up
+  [0, -1], // down
+  [0, 0],
+  [-1, 0], // left
+  [1, 0], // right
+  [0, 0],
+];
+const DRIFT_AMP = 0.12;
+const DRIFT_SEG_MS = 5000;
+/** Quiet time after the visitor stops using the globe before the drift starts again. */
+const DRIFT_IDLE_MS = 5000;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/**
+ * Google-Earth-style look, drawn with CSS over / under the clipped canvas.
+ * HALO_SCALE: halo box radius relative to the globe; the planet's edge sits at 1 / HALO_SCALE (≈ 93.5%) of it. Kept thin so the glow stays inside the globe's box on the page.
+ */
+const HALO_SCALE = 1.07;
+const HALO_BG = [
+  "radial-gradient(circle closest-side,",
+  "transparent 92.5%,",
+  "rgba(140,200,255,0.55) 93.6%,",
+  "rgba(90,160,255,0.22) 96.5%,",
+  "transparent 100%)",
+].join(" ");
+const SHADE_BG = [
+  // Sunlit highlight, upper left.
+  "radial-gradient(circle at 32% 28%, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 30%, transparent 55%)",
+  // Thin blue atmospheric haze right at the rim.
+  "radial-gradient(circle closest-side, transparent 86%, rgba(110,180,255,0.18) 93%, rgba(160,215,255,0.55) 99%, rgba(190,230,255,0.7) 100%)",
+  // Limb darkening: the far side of the sphere falls into shadow, a bit more on the lower right.
+  "radial-gradient(circle at 40% 36%, transparent 48%, rgba(2,10,30,0.28) 78%, rgba(0,4,16,0.55) 100%)",
+].join(", ");
 
 function hasWebGL(): boolean {
   try {
@@ -71,7 +125,15 @@ function globeStyle(): StyleSpecification {
       },
     },
     layers: [
-      { id: "sat", type: "raster", source: "eox", paint: { "raster-fade-duration": 200 } },
+      // Ocean-blue base under the imagery: tiles still loading show as sea, never as white holes.
+      { id: "base", type: "background", paint: { "background-color": "#13244a" } },
+      {
+        id: "sat",
+        type: "raster",
+        source: "eox",
+        // A touch more contrast and colour, closer to the Google Earth look.
+        paint: { "raster-fade-duration": 200, "raster-contrast": 0.12, "raster-saturation": 0.15, "raster-brightness-min": 0.02 },
+      },
       { id: "kh-fill", type: "fill", source: "kh", paint: { "fill-color": "#7dd3fc", "fill-opacity": 0 } },
       { id: "kh-line", type: "line", source: "kh", paint: { "line-color": "#ffffff", "line-width": 1.2, "line-opacity": 0.9 } },
       {
@@ -129,6 +191,8 @@ export function SatelliteGlobe({
   const router = useRouter();
   const mapEl = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
+  const haloRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const loadedRef = useRef(false);
   const detRef = useRef(detections);
@@ -148,6 +212,7 @@ export function SatelliteGlobe({
     if (!el) return;
     let cancelled = false;
     let map: MLMap | null = null;
+    const disposers: (() => void)[] = [];
 
     (async () => {
       const ml = (await import("maplibre-gl")).default;
@@ -174,6 +239,15 @@ export function SatelliteGlobe({
           pitchWithRotate: false,
           touchPitch: false,
           renderWorldCopies: false,
+          // Stop at LAT_MIN / LAT_MAX so the view can't be dragged onto a pole. When the latitude is clamped,
+          // shift the zoom the same way MapLibre does while panning, so the planet keeps its size.
+          transformConstrain: (lngLat, zoom) => {
+            const lat = Math.min(LAT_MAX, Math.max(LAT_MIN, lngLat.lat));
+            const rad = Math.PI / 180;
+            const z = lat === lngLat.lat ? zoom : zoom + Math.log2(Math.cos(lat * rad) / Math.cos(lngLat.lat * rad));
+            const minZ = Math.max(0.5, globeZoom - 1.6) + Math.log2(Math.cos(lat * rad));
+            return { center: new ml.LngLat(lngLat.lng, lat), zoom: Math.min(9, Math.max(minZ, z)) };
+          },
           // On phones, one finger keeps scrolling the page; two fingers move the globe.
           cooperativeGestures: touch,
         });
@@ -194,15 +268,120 @@ export function SatelliteGlobe({
         const canvas = m.getCanvas();
         const cx = el.clientWidth / 2;
         const cy = el.clientHeight / 2;
-        const r = radiusAt(m.getZoom());
-        const lens = Math.min(r * 1.02, lensMax);
+        // Camera distance: MapLibre's own value, else its default (field of view ≈ 36.87° → 1.5 × height).
+        const d = (m as unknown as { transform?: { cameraToCenterDistance?: number } }).transform?.cameraToCenterDistance || 1.5 * el.clientHeight;
+        const r = silhouette(radiusAt(m.getZoom(), m.getCenter().lat), d);
+        const lens = Math.min(r + 0.5, lensMax);
         canvas.style.clipPath = `circle(${lens}px at ${cx}px ${cy}px)`;
+        // Atmosphere + sphere shading follow the circle. They fade out once zoomed past the lens, where the
+        // circle is a magnifying window rather than the planet's edge.
+        const fx = Math.max(0, Math.min(1, 1 - (r - lensMax) / (lensMax * 0.25)));
+        const halo = haloRef.current;
+        const shade = shadeRef.current;
+        const put = (node: HTMLDivElement | null, rad: number, opacity: number) => {
+          if (!node) return;
+          const s = node.style;
+          s.left = `${cx - rad}px`;
+          s.top = `${cy - rad}px`;
+          s.width = s.height = `${rad * 2}px`;
+          s.opacity = String(opacity);
+        };
+        put(halo, lens * HALO_SCALE, fx);
+        put(shade, lens, 0.35 + 0.65 * fx);
       };
+
+      // ---- Idle drift around Cambodia (off with reduced motion, paused while the visitor uses the globe) ----
+      let driftOn = false;
+      let driftStart = 0;
+      let raf = 0;
+      let idleTimer = 0;
+      /** Bumped on every interaction so a pending "start drifting" callback knows it is stale. */
+      let driftToken = 0;
+      let onScreen = true;
+      let hovering = false;
+
+      const driftFrame = (now: number) => {
+        if (!driftOn) return;
+        if (!driftStart) driftStart = now;
+        const segs = DRIFT_PATH.length - 1;
+        const pos = ((now - driftStart) / DRIFT_SEG_MS) % segs;
+        const i = Math.floor(pos);
+        const k = smooth(pos - i);
+        const [x0, y0] = DRIFT_PATH[i];
+        const [x1, y1] = DRIFT_PATH[i + 1];
+        const x = x0 + (x1 - x0) * k;
+        const y = y0 + (y1 - y0) * k;
+        // Pixels → degrees at the current zoom, so the on-screen swing is the same at any zoom.
+        const ampPx = Math.min(el.clientWidth, el.clientHeight) * DRIFT_AMP;
+        const degPerPx = 180 / (Math.PI * radiusAt(m.getZoom(), KH[1]));
+        // Moving the globe right means the camera looks further west, and so on.
+        m.jumpTo({ center: [KH[0] - x * ampPx * degPerPx, KH[1] - y * ampPx * degPerPx] });
+        raf = requestAnimationFrame(driftFrame);
+      };
+      const startDrift = () => {
+        if (reduceMotion || driftOn || !onScreen || hovering) return;
+        driftOn = true;
+        driftStart = 0;
+        raf = requestAnimationFrame(driftFrame);
+      };
+      const stopDrift = () => {
+        driftOn = false;
+        cancelAnimationFrame(raf);
+      };
+      /** Glide back to Cambodia, then start drifting (unless the visitor touches the globe meanwhile). */
+      const resumeDrift = () => {
+        if (reduceMotion || driftOn || !onScreen || hovering) return;
+        const tok = ++driftToken;
+        m.easeTo({ center: KH, duration: 2400, essential: true });
+        m.once("moveend", () => {
+          if (tok === driftToken) startDrift();
+        });
+      };
+      const scheduleDrift = () => {
+        window.clearTimeout(idleTimer);
+        if (!reduceMotion) idleTimer = window.setTimeout(resumeDrift, DRIFT_IDLE_MS);
+      };
+      /** Any drag / zoom / tap / key press: stop now, try again after a quiet spell. */
+      const pauseDrift = () => {
+        driftToken++;
+        stopDrift();
+        scheduleDrift();
+      };
+      const events = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+      events.forEach((ev) => el.addEventListener(ev, pauseDrift, { passive: true }));
+      // Don't animate (or burn GPU) while the hero is scrolled out of view.
+      const io = new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        if (!onScreen) {
+          driftToken++;
+          stopDrift();
+          window.clearTimeout(idleTimer);
+        } else if (loadedRef.current && !driftOn) {
+          scheduleDrift();
+        }
+      });
+      io.observe(el);
+      disposers.push(() => {
+        stopDrift();
+        window.clearTimeout(idleTimer);
+        io.disconnect();
+        events.forEach((ev) => el.removeEventListener(ev, pauseDrift));
+      });
 
       let hoverKey = "";
       let hoverToken = 0;
       const setHov = (h: Hover, key: string, filter: unknown[]) => {
         if (!loadedRef.current) return;
+        // Hold still while a card is open, so the marker under the cursor doesn't slide away.
+        if (h && !hovering) {
+          hovering = true;
+          driftToken++;
+          stopDrift();
+          window.clearTimeout(idleTimer);
+        } else if (!h && hovering) {
+          hovering = false;
+          scheduleDrift();
+        }
         hoverKey = key;
         hoverRef.current = h;
         setHover(h);
@@ -305,7 +484,14 @@ export function SatelliteGlobe({
         loadedRef.current = true;
         (m.getSource("fires") as GeoJSONSource).setData(toGeoJSON(detRef.current));
         clip();
-        if (!reduceMotion) m.flyTo({ center: KH, zoom: home, duration: 2600, essential: true, curve: 1.2 });
+        if (!reduceMotion) {
+          m.flyTo({ center: KH, zoom: home, duration: 2600, essential: true, curve: 1.2 });
+          // Start drifting once the intro lands (skipped if the visitor grabs the globe during it).
+          const tok = driftToken;
+          m.once("moveend", () => {
+            if (tok === driftToken) startDrift();
+          });
+        }
       });
       m.on("move", () => {
         clip();
@@ -366,6 +552,7 @@ export function SatelliteGlobe({
 
     return () => {
       cancelled = true;
+      disposers.forEach((d) => d());
       loadedRef.current = false;
       mapRef.current = null;
       map?.remove();
@@ -383,10 +570,14 @@ export function SatelliteGlobe({
 
   return (
     <div className={`relative select-none ${className}`}>
+      {/* Atmosphere: a blue glow just outside the planet's edge (behind the clipped canvas). */}
+      <div ref={haloRef} aria-hidden className="pointer-events-none absolute left-0 top-0 rounded-full" style={{ background: HALO_BG }} />
       {/* MapLibre forces position:relative on its container, so it must size itself inside a positioned box. */}
       <div className="absolute inset-0">
         <div ref={mapEl} role="img" aria-label={t(G.label)} className="h-full w-full" />
       </div>
+      {/* Sphere shading on top of the imagery: sunlit highlight, darker limb, thin blue haze at the rim. */}
+      <div ref={shadeRef} aria-hidden className="pointer-events-none absolute left-0 top-0 rounded-full" style={{ background: SHADE_BG }} />
 
       <div
         ref={tipRef}

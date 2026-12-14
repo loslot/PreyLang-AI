@@ -690,8 +690,7 @@ export function GarudaNagaMonument({ className }: Props) {
     rect(4, 173.5, 132, 1),
   ];
   for (let a = 195; a <= 345; a += 15) {
-    const r = (deg: number, rad: number) => `${70 + rad * Math.cos((deg * Math.PI) / 180)},${20 + rad * Math.sin((deg * Math.PI) / 180)}`;
-    holes.push(`M${r(a - 1.5, 5)} L${r(a - 2.5, 17)} L${r(a + 2.5, 17)} L${r(a + 1.5, 5)} Z`); // fan rays
+    holes.push(`M${polar(70, 20, a - 1.5, 5)} L${polar(70, 20, a - 2.5, 17)} L${polar(70, 20, a + 2.5, 17)} L${polar(70, 20, a + 1.5, 5)} Z`); // fan rays
   }
   for (let i = 0; i < 5; i++) holes.push(rect(11 + i * 24.4, 177, 20, 11)); // pavilion openings
   for (const y of [46, 50, 54]) holes.push(`M36,${y - 2} L60,${y + 4} L60,${y + 5} L36,${y - 1} Z`, `M104,${y - 2} L80,${y + 4} L80,${y + 5} L104,${y - 1} Z`); // wing feathers
@@ -744,7 +743,7 @@ export function GarudaNagaMonument({ className }: Props) {
           <path d="M64,50 L56,44 L55,34 M76,50 L84,44 L85,34" {...line} strokeWidth={3.4} />
           {Array.from({ length: 11 }, (_, k) => {
             const a = ((180 + k * 18) * Math.PI) / 180;
-            return <circle key={k} cx={70 + 20 * Math.cos(a)} cy={20 + 20 * Math.sin(a)} r={2.2} />;
+            return <circle key={k} cx={+(70 + 20 * Math.cos(a)).toFixed(2)} cy={+(20 + 20 * Math.sin(a)).toFixed(2)} r={2.2} />;
           })}
         </>
       }
