@@ -7,7 +7,6 @@ import { fetchDetections, fetchPublicOverview, type Detection, type PublicOvervi
 import { formatDay, usePrefs } from "@/lib/prefs";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { Legend } from "@/components/map/Legend";
-import { EarthBackdrop } from "@/components/auth/EarthBackdrop";
 
 // Same map as the public /map page: satellite basemap, fire clusters and rings.
 const FireMap = dynamic(() => import("@/components/map/FireMap"), {
@@ -88,16 +87,15 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
           <Legend />
         </div>
       </div>
-      <main className="relative isolate flex flex-col overflow-hidden px-6 py-6 sm:px-10">
-        <div className="relative z-10 flex items-center justify-between">
+      <main className="flex flex-col px-6 py-6 sm:px-10">
+        <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <Logo className="h-7 w-7" />
             <span className="font-semibold text-text" lang="en">PreyLang-AI</span>
           </Link>
           <div className="flex items-center gap-2"><ThemeSwitch /><LangSwitch /></div>
         </div>
-        <div className="relative z-10 my-auto w-full max-w-sm self-center py-10">{children}</div>
-        <EarthBackdrop />
+        <div className="my-auto w-full max-w-sm self-center py-10">{children}</div>
       </main>
     </div>
   );

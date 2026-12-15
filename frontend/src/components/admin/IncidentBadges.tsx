@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, TriangleAlert } from "lucide-react";
+import { Ban, Flame, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { IncidentStatus, RiskLevel } from "@/lib/api";
 import { statusLabel } from "@/lib/adminStrings";
 import { usePrefs } from "@/lib/prefs";
@@ -34,20 +34,21 @@ export function priorityTier(score: number): { color: string; label: { km: strin
 }
 
 /** "▲ 44 · Medium" */
-export function PriorityBadge({ score, showLabel = false }: { score: number; showLabel?: boolean }) {
+export function PriorityBadge({ score, showLabel = false, sep = "·" }: { score: number; showLabel?: boolean; sep?: string }) {
   const { t } = usePrefs();
   const tier = priorityTier(score);
+  const Icon = score >= 75 ? Flame : TriangleAlert; // flame for Urgent, warning triangle below
   return (
     <span
       className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-medium"
       style={riskTint(tier.color)}
       title={t(tier.label)}
     >
-      <TriangleAlert aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />
+      <Icon aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />
       <span className="num">{Math.round(score)}</span>
       {showLabel ? (
         <>
-          <span aria-hidden>·</span>
+          <span aria-hidden>{sep}</span>
           <span>{t(tier.label)}</span>
         </>
       ) : (
@@ -58,7 +59,7 @@ export function PriorityBadge({ score, showLabel = false }: { score: number; sho
 }
 
 /** Chance of fire tomorrow: risk word + percent, or a quiet outlined "No score". */
-export function ScoreBadge({ level, score }: { level: RiskLevel | null; score: number | null }) {
+export function ScoreBadge({ level, score, icon }: { level: RiskLevel | null; score: number | null; icon?: LucideIcon }) {
   const { t } = usePrefs();
   const s = riskStyle(level);
   if (score === null || level === null) {
@@ -68,7 +69,7 @@ export function ScoreBadge({ level, score }: { level: RiskLevel | null; score: n
       </Chip>
     );
   }
-  const Icon = s.Icon;
+  const Icon = icon ?? s.Icon;
   return (
     <span className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-medium" style={riskTint(s.color)}>
       <Icon aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />

@@ -1,14 +1,14 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
-import { CalendarDays, Download, Flame, Search, SearchX } from "lucide-react";
+import { CalendarDays, Download, Flame, Search, SearchX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { exportIncidentsUrl, fetchIncidentDates, fetchIncidents, fetchStatus, type DateCount, type Incident } from "@/lib/api";
 import { A, STATUS_ORDER, statusLabel } from "@/lib/adminStrings";
 import { districtAt, loadDistricts, type District } from "@/lib/places";
 import { formatDay, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
-import { BTN_OUTLINE, FilterSelect, PageHeader, SearchInput } from "@/components/admin/PageHeader";
+import { BTN_OUTLINE, BTN_PRIMARY, FilterSelect, PageHeader, SearchInput } from "@/components/admin/PageHeader";
 import { Card, Chip, EmptyState } from "@/components/admin/ui";
 import { IncidentDrawer } from "@/components/admin/IncidentDrawer";
 import { IncidentTable, Pagination, placeLine } from "@/components/admin/IncidentTable";
@@ -147,7 +147,7 @@ export default function IncidentsPage() {
         }
       >
         <a
-          className={`${BTN_OUTLINE} ${!day ? "pointer-events-none opacity-50" : ""}`}
+          className={`${BTN_PRIMARY} ${!day ? "pointer-events-none opacity-50" : ""}`}
           href={exportIncidentsUrl({ date_from: day, date_to: day, status, risk_level: risk, protected_area: area })}
           aria-disabled={!day}
           download
@@ -157,16 +157,16 @@ export default function IncidentsPage() {
       </PageHeader>
 
       {/* Filters */}
-      <Card aria-label="Filters" className="mb-6 grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)] lg:p-6">
-        <FilterSelect label={t(S.chooseDay)} value={day} onChange={setDay} icon={<CalendarDays />}>
+      <Card aria-label="Filters" className="mb-6 grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center lg:p-6">
+        <FilterSelect solid label={t(S.chooseDay)} value={day} onChange={setDay} icon={<CalendarDays />} className="lg:w-[13.5rem]">
           {dates.length === 0 && <option value="">{t(S.noData)}</option>}
           {dates.map((d) => (
             <option key={d.date} value={d.date}>
-              {formatDay(d.date, lang, "short")} • {d.incidents}
+              {formatDay(d.date, lang, "short")} {d.date.slice(0, 4)}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label={t(A.status)} value={status} onChange={setStatus}>
+        <FilterSelect solid label={t(A.status)} value={status} onChange={setStatus} className="lg:w-[10.5rem]">
           <option value="">{t(A.allStatuses)}</option>
           {STATUS_ORDER.map((s) => (
             <option key={s} value={s}>
@@ -174,7 +174,7 @@ export default function IncidentsPage() {
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label={t(A.riskLevel)} value={risk} onChange={setRisk}>
+        <FilterSelect solid label={t(A.riskLevel)} value={risk} onChange={setRisk} className="lg:w-[10.5rem]">
           <option value="">{t(A.allRisks)}</option>
           {RISKS.map((r) => (
             <option key={r} value={r}>
@@ -182,7 +182,7 @@ export default function IncidentsPage() {
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label={t(A.areas)} value={area} onChange={setArea}>
+        <FilterSelect solid label={t(A.areas)} value={area} onChange={setArea} className="lg:w-[10.5rem]">
           <option value="">{t(A.allAreas)}</option>
           {areas.map((a) => (
             <option key={a} value={a}>
@@ -190,7 +190,26 @@ export default function IncidentsPage() {
             </option>
           ))}
         </FilterSelect>
-        <SearchInput label={t(A.searchIncidents)} value={query} onChange={setQuery} icon={<Search />} className="sm:col-span-2 lg:col-span-1" />
+        <div className="flex gap-3 sm:col-span-2 lg:min-w-[16rem] lg:flex-1">
+          <SearchInput
+            label={t(A.searchIncidents)}
+            value={query}
+            onChange={setQuery}
+            icon={<Search />}
+            className="flex-1"
+            inputClassName="border-accent/70"
+          />
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!filtered}
+            aria-label={t(A.clearFilters)}
+            title={t(A.clearFilters)}
+            className="grid min-h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-accent text-on-accent transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <X aria-hidden className="h-5 w-5" />
+          </button>
+        </div>
       </Card>
 
       {/* Table */}

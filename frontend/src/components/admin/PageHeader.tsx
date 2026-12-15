@@ -60,9 +60,9 @@ export const INPUT =
   "min-h-11 w-full rounded-[10px] border border-edge bg-panel px-3 text-[15px] text-text placeholder:text-muted/80 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
 export const INPUT_ICON = "pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted";
 
-function Chevron() {
+function Chevron({ className = "text-muted" }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted">
+    <svg aria-hidden viewBox="0 0 20 20" className={`pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 ${className}`}>
       <path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -74,6 +74,7 @@ export function FilterSelect({
   onChange,
   icon,
   className = "",
+  solid = false,
   children,
 }: {
   label: string;
@@ -81,16 +82,25 @@ export function FilterSelect({
   onChange: (v: string) => void;
   icon?: React.ReactNode;
   className?: string;
+  /** Filled accent style (white text on brand green). */
+  solid?: boolean;
   children: React.ReactNode;
 }) {
+  const tone = solid ? "text-on-accent" : "text-muted";
   return (
     <label className={`relative block min-w-0 ${className}`}>
       <span className="sr-only">{label}</span>
-      {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</span>}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`${INPUT} appearance-none truncate pr-10 ${icon ? "pl-10" : ""}`}>
+      {icon && <span className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${tone} [&>svg]:h-[18px] [&>svg]:w-[18px]`}>{icon}</span>}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${INPUT} appearance-none truncate pr-10 ${icon ? "pl-10" : ""} ${
+          solid ? "border-accent bg-accent font-medium text-on-accent hover:brightness-110 focus:ring-accent/40 [&>option]:bg-panel [&>option]:text-text" : ""
+        }`}
+      >
         {children}
       </select>
-      <Chevron />
+      <Chevron className={tone} />
     </label>
   );
 }
@@ -101,18 +111,20 @@ export function SearchInput({
   onChange,
   icon,
   className = "",
+  inputClassName = "",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   icon: React.ReactNode;
   className?: string;
+  inputClassName?: string;
 }) {
   return (
     <label className={`relative block min-w-0 ${className}`}>
       <span className="sr-only">{label}</span>
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</span>
-      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} className={`${INPUT} pl-10`} />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} className={`${INPUT} pl-10 ${inputClassName}`} />
     </label>
   );
 }

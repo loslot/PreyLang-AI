@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
 import { M } from "@/lib/mapStrings";
 import { usePrefs } from "@/lib/prefs";
-import { cambodiaTime } from "@/lib/time";
+import { ageText, cambodiaTime } from "@/lib/time";
 import { CAMBODIA_BOUNDS, DEFAULT_LAYERS, type Focus, type LayerKey } from "./mapTypes";
 import { BASE_MODES, BASE_SOURCES, FONT, buildBaseStyle, isLightBase, outlineStyle, type BaseMode, type ProjectionMode } from "./basemaps";
 
@@ -541,11 +541,16 @@ export default function FireMap({
     popup.current?.remove();
     const d = selectedId != null ? byId.get(selectedId) : undefined;
     if (!d) return;
-    map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 12), duration: reduceMotion ? 0 : 1200, essential: true, padding });
-    popup.current = new maplibregl.Popup({ closeButton: true, maxWidth: "320px", offset: 14, className: "fire-popup" })
+    // Popup sits above the point, so centre the point lower on screen to leave room for the card.
+    const room = Math.min(170, map.getContainer().clientHeight / 4);
+    map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, room], duration: reduceMotion ? 0 : 1200, essential: true, padding });
+    popup.current = new maplibregl.Popup({ closeButton: true, anchor: "bottom", maxWidth: "min(340px, calc(100vw - 24px))", offset: 14, className: "fire-popup" })
       .setLngLat([d.lon, d.lat])
       .setHTML(popupHTML(d, lang, t))
       .addTo(map);
+    popup.current.getElement()?.querySelector("[data-fp=zoom]")?.addEventListener("click", () => {
+      map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom() + 2, 15), duration: reduceMotion ? 0 : 900, essential: true, padding });
+    });
     popup.current.on("close", () => {
       if (latest.current.selectedId === d.id) selectRef.current?.(null);
     });
@@ -704,24 +709,64 @@ function MapModeIcon({ mode }: { mode: BaseMode }) {
 
 type T = (l: { km: string; en: string }) => string;
 
+// Lucide icon paths, inlined because the popup is an HTML string (not React).
+const ICON = {
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  zoom: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/>',
+  route: '<polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>',
+};
+const icon = (name: keyof typeof ICON, cls = "") =>
+  `<svg class="fp-i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+
+/** Detections this recent get the "New" badge (same cut-off as the map legend's newest colour). */
+const NEW_MS = 6 * 3600_000;
+
 function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
   const place = [d.commune, d.district, d.province].filter(Boolean).join(", ");
   const conf = (M.conf as Record<string, { km: string; en: string }>)[d.confidence];
-  const rows: [string, string][] = [
-    [t(M.detected), `<span class="num">${esc(cambodiaTime(d.time_utc, lang))}</span> <span class="faint">${esc(t(M.cambodiaTime))}</span>`],
-    [t(M.satellite), esc(d.satellite_label)],
-    [t(M.frp), `<span class="num">${esc(d.frp.toFixed(1))} MW</span>`],
-    [t(M.confidence), esc(conf ? t(conf) : d.confidence)],
-    [t(M.dayNight), esc(d.daynight === "D" ? t(M.day) : d.daynight === "N" ? t(M.night) : "—")],
-    [t(M.protectedArea), esc(d.protected_area ?? t(M.none))],
-    [t(M.place), esc(place || "—")],
-    [
-      t(M.aiScore),
-      d.score !== null
-        ? `<span class="num">${Math.round(d.score * 100)}%</span> <span class="faint">${esc(t(M.riskNote))}</span>`
-        : `<span class="faint">${esc(d.satellite === "N21" ? t(M.aiOnlyN20) : t(M.aiNone))}</span>`,
-    ],
-  ];
-  return `<div class="fp" lang="${lang}"><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
-  <p class="fp-src">NASA FIRMS · ${esc(d.satellite_label)} VIIRS · 375 m</p></div>`;
+  const confTone = d.confidence === "high" ? "warn" : d.confidence === "low" ? "muted" : "ok";
+  const isNew = Date.now() - Date.parse(d.time_utc) <= NEW_MS;
+  const day = d.daynight === "D", night = d.daynight === "N";
+  const field = (label: string, value: string) => `<div class="fp-f"><p class="fp-l">${esc(label)}</p>${value}</div>`;
+  const ai =
+    d.score !== null
+      ? `${esc(t(M.aiScore))}: <span class="num">${Math.round(d.score * 100)}%</span> · ${esc(t(M.riskNote))}`
+      : `${esc(t(M.aiScore))}: ${esc(d.satellite === "N21" ? t(M.aiOnlyN20) : t(M.aiNone))}`;
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${d.lat.toFixed(5)},${d.lon.toFixed(5)}`;
+  return `<div class="fp" lang="${lang}">
+  <header class="fp-head">
+    <p class="fp-badge">${icon("flame")}<span>${esc(t(M.fireDetection))}</span>${isNew ? `<span class="fp-new">${esc(t(M.newBadge))}</span>` : ""}</p>
+    <h3 class="fp-title">${esc(t(M.detailsTitle))}</h3>
+  </header>
+  <section class="fp-when">
+    <p class="fp-l">${esc(t(M.detected))}</p>
+    <p class="fp-time">${icon("clock")}<span class="num">${esc(cambodiaTime(d.time_utc, lang))}</span></p>
+    <p class="fp-sub">${esc(t(M.ict))} · ${esc(ageText(d.time_utc, lang))}</p>
+  </section>
+  <section class="fp-grid">
+    <div class="fp-col">
+      ${field(t(M.satellite), `<p class="fp-v">${esc(d.satellite_label)} <span class="fp-chip">VIIRS · 375 m</span></p>`)}
+      ${field(t(M.frp), `<p class="fp-v fp-fire">${icon("flame")}<span class="num">${esc(d.frp.toFixed(1))} MW</span></p>`)}
+      ${field(t(M.confidence), `<p class="fp-v"><span class="fp-chip fp-${confTone}">${esc(conf ? t(conf) : d.confidence)}</span></p>`)}
+      ${field(t(M.dayNight), `<p class="fp-v">${day ? icon("sun", "fp-sun") : night ? icon("moon") : ""}<span>${esc(day ? t(M.day) : night ? t(M.night) : "—")}</span></p>`)}
+    </div>
+    <div class="fp-col">
+      ${field(t(M.protectedArea), `<p class="fp-v fp-wrap">${d.protected_area ? icon("shield", "fp-shield") : ""}<span>${esc(d.protected_area ?? t(M.none))}</span></p>`)}
+      ${field(t(M.place), `<p class="fp-v fp-wrap">${icon("pin", "fp-muted")}<span>${esc(place || "—")}</span></p>`)}
+    </div>
+  </section>
+  <div class="fp-src">
+    <p>${esc(t(M.source))}: NASA FIRMS · ${esc(d.satellite_label)} VIIRS</p>
+    <p class="fp-ai">${ai}</p>
+  </div>
+  <div class="fp-actions">
+    <button type="button" class="fp-btn" data-fp="zoom">${icon("zoom")}<span>${esc(t(M.zoomIn))}</span></button>
+    <a class="fp-btn" href="${directions}" target="_blank" rel="noopener noreferrer">${icon("route")}<span>${esc(t(M.directions))}</span></a>
+  </div>
+</div>`;
 }

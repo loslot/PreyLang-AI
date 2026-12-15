@@ -11,7 +11,7 @@ import type * as GeoJSON from "geojson";
 const KH: [number, number] = [104.9, 12.6];
 const START: [number, number] = [38, 6];
 /** How far past the whole-globe view the intro zooms into Cambodia (1 = twice as close). */
-const KH_ZOOM_IN = 2;
+const KH_ZOOM_IN = 2.6;
 /** Strongest fire in a group decides its colour (same scale as the rest of the site). */
 const FRP = ["coalesce", ["get", "maxFrp"], ["get", "frp"]];
 const FIRE_COLOR = ["step", FRP, "#FCD34D", 12, "#FB923C", 40, "#F97316", 100, "#EF4444"];
@@ -56,6 +56,9 @@ const DRIFT_SEG_MS = 5000;
 /** Quiet time after the visitor stops using the globe before the drift starts again. */
 const DRIFT_IDLE_MS = 5000;
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** Mouse-follow rotation: most the map turns (degrees) with the cursor at the globe's edge, and the easing per frame. */
+const FOLLOW_MAX = 25;
+const FOLLOW_EASE = 0.06;
 
 /**
  * Google-Earth-style look, drawn with CSS over / under the clipped canvas.
@@ -220,11 +223,13 @@ export function SatelliteGlobe({
       if (cancelled) return;
       const w = el.clientWidth || 400;
       const h = el.clientHeight || 400;
-      const homeR = Math.min(w, h) * 0.53 * scale;
+      /** The whole sphere always fits inside the box (never cut into a square by its edges). */
+      const fitR = Math.min(w, h) / 2 - 6;
+      const homeR = Math.min(Math.min(w, h) * 0.47 * scale, fitR);
       const globeZoom = zoomForRadius(homeR);
       const home = globeZoom + KH_ZOOM_IN;
       /** Largest round "window" the globe may grow to; past this, zooming magnifies inside the circle. */
-      const lensMax = Math.min(homeR * 1.15, w / 2 - 4, h * 0.75);
+      const lensMax = Math.min(homeR * 1.15, fitR);
       const touch = window.matchMedia("(hover: none)").matches;
 
       try {
@@ -236,8 +241,10 @@ export function SatelliteGlobe({
           minZoom: Math.max(0.5, globeZoom - 1.6),
           maxZoom: 9,
           attributionControl: false, // credited in the landing page Data sources list
-          dragRotate: false,
+          // Rotate the map (bearing): right-drag or Ctrl+drag, two-finger twist, Shift+←/→. Stays flat (no tilt).
+          dragRotate: true,
           pitchWithRotate: false,
+          maxPitch: 0, // keyboard Shift+↑/↓ would otherwise tilt it
           touchPitch: false,
           renderWorldCopies: false,
           // Stop at LAT_MIN / LAT_MAX so the view can't be dragged onto a pole. When the latitude is clamped,
@@ -260,8 +267,6 @@ export function SatelliteGlobe({
       mapRef.current = m;
       // A satellite tile that fails to load is harmless (the globe keeps drawing); keep it out of the console.
       m.on("error", () => undefined);
-      m.touchZoomRotate.disableRotation();
-      m.keyboard.disableRotation();
       // No on-map credit control: the imagery credit is listed in the landing page Data sources section.
 
       // ---- Keep the globe round: clip the canvas to a circle around the planet ----
@@ -333,7 +338,7 @@ export function SatelliteGlobe({
       const resumeDrift = () => {
         if (reduceMotion || driftOn || !onScreen || hovering) return;
         const tok = ++driftToken;
-        m.easeTo({ center: KH, duration: 2400, essential: true });
+        m.easeTo({ center: KH, bearing: 0, duration: 2400, essential: true }); // back to north-up too
         m.once("moveend", () => {
           if (tok === driftToken) startDrift();
         });
@@ -368,6 +373,46 @@ export function SatelliteGlobe({
         io.disconnect();
         events.forEach((ev) => el.removeEventListener(ev, pauseDrift));
       });
+
+      // ---- Map turns to follow the mouse (bearing), mouse/trackpad only, off with reduced motion ----
+      // Cursor left of the globe's centre turns the map one way, right of it the other, up to FOLLOW_MAX°.
+      // Eased every frame; holds still while a hover card is open, a button is down, or the camera is animating.
+      if (!reduceMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        let target = 0;
+        let pressed = false;
+        let followRaf = 0;
+        const onMove = (e: MouseEvent) => {
+          pressed = e.buttons !== 0;
+          if (hovering || pressed) return;
+          const r = el.getBoundingClientRect();
+          const x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+          target = Math.max(-1, Math.min(1, x)) * FOLLOW_MAX;
+        };
+        const onLeave = () => {
+          target = 0;
+        };
+        const onUp = () => {
+          pressed = false;
+        };
+        const follow = () => {
+          followRaf = requestAnimationFrame(follow);
+          if (!onScreen || pressed || hovering || m.isEasing()) return;
+          const cur = m.getBearing();
+          const diff = target - cur;
+          if (Math.abs(diff) < 0.05) return;
+          m.setBearing(cur + diff * FOLLOW_EASE);
+        };
+        window.addEventListener("mousemove", onMove, { passive: true });
+        window.addEventListener("mouseup", onUp);
+        document.documentElement.addEventListener("mouseleave", onLeave);
+        followRaf = requestAnimationFrame(follow);
+        disposers.push(() => {
+          cancelAnimationFrame(followRaf);
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          document.documentElement.removeEventListener("mouseleave", onLeave);
+        });
+      }
 
       let hoverKey = "";
       let hoverToken = 0;
@@ -575,7 +620,8 @@ export function SatelliteGlobe({
       <div ref={haloRef} aria-hidden className="pointer-events-none absolute left-0 top-0 rounded-full" style={{ background: HALO_BG }} />
       {/* MapLibre forces position:relative on its container, so it must size itself inside a positioned box. */}
       <div className="absolute inset-0">
-        <div ref={mapEl} role="img" aria-label={t(G.label)} className="h-full w-full" />
+        {/* Transparent: the global .maplibregl-map background would paint a square box around the planet. */}
+        <div ref={mapEl} role="img" aria-label={t(G.label)} className="h-full w-full" style={{ background: "transparent" }} />
       </div>
       {/* Sphere shading on top of the imagery: sunlit highlight, darker limb, thin blue haze at the rim. */}
       <div ref={shadeRef} aria-hidden className="pointer-events-none absolute left-0 top-0 rounded-full" style={{ background: SHADE_BG }} />
