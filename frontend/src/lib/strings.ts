@@ -28,7 +28,6 @@ export const S = {
   tryAgain: { km: "ព្យាយាមម្តងទៀត", en: "Try again" },
   offline: { km: "អ្នកមិនមានអ៊ីនធឺណិត — កំពុងបង្ហាញទិន្នន័យចុងក្រោយ", en: "You are offline — showing the last data" },
   loading: { km: "កំពុងផ្ទុក…", en: "Loading…" },
-  reduceMotion: { km: "បន្ថយចលនា", en: "Reduce motion" },
   language: { km: "ភាសា", en: "Language" },
   about: { km: "អំពី", en: "About" },
   close: { km: "បិទ", en: "Close" },

@@ -28,6 +28,9 @@ export const metadata: Metadata = {
   title: "PreyLang-AI",
   description:
     "PreyLang-AI ranks NASA fire detections in Cambodia so forest teams know where to go first.",
+  // The app has its own ខ្មែរ/EN switch. Browser translation rewrites the DOM before React hydrates
+  // (wrapping text in <font>), which breaks hydration and DOM updates.
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -38,7 +41,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="km" suppressHydrationWarning className={`${inter.variable} ${kantumruy.variable} ${jetbrains.variable}`}>
+    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruy.variable} ${jetbrains.variable}`}>
       <body suppressHydrationWarning className="min-h-dvh antialiased">
         <PrefsProvider>{children}</PrefsProvider>
       </body>

@@ -402,3 +402,193 @@ html[data-theme="light"] .hero-stars { display: none; }
 
 /* Admin: soft accent glow behind the page icon tile. */
 .accent-glow { box-shadow: 0 8px 20px -10px var(--color-accent); }
+
+/* Hero aurora (components/ui/motion/AuroraBackdrop.tsx). Cool palette only; transform/opacity only. */
+.aurora {
+  --aurora-a: var(--color-accent);
+  --aurora-b: #38bdf8;
+  --aurora-c: #2dd4bf;
+  --aurora-strength: 0.32;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+html[data-theme="light"] .aurora { --aurora-strength: 0.16; --aurora-b: #0ea5e9; }
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: var(--aurora-strength);
+  will-change: transform;
+}
+.aurora-blob--a {
+  width: 52vw; height: 52vw; max-width: 760px; max-height: 760px;
+  left: -12%; top: -30%;
+  background: radial-gradient(circle at 40% 40%, var(--aurora-a), transparent 65%);
+  animation: aurora-drift-a 26s ease-in-out infinite alternate;
+}
+.aurora-blob--b {
+  width: 44vw; height: 44vw; max-width: 640px; max-height: 640px;
+  right: -10%; top: -20%;
+  background: radial-gradient(circle at 60% 40%, var(--aurora-b), transparent 65%);
+  animation: aurora-drift-b 32s ease-in-out infinite alternate;
+}
+.aurora-blob--c {
+  width: 40vw; height: 40vw; max-width: 560px; max-height: 560px;
+  left: 30%; bottom: -35%;
+  background: radial-gradient(circle, var(--aurora-c), transparent 65%);
+  opacity: calc(var(--aurora-strength) * 0.8);
+  animation: aurora-drift-c 38s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift-a {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(14%, 10%) scale(1.15); }
+  100% { transform: translate(4%, 22%) scale(0.95); }
+}
+@keyframes aurora-drift-b {
+  0% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(-16%, 14%) scale(0.9); }
+  100% { transform: translate(-6%, -4%) scale(1.12); }
+}
+@keyframes aurora-drift-c {
+  0% { transform: translate(0, 0) scale(0.95); }
+  100% { transform: translate(-22%, -18%) scale(1.1); }
+}
+/* A soft diagonal light band that passes now and then, like a satellite scan. */
+.aurora-sweep {
+  position: absolute; inset: -50% -20%;
+  background: linear-gradient(105deg, transparent 42%, rgb(186 230 253 / 0.07) 50%, transparent 58%);
+  transform: translateX(-60%);
+  animation: aurora-sweep 14s ease-in-out infinite;
+}
+html[data-theme="light"] .aurora-sweep { background: linear-gradient(105deg, transparent 42%, rgb(23 96 60 / 0.06) 50%, transparent 58%); }
+@keyframes aurora-sweep {
+  0%, 35% { transform: translateX(-60%); }
+  75%, 100% { transform: translateX(60%); }
+}
+.aurora-particle {
+  position: absolute; bottom: -12px;
+  width: var(--size); height: var(--size);
+  border-radius: 9999px;
+  background: rgb(186 230 253 / 0.85);
+  box-shadow: 0 0 8px 1px rgb(125 211 252 / 0.55);
+  opacity: 0;
+  animation-name: aurora-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+html[data-theme="light"] .aurora-particle { background: var(--color-accent); box-shadow: 0 0 6px var(--color-accent); }
+@keyframes aurora-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 0.8; }
+  80% { opacity: 0.45; }
+  100% { transform: translate(var(--drift), -640px); opacity: 0; }
+}
+
+/* ---------- Sign-in card (user + admin login): clean, with subtle depth ---------- */
+.auth3d {
+  --tone: var(--color-accent);
+  perspective: 1400px;
+}
+.auth3d[data-tone="indigo"] {
+  --tone: var(--color-indigo);
+}
+/* Gentle entrance. On a wrapper, so the tilt transform stays free. */
+.auth3d-enter {
+  animation: auth3d-in 500ms var(--ease-forest) both;
+}
+@keyframes auth3d-in {
+  from { opacity: 0; transform: translateY(16px) rotateX(6deg); }
+  to { opacity: 1; transform: none; }
+}
+.auth3d-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, white 12%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 30px 60px -28px rgb(0 0 0 / 0.7);
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 600ms var(--ease-forest);
+}
+html[data-theme="light"] .auth3d-card {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.82);
+  box-shadow:
+    0 1px 2px rgb(16 40 28 / 0.06),
+    0 24px 48px -24px rgb(16 40 28 / 0.28);
+}
+.auth3d-card[data-active="true"] {
+  transition-duration: 200ms;
+}
+.auth3d-content {
+  padding: 28px;
+}
+@media (max-width: 420px) {
+  .auth3d-content { padding: 22px 18px; }
+}
+
+/* Primary button: a little depth that presses down on click */
+.auth3d-key {
+  background: var(--tone);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tone) 65%, #000);
+  transition: transform 100ms var(--ease-forest), box-shadow 100ms var(--ease-forest), filter 150ms;
+}
+.auth3d-key:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.auth3d-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--tone) 65%, #000);
+}
+
+/* Blurred satellite earth behind the auth forms (EarthBackdrop) */
+.earth-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-forest);
+}
+.earth-backdrop[data-ready="true"] {
+  opacity: 1;
+}
+.earth-backdrop-tiles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(115cqw, 115cqh);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  transform: translate(-50%, -50%);
+  filter: blur(14px) saturate(1.15);
+}
+.earth-backdrop-tiles img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+/* Darken (dark theme) or lighten (light theme) so the form stays easy to read */
+.earth-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent, rgb(0 0 0 / 0.35)),
+    color-mix(in srgb, var(--color-bg) 45%, transparent);
+}
+html[data-theme="light"] .earth-backdrop-shade {
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent, rgb(255 255 255 / 0.3)),
+    color-mix(in srgb, var(--color-bg) 35%, transparent);
+}

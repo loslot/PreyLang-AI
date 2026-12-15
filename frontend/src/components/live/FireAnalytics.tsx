@@ -69,6 +69,13 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
   const online = useOnline();
   const [places, setPlaces] = useState<Place[]>([]);
   const [filters, setFilters] = useState<SummaryFilters>(EMPTY_FILTERS);
+  const todayIso = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // Cambodia date
+  const dateError =
+    filters.from && filters.to && filters.from > filters.to
+      ? { km: "ថ្ងៃចាប់ផ្តើមត្រូវតែមុនថ្ងៃបញ្ចប់", en: "The start date must be before the end date" }
+      : (filters.from && filters.from > todayIso) || (filters.to && filters.to > todayIso)
+        ? { km: "មិនអាចជ្រើសថ្ងៃអនាគតបានទេ", en: "Dates cannot be in the future" }
+        : null;
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -95,11 +102,13 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
       .finally(() => setLoading(false));
   }, []);
 
+  const datesValid = !dateError;
   useEffect(() => {
+    if (!datesValid) return; // keep the last valid results while the date range is wrong
     const ctrl = new AbortController();
     load(filters, ctrl.signal);
     return () => ctrl.abort();
-  }, [filters, load]);
+  }, [filters, load, datesValid]);
 
   const provinces = useMemo(
     () => Array.from(new Set(places.filter((p) => p.type === "province").map((p) => p.name))).sort(),
@@ -176,11 +185,15 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
 
         {/* Filters */}
         <div className={`${card} mt-6 grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-6 lg:gap-4 lg:p-6`}>
+          {dateError && (
+            <p role="alert" className="text-sm text-danger sm:col-span-2 lg:col-span-6">{t(dateError)}</p>
+          )}
           <label className={fieldLabel}>
             <span>{t(T.from)}</span>
             <input
               type="date"
               value={filters.from ?? ""}
+              max={filters.to || todayIso}
               onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value }))}
               className={`${selectCls} num`}
             />
@@ -190,6 +203,8 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             <input
               type="date"
               value={filters.to ?? ""}
+              min={filters.from || undefined}
+              max={todayIso}
               onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))}
               className={`${selectCls} num`}
             />

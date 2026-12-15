@@ -35,6 +35,11 @@ os.environ["GEMINI_API_KEY"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["CAMBODIA_BORDER_PATH"] = str(TMP_DIR / "border.geojson")
 os.environ["LIVE_IMPORT_ENABLED"] = "false"
+os.environ["AUTO_EARLY_WARNING_ENABLED"] = "false"  # timed sends are tested by calling dispatch_tick
+os.environ["AUTO_ASSIGN_ENABLED"] = "false"
+os.environ["SEND_QUIET_HOURS"] = "20:00-06:00"  # fixed schedule: the developer's .env may hold test times
+os.environ["AUTO_EARLY_WARNING_TIME"] = "18:00"
+os.environ["AUTO_ASSIGN_TIMES"] = "06:00,17:00"
 os.environ["UPLOAD_DIR"] = str(TMP_DIR / "uploads")
 os.environ["TELEGRAM_BOT_TOKEN"] = "test-token"
 os.environ["TELEGRAM_CHAT_ID"] = "-100123"
@@ -234,6 +239,7 @@ def ranger_token(incident_id: int) -> str:
 
 
 def post_report(c: TestClient, incident_id: int, data: dict, files=None):
+    data = {"reporter": "Ranger Sok", **data}  # the reporter's name is required
     return c.post(f"/api/v1/ranger/{ranger_token(incident_id)}/reports", data=data, files=files)
 
 

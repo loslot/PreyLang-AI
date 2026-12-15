@@ -2,7 +2,7 @@ import datetime as _dt
 from datetime import date, datetime
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -143,8 +143,9 @@ class IngestSummaryResponse(BaseModel):
 class PredictRequest(BaseModel):
     fire_count: int = Field(default=1, ge=1, le=500)
     max_frp: float = Field(default=35.0, ge=0.0, le=5000.0)
-    bright_ti4: float = Field(default=345.0, ge=250.0, le=500.0)
-    bright_ti5: float = Field(default=305.0, ge=250.0, le=450.0)
+    # VIIRS I4 saturates at ~367 K; I5 (longer wave) reads cooler than I4 for a real fire pixel.
+    bright_ti4: float = Field(default=345.0, ge=270.0, le=370.0)
+    bright_ti5: float = Field(default=305.0, ge=250.0, le=340.0)
     temp_max_c: float = Field(default=37.5, ge=10.0, le=55.0)
     wind_speed_kmh: float = Field(default=22.0, ge=0.0, le=150.0)
     wind_direction_deg: float = Field(default=195.0, ge=0.0, le=360.0)
@@ -154,6 +155,12 @@ class PredictRequest(BaseModel):
     lon: float = Field(default=105.35, ge=102.3, le=107.7)
     protected_area_name: Optional[str] = Field(default=None, max_length=255)
     generate_advisory: bool = Field(default=False)
+
+    @model_validator(mode="after")
+    def _i5_not_hotter_than_i4(self) -> "PredictRequest":
+        if self.bright_ti5 > self.bright_ti4:
+            raise ValueError("Satellite reading I5 cannot be hotter than I4 for a fire pixel.")
+        return self
 
 
 class PredictResponse(BaseModel):
@@ -167,6 +174,8 @@ class PredictResponse(BaseModel):
     model_backend: str
     explanation: Optional[ScoreExplanation] = None
     advisory: Optional[AIAdvisoryOut] = None
+    # Inputs outside what the model saw in training (mean ± 3 sd): the score there is less reliable.
+    outside_training: List[str] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- Phase 2

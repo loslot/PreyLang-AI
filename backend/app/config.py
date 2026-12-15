@@ -1,9 +1,9 @@
+import logging
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     telegram_public_url: str = ""
     # Automatic early warning: after each import, post areas with a high model chance of fire tomorrow
     # to the channel WITHOUT admin approval. Each area is warned at most once per Cambodia day.
+    # Send schedule (Cambodia time). Nothing automatic is sent during quiet hours.
+    send_quiet_hours: str = "20:00-06:00"
+    auto_early_warning_time: str = "18:00"  # once a day, after the afternoon NASA pass has arrived
+    auto_assign_times: str = "06:00,17:00"  # ranger-group task rounds; each round lasts 3 hours
     auto_early_warning_enabled: bool = False
     auto_early_warning_min_score: float = 0.55  # 0.55 = HIGH, 0.80 = CRITICAL
     auto_early_warning_max_areas: int = 5
@@ -140,3 +144,35 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+ENV_FILE = BASE_DIR / ".env"
+_env_mtime: Optional[float] = None
+_env_seen = False
+
+
+def reload_settings_if_env_changed() -> bool:
+    """Pick up edits to backend/.env without a restart (used by the timed-send loop).
+
+    Returns True when the file changed and the new values were loaded. A file that does not
+    parse (e.g. half-saved) is ignored and the old settings stay in use.
+    Real environment variables still win over .env, as at startup.
+    """
+    global _env_mtime, _env_seen
+    try:
+        mtime: Optional[float] = ENV_FILE.stat().st_mtime
+    except OSError:
+        mtime = None
+    if not _env_seen:
+        _env_seen, _env_mtime = True, mtime
+        return False
+    if mtime == _env_mtime:
+        return False
+    _env_mtime = mtime
+    try:
+        Settings()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("backend/.env changed but could not be read; keeping old settings: %s", exc)
+        return False
+    get_settings.cache_clear()
+    return True

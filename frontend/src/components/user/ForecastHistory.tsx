@@ -23,7 +23,7 @@ export function ForecastHistory({ detections }: { detections: number }) {
   };
   const km = lang === "km";
   return (
-    <section className="border-b border-edge px-4 py-5 md:px-6" aria-labelledby="forecast-history-title">
+    <section aria-labelledby="forecast-history-title">
       <h2 id="forecast-history-title" className="text-lg font-semibold text-text">{km ? "ទស្សន៍ទាយ និងប្រវត្តិ" : "Forecast & history"}</h2>
       <p className="mt-1 text-sm text-muted">{km ? "ជ្រើសរើសថ្ងៃខាងមុខ។ ម៉ូដែលបច្ចុប្បន្នព្យាករណ៍តែថ្ងៃបន្ទាប់ប៉ុណ្ណោះ។" : "Choose a future day. The current model supports the next day only."}</p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={km ? "ថ្ងៃព្យាករណ៍" : "Forecast day"}>

@@ -11,7 +11,7 @@ from datetime import timedelta
 from typing import Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -142,17 +142,30 @@ class RegisterIn(_Strict):
 
 
 class LoginIn(_Strict):
-    email: str = Field(max_length=254)
-    password: str = Field(max_length=256)
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("email", "password")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Email and password are required.")
+        return v
 
 
 class ChangePasswordIn(_Strict):
-    current_password: str = Field(max_length=256)
+    current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=MIN_PASSWORD_LEN, max_length=256)
+
+    @model_validator(mode="after")
+    def _different(self) -> "ChangePasswordIn":
+        if self.new_password == self.current_password:
+            raise ValueError("The new password must be different from the current password.")
+        return self
 
 
 class DeleteAccountIn(_Strict):
-    password: str = Field(max_length=256)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class ResetIn(_Strict):
@@ -162,6 +175,8 @@ class ResetIn(_Strict):
 
 class ResetRequestIn(_Strict):
     email: str = Field(max_length=254)
+
+    _email = field_validator("email")(_check_email)
 
 
 class ProfileIn(_Strict):
@@ -261,7 +276,11 @@ def login(request: Request, response: Response, body: LoginIn, db: Session = Dep
             log_event(db, None, "account_locked", detail=f"user {user.id}")
         db.commit()
         raise fail
-    if (scope == "admin" and user.role != ROLE_MANAGER) or (scope == "user" and user.role != ROLE_USER):
+    if scope == "admin" and user.role != ROLE_MANAGER:
+        raise fail  # a user account never gets into the admin area
+    if scope == "user" and user.role == ROLE_MANAGER:
+        scope = "admin"  # an admin signing in on the user page gets an admin session; the page sends them to /admin
+    elif scope == "user" and user.role != ROLE_USER:
         raise fail
     user.failed_logins = 0
     user.locked_until = None

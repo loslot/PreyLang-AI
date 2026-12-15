@@ -12,18 +12,22 @@ export function BlurFade({
   delay = 0,
   yOffset = 8,
   className = "",
+  as = "div",
 }: {
   children: React.ReactNode;
   delay?: number;
   yOffset?: number;
   className?: string;
+  /** Render as a list item when used directly inside <ul>/<ol>. */
+  as?: "div" | "li";
 }) {
   const { reduceMotion } = usePrefs();
   if (reduceMotion) {
-    return <div className={className}>{children}</div>;
+    return as === "li" ? <li className={className}>{children}</li> : <div className={className}>{children}</div>;
   }
+  const M = as === "li" ? motion.li : motion.div;
   return (
-    <motion.div
+    <M
       className={className}
       initial={{ opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -31,6 +35,6 @@ export function BlurFade({
       transition={{ duration: DUR.page, delay, ease: EASE }}
     >
       {children}
-    </motion.div>
+    </M>
   );
 }
