@@ -165,7 +165,7 @@ export default function Landing() {
   const topPA = summary?.top_protected_areas.slice(0, 5) ?? [];
 
   const outlineBtn =
-    "inline-flex min-h-12 items-center gap-2 rounded-xl border border-accent/40 bg-panel px-5 text-[15px] font-medium text-accent transition-colors hover:bg-raised";
+    "inline-flex min-h-11 items-center gap-2 rounded-xl border border-accent/40 bg-panel px-5 text-[15px] font-medium text-accent transition-colors hover:bg-raised";
 
   return (
     <div className="min-h-dvh bg-bg text-text">
@@ -194,8 +194,8 @@ export default function Landing() {
           className="hero-stars pointer-events-none absolute inset-0"
         />
 
-        <div className="relative mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-14 md:px-10 md:py-20 lg:min-h-[680px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-          <div className="relative z-10 max-w-2xl">
+        <div className="relative mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-10 md:px-10 md:py-14 lg:min-h-[580px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          <div className="relative z-10 max-w-2xl lg:pb-20 xl:pb-24">
             {/* Freshness pill + refresh */}
             <BlurFade delay={0.02}>
               <div className="inline-flex flex-wrap items-center gap-3 rounded-full border border-edge bg-panel py-1.5 pl-4 pr-1.5 shadow-card">
@@ -234,22 +234,22 @@ export default function Landing() {
             </BlurFade>
 
             <BlurFade delay={0.08}>
-              <h1 className="mt-8 text-[36px] font-semibold leading-[1.15] tracking-tight text-text md:text-[52px] xl:text-[60px]">
+              <h1 className="mt-6 text-[28px] font-semibold leading-[1.15] tracking-tight text-text md:text-[36px] xl:text-[40px] [&:lang(km)]:leading-[1.5]">
                 {t(P.heroTitle)}
               </h1>
             </BlurFade>
 
             <BlurFade delay={0.14}>
-              <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-muted md:text-[18px]">
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted md:text-[17px]">
                 {t(P.heroLead)}
               </p>
             </BlurFade>
 
             <BlurFade delay={0.2}>
-              <div className="mt-10 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/map"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-6 text-[15px] font-medium text-on-accent shadow-card transition-[filter] hover:brightness-110"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-6 text-[15px] font-medium text-on-accent shadow-card transition-[filter] hover:brightness-110"
                 >
                   <MapIcon aria-hidden className="h-4 w-4" />
                   {t(P.openMap)}
@@ -455,19 +455,19 @@ export default function Landing() {
             <section className="group flex h-full flex-col items-center justify-center rounded-card border border-edge bg-raised px-8 py-12 text-center transition-colors hover:border-accent/50">
               <span
                 aria-hidden
-                className="grid h-16 w-16 place-items-center rounded-2xl bg-panel text-accent shadow-card transition-transform duration-500 ease-forest group-hover:-rotate-6 group-hover:scale-110"
+                className="grid h-20 w-20 place-items-center rounded-2xl bg-panel text-accent shadow-card transition-transform duration-500 ease-forest group-hover:-rotate-6 group-hover:scale-110"
               >
-                <Trees className="h-8 w-8" strokeWidth={1.8} />
+                <Trees className="h-10 w-10" strokeWidth={1.8} />
               </span>
-              <h2 className="mt-6 text-[22px] font-semibold tracking-tight text-text">
+              <h2 className="mt-7 text-[28px] font-semibold tracking-tight text-text">
                 {t(LD.protectTitle)}
               </h2>
-              <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">
+              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted">
                 {t(LD.protectBody)}
               </p>
               <Link
                 href="/about"
-                className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-6 text-[15px] font-medium text-on-accent transition-[filter] hover:brightness-110"
+                className="mt-9 inline-flex min-h-13 items-center gap-2 rounded-xl bg-accent px-8 text-[17px] font-medium text-on-accent transition-[filter] hover:brightness-110"
               >
                 {t(LD.learnMore)} <ArrowRight aria-hidden className="h-4 w-4" />
               </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -84,7 +85,7 @@ function StatTile({ icon: Icon, label, value, tone = "accent" }: { icon: LucideI
         <Icon aria-hidden className="h-5 w-5" />
       </span>
       <span className="min-w-0">
-        <span className="block font-mono text-xl font-semibold leading-tight text-text">{value}</span>
+        <span className="block num text-xl font-semibold leading-tight text-text">{value}</span>
         <span className="block truncate text-[12px] text-muted">{label}</span>
       </span>
     </div>
@@ -340,7 +341,7 @@ export default function UserDashboard() {
 
               <p className="mt-4 text-sm text-muted">
                 {day && <>{t(U.nasaDay)} <span className="text-text">{day}</span> · </>}
-                {t(U.lastUpdate)}: <span className="font-mono text-text">{utc(ov?.last_import_finished_at ?? null) ?? "—"}</span>
+                {t(U.lastUpdate)}: <span className="num text-text">{utc(ov?.last_import_finished_at ?? null) ?? "—"}</span>
                 {ov?.stale && <span className="ml-1 text-warn">· {t(S.oldData)}</span>}
               </p>
               {ov?.previous_visit === null && <p className="mt-1 text-[13px] text-muted">{t(U.firstVisit)}</p>}
@@ -391,7 +392,7 @@ export default function UserDashboard() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-text">{a.name}</span>
                         <span className="text-sm text-muted">
-                          {a.fires_today === null ? t(S.noDataDay) : <><span className={`font-mono ${fires > 0 ? "text-fire" : "text-text"}`}>{a.fires_today}</span> {t(U.firesToday)}</>}
+                          {a.fires_today === null ? t(S.noDataDay) : <><span className={`num ${fires > 0 ? "text-fire" : "text-text"}`}>{num(a.fires_today)}</span> {t(U.firesToday)}</>}
                         </span>
                       </span>
                       <span className="flex flex-col items-end gap-1">

@@ -44,7 +44,7 @@ export const L = {
   retry: { km: "ព្យាយាមម្តងទៀត", en: "Try again" },
   offline: { km: "អ្នកកំពុងក្រៅបណ្តាញ។ ទិន្នន័យដែលបង្ហាញអាចចាស់។", en: "You are offline. The data shown may be old." },
   stale: { km: "ទិន្នន័យចាស់ជាងធម្មតា", en: "Data is older than usual" },
-  noneDetected: { km: "ផ្កាយរណបមិនបានរកឃើញភ្លើងក្នុងរយៈពេលនេះទេ", en: "No fires detected by satellite in this period" },
+  noneDetected: { km: "ផ្កាយរណបមិនបានរកឃើញភ្លើងក្នុងរយៈពេលនេះទេ។", en: "No fires detected by satellite in this period." },
   noData: { km: "មិនទាន់មានទិន្នន័យ", en: "No data yet" },
   mw: { km: "MW", en: "MW" },
   showOnMap: { km: "បង្ហាញលើផែនទី", en: "Show on map" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import type { LucideIcon } from "lucide-react";
 import { CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -57,10 +58,10 @@ export function CardHeader({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h2 id={id} className={`font-semibold text-text ${size === "lg" ? "text-[18px]" : "text-base"}`}>
+        <h2 id={id} className={`font-semibold text-text ${size === "lg" ? "text-[18px]" : "text-[17px]"}`}>
           {title}
         </h2>
-        {sub && <p className={`text-muted ${size === "lg" ? "mt-0.5 text-[13px]" : "text-xs"}`}>{sub}</p>}
+        {sub && <p className={`text-muted ${size === "lg" ? "mt-0.5 text-[13px]" : "text-[13px]"}`}>{sub}</p>}
       </div>
       {right && <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] text-muted">{right}</div>}
     </div>
@@ -104,7 +105,7 @@ export function Kpi({
           {loading ? (
             <span className="block h-8 w-16 animate-pulse rounded-lg bg-raised" />
           ) : (
-            <p className={`num truncate text-[28px] font-semibold leading-none tracking-tight md:text-[30px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+            <p className={`num truncate text-[28px] font-semibold leading-none tracking-tight md:text-[30px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{typeof value === "number" ? num(value) : value}</p>
           )}
           <p className="mt-2 truncate text-[14px] text-muted">{label}</p>
           {sub && <div className="mt-1 truncate text-[12px] text-faint">{sub}</div>}
@@ -118,9 +119,9 @@ export function Kpi({
       {loading ? (
         <span className="mt-1.5 block h-7 w-16 animate-pulse rounded-lg bg-raised" />
       ) : (
-        <p className={`num relative mt-2 truncate text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{value}</p>
+        <p className={`num relative mt-2 truncate text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{typeof value === "number" ? num(value) : value}</p>
       )}
-      {sub && <p className="relative mt-2 truncate text-xs text-muted">{sub}</p>}
+      {sub && <p className="relative mt-2 truncate text-[13px] text-muted">{sub}</p>}
       {Icon && (
         <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.22] sm:block" strokeWidth={1.4} />
       )}
@@ -158,7 +159,7 @@ export function StatCard({
         {loading ? (
           <span className="mt-1 block h-5 w-12 animate-pulse rounded bg-panel/70" />
         ) : (
-          <div className="num mt-0.5 truncate text-lg font-bold leading-tight text-text">{value}</div>
+          <div className="num mt-0.5 truncate text-lg font-bold leading-tight text-text">{typeof value === "number" ? num(value) : value}</div>
         )}
       </div>
       <Icon aria-hidden className="absolute right-4 h-10 w-10 opacity-[0.18]" strokeWidth={1.3} />
@@ -199,7 +200,7 @@ export function Chip({
     <span
       title={title}
       style={style}
-      className={`inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full border border-transparent px-[9px] py-0.5 text-xs font-medium ${CHIP_VARIANT[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full border border-transparent px-[9px] py-0.5 text-[13px] font-medium ${CHIP_VARIANT[variant]} ${className}`}
     >
       {Icon && <Icon aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />}
       {children}
@@ -289,7 +290,7 @@ export function Segmented<V extends string>({
           >
             {o.label}
             {o.count !== undefined && (
-              <span className="num rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] px-1.5 text-[11px]">{o.count}</span>
+              <span className="num rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] px-1.5 text-[12px]">{num(o.count)}</span>
             )}
           </button>
         );

@@ -116,7 +116,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                   <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
                   <span className="sr-only truncate lg:not-sr-only">{t(label)}</span>
                   {count !== null && (
-                    <span className="num absolute right-1 top-1 rounded-full bg-accent px-1.5 text-[11px] leading-4 text-on-accent lg:static lg:ml-auto lg:px-2 lg:text-xs lg:leading-5">
+                    <span className="num absolute right-1 top-1 rounded-full bg-accent px-1.5 text-[12px] leading-4 text-on-accent lg:static lg:ml-auto lg:px-2 lg:text-[13px] lg:leading-5">
                       {count}
                     </span>
                   )}
@@ -133,7 +133,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               </span>
               <div className="hidden min-w-0 flex-1 lg:block">
                 <p className="truncate text-sm font-semibold text-text">{me.name}</p>
-                <p className="truncate text-xs text-muted">{me.email}</p>
+                <p className="truncate text-[13px] text-muted">{me.email}</p>
               </div>
             </>
           )}

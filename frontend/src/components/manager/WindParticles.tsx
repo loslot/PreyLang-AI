@@ -130,7 +130,7 @@ export function WindParticles({ map, lon, lat, towardDeg, speedKmh }: {
         className="pointer-events-none absolute left-0 top-0 z-[2] whitespace-nowrap rounded-md border border-edge bg-bg/85 px-2 py-1 text-[13px] text-text"
       >
         {t(LABEL)} · {COMPASS[lang][Math.round(towardDeg / 45) % 8]}
-        {speedKmh !== null && <span className="font-mono"> {Math.round(speedKmh)} km/h</span>}
+        {speedKmh !== null && <span className="num"> {Math.round(speedKmh)} km/h</span>}
       </div>
     </>
   );

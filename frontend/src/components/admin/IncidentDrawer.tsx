@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import dynamic from "next/dynamic";
 import { motion } from "motion/react";
 import { Flame, Trophy, X } from "lucide-react";
@@ -69,7 +70,7 @@ export function IncidentDrawer({ incident: i, ranked, place, onClose, onChanged 
     [t(A.incidentWord), `#${i.id}`, true],
     [t(A.detected), `${i.incident_date}, ${hhmm}`, true],
     [t(A.detectionsLabel), i.detection_count, true],
-    [t(A.firePower), `${i.max_frp.toFixed(1)} MW`, true],
+    [t(A.firePower), `${num(i.max_frp, 1)} MW`, true],
     [t(S.satellite), sats || "—", false],
     [t(A.teams), i.team_name ?? t(A.unassigned), false],
   ];
@@ -145,7 +146,7 @@ export function IncidentDrawer({ incident: i, ranked, place, onClose, onChanged 
           {/* Fire prediction, with its exact meaning */}
           <section className={`${SUB_CARD} mt-5`}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-text">{t(S.chanceTomorrow)}</h3>
+              <h3 className="text-[15px] font-semibold text-text">{t(S.chanceTomorrow)}</h3>
               <ScoreBadge level={i.risk_level} score={i.max_score} />
             </div>
             <p className="num mt-2 text-[26px] font-bold leading-tight" style={{ color: i.max_score === null ? "var(--color-muted)" : risk.color }}>

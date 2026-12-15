@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { motion } from "motion/react";
 import { Download, RotateCcw, RotateCw, ShieldCheck, TriangleAlert, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -161,7 +162,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
             {summary?.last_import_utc && (
-              <span className="text-xs text-muted">
+              <span className="text-[13px] text-muted">
                 {t(T.lastUpdate)}:{" "}
                 <span className="num">{cambodiaTime(summary.last_import_utc, lang)} ICT</span>
               </span>
@@ -323,7 +324,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                   <RollingNumber value={k.val} />
                 </p>
               )}
-              {k.sub && <p className="num mt-0.5 truncate text-xs text-muted">{k.sub}</p>}
+              {k.sub && <p className="num mt-0.5 truncate text-[13px] text-muted">{k.sub}</p>}
             </div>
           ))}
         </div>
@@ -394,7 +395,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                               <span className="truncate text-text" lang="en">
                                 <span className="num mr-2 text-muted">{i + 1}</span>
                                 {d.name}
-                                {d.province && <span className="ml-1.5 text-xs text-muted">({d.province})</span>}
+                                {d.province && <span className="ml-1.5 text-[13px] text-muted">({d.province})</span>}
                               </span>
                               <span className="num shrink-0 text-text">{d.detections.toLocaleString("en-US")}</span>
                             </span>
@@ -437,7 +438,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                             <td className="px-3 py-2.5 text-text" lang="en">{c.name}</td>
                             <td className="px-3 py-2.5 text-secondary" lang="en">{c.district ?? "—"}</td>
                             <td className="num px-3 py-2.5 text-right text-text">{c.detections.toLocaleString("en-US")}</td>
-                            <td className="num px-3 py-2.5 text-right text-text">{c.frp.toFixed(1)}</td>
+                            <td className="num px-3 py-2.5 text-right text-text">{num(c.frp, 1)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -460,7 +461,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                       <p className="num text-2xl font-bold leading-tight text-accent">
                         {a.detections.toLocaleString("en-US")}
                       </p>
-                      <p className="num text-[11px] text-muted">{Math.round(a.frp).toLocaleString("en-US")} MW</p>
+                      <p className="num text-[12px] text-muted">{Math.round(a.frp).toLocaleString("en-US")} MW</p>
                     </div>
                   ))}
                 </div>
@@ -640,7 +641,7 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
 
       <div className="grid w-full grid-cols-2 gap-2 text-[14px]">
         <div className="rounded-xl border border-edge px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-xs text-text">
+          <span className="flex items-center gap-1.5 text-[13px] text-text">
             <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
           </span>
           <p className="num mt-1 text-[18px] font-semibold text-text">
@@ -649,7 +650,7 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
           </p>
         </div>
         <div className="rounded-xl border border-edge px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-xs text-text">
+          <span className="flex items-center gap-1.5 text-[13px] text-text">
             <span aria-hidden className="h-2 w-2 rounded-full bg-fire" /> NOAA-21
           </span>
           <p className="num mt-1 text-[18px] font-semibold text-text">

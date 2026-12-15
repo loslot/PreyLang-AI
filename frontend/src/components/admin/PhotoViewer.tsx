@@ -147,7 +147,7 @@ export function PhotoViewer({
             </>
           )}
         </div>
-        <p className="text-center text-xs text-white/60">
+        <p className="text-center text-[13px] text-white/60">
           {cur.label && <span className="text-white/85">{cur.label}</span>}
           {many && <span className="num"> · {index + 1} / {items.length}</span>}
           <span className="hidden sm:inline"> · {t(T.hintZoom)}{many && ` · ${t(T.hintSwitch)}`}</span>

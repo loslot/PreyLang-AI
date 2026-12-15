@@ -335,9 +335,9 @@ export default function TeamsPage() {
                           </span>
                         ) : muted}
                         {fmtLoc(tm) ? (
-                          <p className="num mt-1 text-xs text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
+                          <p className="num mt-1 text-[13px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
                         ) : !tm.base_area ? (
-                          <p className="mt-1 text-xs text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
+                          <p className="mt-1 text-[13px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
                         ) : null}
                       </td>
                       <td className={TD}>
@@ -358,13 +358,13 @@ export default function TeamsPage() {
                         {(() => {
                           const twin = tm.telegram_chat_id && list.find((x) => x.id !== tm.id && x.telegram_chat_id === tm.telegram_chat_id);
                           return twin ? (
-                            <p className="mt-1 text-xs text-danger">
+                            <p className="mt-1 text-[13px] text-danger">
                               {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
                             </p>
                           ) : null;
                         })()}
                         {tm.telegram_chat_id && !isTelegramChatId(tm.telegram_chat_id) && (
-                          <p className="mt-1 text-xs text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
+                          <p className="mt-1 text-[13px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
                         )}
                       </td>
                       <td className={TD}>

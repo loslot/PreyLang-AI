@@ -74,7 +74,7 @@ export function SocialAuthButtons() {
           );
         })}
       </div>
-      <div className="mt-6 flex items-center gap-3 text-xs uppercase tracking-wide text-muted" role="separator">
+      <div className="mt-6 flex items-center gap-3 text-[13px] uppercase tracking-wide text-muted" role="separator">
         <span className="h-px flex-1 bg-edge" />
         {t(T.or)}
         <span className="h-px flex-1 bg-edge" />

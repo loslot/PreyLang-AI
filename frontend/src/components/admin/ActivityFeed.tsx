@@ -44,13 +44,13 @@ export function ActivityFeed({ items, onOpenIncident }: { items: ActivityItem[] 
                     />
                     <span className="block text-[13px] font-semibold text-text">{t(label)}</span>
                     {(a.detail || a.actor) && (
-                      <span className="block truncate text-xs text-muted">
+                      <span className="block truncate text-[13px] text-muted">
                         {a.detail}
                         {a.detail && a.actor ? " · " : ""}
                         {a.actor}
                       </span>
                     )}
-                    <span className="num block text-xs text-muted">
+                    <span className="num block text-[13px] text-muted">
                       {ago(a.at, lang)}
                       {a.incident_id ? ` · #${a.incident_id}` : ""}
                     </span>

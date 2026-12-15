@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Detection } from "@/lib/api";
@@ -672,7 +673,7 @@ export function GlobeTipBody({ hover, total }: { hover: Hover; total: number }) 
         <>
           <p className="text-[13px] font-semibold text-white">{t(G.cambodia)}</p>
           <p className="mt-0.5 text-[13px] text-slate-300">
-            <span className="num font-semibold text-white">{total}</span> {t(G.detections48)}
+            <span className="num font-semibold text-white">{num(total)}</span> {t(G.detections48)}
           </p>
           <p className="mt-2 text-[12px] text-sky-300">{t(G.open)}</p>
         </>
@@ -683,7 +684,7 @@ export function GlobeTipBody({ hover, total }: { hover: Hover; total: number }) 
     const conf = (M.conf as Record<string, { km: string; en: string }>)[d.confidence];
     return (
       <>
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: fireColor(d.frp) }}>
+        <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider" style={{ color: fireColor(d.frp) }}>
           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: fireColor(d.frp), boxShadow: `0 0 8px ${fireColor(d.frp)}` }} />
           {t(G.fire)}
         </p>
@@ -691,7 +692,7 @@ export function GlobeTipBody({ hover, total }: { hover: Hover; total: number }) 
         {d.protected_area && d.province && <p className="text-[12px] text-slate-400" lang="en">{d.province}</p>}
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
           <dt className="text-slate-400">{t(M.frp)}</dt>
-          <dd className="num text-right text-white">{d.frp.toFixed(1)} MW</dd>
+          <dd className="num text-right text-white">{num(d.frp, 1)} MW</dd>
           <dt className="text-slate-400">{t(M.satellite)}</dt>
           <dd className="text-right font-mono text-white">{d.satellite_label}</dd>
           <dt className="text-slate-400">{t(M.confidence)}</dt>

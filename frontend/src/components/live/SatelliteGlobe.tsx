@@ -58,6 +58,9 @@ const DRIFT_IDLE_MS = 5000;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Mouse-follow rotation: most the map turns (degrees) with the cursor at the globe's edge, and the easing per frame. */
 const FOLLOW_MAX = 25;
+/** Off: the globe stays centred on Cambodia and north-up (no idle drift, no turning with the mouse). */
+const IDLE_DRIFT = false;
+const FOLLOW_MOUSE = false;
 const FOLLOW_EASE = 0.06;
 
 /**
@@ -325,6 +328,8 @@ export function SatelliteGlobe({
         raf = requestAnimationFrame(driftFrame);
       };
       const startDrift = () => {
+        // The globe holds still, centred on Cambodia (the team asked for no idle drift).
+        if (!IDLE_DRIFT) return;
         if (reduceMotion || driftOn || !onScreen || hovering) return;
         driftOn = true;
         driftStart = 0;
@@ -377,7 +382,7 @@ export function SatelliteGlobe({
       // ---- Map turns to follow the mouse (bearing), mouse/trackpad only, off with reduced motion ----
       // Cursor left of the globe's centre turns the map one way, right of it the other, up to FOLLOW_MAX°.
       // Eased every frame; holds still while a hover card is open, a button is down, or the camera is animating.
-      if (!reduceMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      if (FOLLOW_MOUSE && !reduceMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
         let target = 0;
         let pressed = false;
         let followRaf = 0;

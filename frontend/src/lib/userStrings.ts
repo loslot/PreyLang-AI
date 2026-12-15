@@ -32,7 +32,7 @@ export const U = {
   newSince: { km: "ថ្មីតាំងពីការចូលមើលចុងក្រោយ", en: "New since your last visit" },
   firstVisit: { km: "នេះជាការចូលមើលដំបូងរបស់អ្នក", en: "This is your first visit" },
   newFires: { km: "ករណីភ្លើងថ្មីក្នុងតំបន់របស់អ្នក", en: "new fires in your areas" },
-  nothingNew: { km: "គ្មានអ្វីថ្មីក្នុងតំបន់របស់អ្នកទេ", en: "Nothing new in your areas" },
+  nothingNew: { km: "គ្មានអ្វីថ្មីក្នុងតំបន់របស់អ្នកទេ។", en: "Nothing new in your areas." },
   nearMe: { km: "តើមានអ្វីនៅជិតខ្ញុំទេ?", en: "Is anything near me?" },
   nearMeNote: {
     km: "ទីតាំងរបស់អ្នកត្រូវបានប្រើតែក្នុងកម្មវិធីរុករកនេះប៉ុណ្ណោះ។ វាមិនត្រូវបានផ្ញើ ឬរក្សាទុកទេ។",
@@ -42,7 +42,7 @@ export const U = {
   nearest: { km: "តំបន់ភ្លើងជិតបំផុត", en: "Nearest fire area" },
   about: { km: "ប្រហែល", en: "about" },
   kmAway: { km: "គីឡូម៉ែត្រ", en: "km away" },
-  noneWithin: { km: "មិនរកឃើញតំបន់ភ្លើងក្នុងចម្ងាយ ១០០ គីឡូម៉ែត្រទេ", en: "No fire areas detected within 100 km" },
+  noneWithin: { km: "មិនរកឃើញតំបន់ភ្លើងក្នុងចម្ងាយ ១០០ គីឡូម៉ែត្រទេ។", en: "No fire areas detected within 100 km." },
   within50: { km: "តំបន់ភ្លើងក្នុង ៥០ គ.ម", en: "fire areas within 50 km" },
   denied: { km: "អ្នកមិនបានអនុញ្ញាតទីតាំងទេ", en: "Location permission was not given" },
   noGeo: { km: "ឧបករណ៍នេះមិនអាចផ្តល់ទីតាំងបានទេ", en: "This device cannot give a location" },

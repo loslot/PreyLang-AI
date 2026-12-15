@@ -102,7 +102,7 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
           {/* Subscribers */}
           <div>
-            <h4 className="flex items-center gap-1.5 text-[14px] font-semibold text-text">
+            <h4 className="flex items-center gap-1.5 text-[15px] font-semibold text-text">
               <Users aria-hidden className="h-4 w-4" /> {t(T.subs)}
             </h4>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -150,7 +150,7 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
           {/* Ranger groups */}
           <div>
             <div className="flex items-center justify-between">
-              <h4 className="flex items-center gap-1.5 text-[14px] font-semibold text-text">
+              <h4 className="flex items-center gap-1.5 text-[15px] font-semibold text-text">
                 <ShieldCheck aria-hidden className="h-4 w-4" /> {t(T.rangers)}
               </h4>
               <Link href="/admin/teams" className="text-[13px] text-accent hover:underline">{t(T.manage)}</Link>

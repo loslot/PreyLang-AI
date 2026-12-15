@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Flame, Minus, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -56,8 +57,8 @@ export function LevelChip({ frp }: { frp: number }) {
 function CardTitle({ icon: Icon, title, action }: { icon: LucideIcon; title: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3 px-6 pt-6 md:px-7 md:pt-7">
-      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-raised text-accent">
-        <Icon className="h-5 w-5" strokeWidth={1.9} />
+      <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-raised text-accent">
+        <Icon className="h-6 w-6" strokeWidth={1.9} />
       </span>
       <h2 className="min-w-0 flex-1 text-[18px] font-semibold text-text">{title}</h2>
       {action}
@@ -160,7 +161,7 @@ export function StatCard({
             <RollingNumber value={value} />
           </p>
         )}
-        <p className="mt-2 truncate text-[14px] text-muted">{label}</p>
+        <p className="mt-2 truncate text-[15px] font-semibold text-text">{label}</p>
         {delta}
       </div>
       <div className="hidden shrink-0 self-end sm:block md:hidden lg:block">{chart}</div>
@@ -182,7 +183,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
         <CardTitle icon={Flame} title={t(LD.recentActivity)} action={<ViewAll href="/map" />} />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[14px]">
+        <table className="w-full border-collapse text-[15px]">
           <caption id="recent-activity" className="sr-only">{t(LD.recentActivity)}</caption>
           <thead className="bg-raised/60">
             <tr>
@@ -213,11 +214,11 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                       </Link>
                     </td>
                     <td className={`${TD} num whitespace-nowrap text-muted`}>{cambodiaTime(d.time_utc, lang)} ICT</td>
-                    <td className={`${TD} whitespace-nowrap font-mono text-[13px] text-muted max-sm:hidden`}>{d.satellite_label}</td>
+                    <td className={`${TD} whitespace-nowrap font-mono text-[14px] text-muted max-sm:hidden`}>{d.satellite_label}</td>
                     <td className={TD}>
                       <span className="flex items-center gap-2.5">
                         <LevelChip frp={d.frp} />
-                        <span className="num text-[13px] text-muted">{d.frp.toFixed(1)} MW</span>
+                        <span className="num text-[14px] text-muted">{num(d.frp, 1)} MW</span>
                       </span>
                     </td>
                   </tr>
@@ -255,7 +256,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
               <Link href={`/map?fire=${d.id}`} className="group flex items-start gap-4 py-4">
                 <span
                   aria-hidden
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                  className="mt-5 grid h-11 w-11 shrink-0 place-items-center rounded-xl"
                   style={{ background: `color-mix(in srgb, ${lv.color} 14%, transparent)`, color: lv.color }}
                 >
                   <Flame className="h-5 w-5" strokeWidth={2} />
@@ -266,7 +267,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
                     {placeOf(d, t(P.outside))}
                   </span>
                   <span className="num mt-0.5 block text-[13px] text-muted">
-                    {d.frp.toFixed(1)} MW · {ageText(d.time_utc, lang, now)}
+                    {num(d.frp, 1)} MW · {ageText(d.time_utc, lang, now)}
                   </span>
                 </span>
               </Link>
@@ -351,8 +352,8 @@ export function DailyChart({ days, width }: { days: DayPoint[] | null; width: nu
           [t(LD.peakDay), peak ? `${peak.detections.toLocaleString("en-US")}` : "—"],
         ].map(([k, v]) => (
           <div key={k}>
-            <dt className="text-[13px] text-muted">{k}</dt>
-            <dd className="num mt-1 text-[20px] font-semibold text-text">{v}</dd>
+            <dt className="text-[15px] text-muted">{k}</dt>
+            <dd className="num mt-1 text-[28px] font-semibold tracking-tight text-text">{v}</dd>
           </div>
         ))}
       </dl>
@@ -369,13 +370,13 @@ export function DailyChart({ days, width }: { days: DayPoint[] | null; width: nu
           {ticks.map((v) => (
             <g key={v}>
               <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--color-edge)" strokeWidth={1} strokeDasharray={v === 0 ? undefined : "3 4"} />
-              <text x={pad.l - 10} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-[var(--color-faint)] text-[11px]">
+              <text x={pad.l - 10} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-[var(--color-faint)] text-[13px]">
                 {Math.round(v)}
               </text>
             </g>
           ))}
           {xLabelIdx.map((i) => (
-            <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} className="fill-[var(--color-faint)] text-[11px]">
+            <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} className="fill-[var(--color-faint)] text-[13px]">
               {formatDay(all[i].date, lang, "tiny")}
             </text>
           ))}
@@ -426,8 +427,8 @@ export function AnalyticsCard({ days }: { days: DayPoint[] | null }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   return (
     <section id="analytics" className={`${CARD} scroll-mt-24 p-6 md:p-7`} aria-labelledby="analytics-title">
-      <h2 id="analytics-title" className="text-[18px] font-semibold text-text">{t(LD.analyticsTitle)}</h2>
-      <p className="mb-6 mt-1 text-[14px] text-muted">{t(LD.dailyTitle)}</p>
+      <h2 id="analytics-title" className="text-[24px] font-semibold tracking-tight text-text">{t(LD.analyticsTitle)}</h2>
+      <p className="mb-7 mt-1.5 text-[16px] text-muted">{t(LD.dailyTitle)}</p>
       <div ref={ref}>
         <DailyChart days={days} width={width} />
       </div>

@@ -44,7 +44,7 @@ export function HowItWorks() {
       <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map(({ icon: Icon, title, body }, i) => (
           <BlurFade key={title.en} as="li" delay={i * 0.06} className={`${CARD} relative h-full p-6 transition-transform duration-300 ease-forest hover:-translate-y-1`}>
-              <span className="num absolute right-5 top-5 text-xs text-faint">0{i + 1}</span>
+              <span className="num absolute right-5 top-5 text-[13px] text-faint">0{i + 1}</span>
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 text-accent">
                 <Icon className="h-5 w-5" aria-hidden />
               </span>

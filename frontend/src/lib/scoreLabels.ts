@@ -63,5 +63,5 @@ export const RISK_LEVELS: RiskLevel[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 /** Format a nullable number, or return the "Unavailable" label. */
 export function fmt(value: number | null | undefined, digits: number, unit = ""): string {
   if (value === null || value === undefined || Number.isNaN(value)) return UNAVAILABLE.en;
-  return `${value.toFixed(digits)}${unit}`;
+  return `${value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit}`;
 }

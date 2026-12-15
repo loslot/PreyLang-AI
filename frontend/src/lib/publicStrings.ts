@@ -3,11 +3,11 @@ import type { BiLabel } from "@/lib/scoreLabels";
 
 export const P = {
   live: { km: "ផ្ទាល់", en: "LIVE" },
-  firesToday: { km: "ការរកឃើញភ្លើង (២៤ ម៉ោង)", en: "fire detections (24 h)" },
-  inProtected: { km: "ក្នុងតំបន់ការពារ (២៤ ម៉ោង)", en: "in protected areas (24 h)" },
+  firesToday: { km: "ការរកឃើញភ្លើង (២៤ ម៉ោង)", en: "fire detections (24H)" },
+  inProtected: { km: "ក្នុងតំបន់ការពារ (២៤ ម៉ោង)", en: "in protected areas (24H)" },
   cells: { km: "ក្រឡាមានភ្លើង", en: "fire cells" },
   detections7: { km: "ការរកឃើញក្នុង ៧ ថ្ងៃ", en: "detections in 7 days" },
-  heroTitle: { km: "ភ្លើងព្រៃនៅកម្ពុជា ឥឡូវនេះ", en: "Cambodia's fires, right now" },
+  heroTitle: { km: "តាមដានរាល់ករណីភ្លើងឆេះព្រៃនៅកម្ពុជា ក្នុងពេលវេលាជាក់ស្តែង", en: "Every fire in Cambodia, tracked in real time" },
   heroLead: {
     km: "ការរកឃើញពីផ្កាយរណប NOAA-20 និង NOAA-21 របស់ NASA រៀបចំអាទិភាពសម្រាប់តំបន់ការពារ និងសហគមន៍។",
     en: "Live detections from NASA NOAA-20 and NOAA-21 satellites, prioritized for Cambodia's protected areas and communities.",
@@ -39,7 +39,7 @@ export const P = {
     km: "ទីតាំងករណីបង្ហាញជាក្រឡា 0.25° (~28 គ.ម) ដើម្បីរក្សាភាពឯកជន។",
     en: "Incident locations are rounded to 0.25° cells (~28 km).",
   },
-  noFires: { km: "ផ្កាយរណបមិនបានរកឃើញភ្លើងទេ", en: "No fires detected by satellite" },
+  noFires: { km: "ផ្កាយរណបមិនបានរកឃើញភ្លើងទេ។", en: "No fires detected by satellite." },
   missNote: {
     km: "ផ្កាយរណបអាចមើលមិនឃើញភ្លើងខ្លះ (ពពក ភ្លើងតូច ឬភ្លើងខ្លី)។",
     en: "Satellites can miss fires (clouds, small or short fires).",
@@ -74,8 +74,8 @@ export const LD = {
   colTime: { km: "ពេលវេលា", en: "Time" },
   colSatellite: { km: "ផ្កាយរណប", en: "Satellite" },
   colPower: { km: "កម្លាំងភ្លើង", en: "Fire power" },
-  noRecent: { km: "មិនមានការរកឃើញភ្លើងថ្មីៗទេ", en: "No recent fire detections" },
-  strongest: { km: "ភ្លើងខ្លាំងបំផុត (២៤ ម៉ោង)", en: "Strongest fires (24 h)" },
+  noRecent: { km: "មិនមានការរកឃើញភ្លើងថ្មីៗទេ។", en: "No recent fire detections." },
+  strongest: { km: "ភ្លើងខ្លាំងបំផុត (២៤ ម៉ោង)", en: "Strongest fires (24H)" },
   staleNote: { km: "ទិន្នន័យអាចចាស់ — ការនាំចូលចុងក្រោយយឺត។", en: "Data may be outdated — the last import is late." },
   analyticsTitle: { km: "ការវិភាគ និងទិន្នន័យ", en: "Analytics & data" },
   dailyTitle: { km: "ការរកឃើញភ្លើងប្រចាំថ្ងៃ (រហូតដល់ ៣០ ថ្ងៃ)", en: "Daily fire detections (up to 30 days)" },

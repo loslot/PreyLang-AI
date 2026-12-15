@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Detection } from "@/lib/api";
@@ -41,7 +42,7 @@ export function Ticker({ items }: { items: Detection[] }) {
           <span className="rounded border border-edge px-1.5 py-0.5 font-mono text-[12px] text-muted">
             {it.satellite_label}
           </span>
-          <span className="num text-[14px] text-text">{it.frp.toFixed(1)} MW</span>
+          <span className="num text-[14px] text-text">{num(it.frp, 1)} MW</span>
         </li>
       );
     });

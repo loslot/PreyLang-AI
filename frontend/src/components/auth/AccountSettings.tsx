@@ -119,7 +119,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           <p className="truncate font-mono text-sm text-muted">{me?.email}</p>
         </div>
         {me?.role_label && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-xs font-medium text-text">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[13px] font-medium text-text">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-accent" />
             {me.role_label}
           </span>
@@ -168,7 +168,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
         {emailChanging && (
           <div className="rounded-lg border border-edge bg-raised/50 p-4">
             <PasswordField id="email-password" label={t(T.current)} value={emailPassword} onChange={setEmailPassword} autoComplete="current-password" />
-            <p className="mt-1.5 text-xs text-muted">{t(T.emailHint)}</p>
+            <p className="mt-1.5 text-[13px] text-muted">{t(T.emailHint)}</p>
           </div>
         )}
 

@@ -28,7 +28,7 @@ export function EarthBackdrop() {
         </div>
         <div className="earth-backdrop-shade" />
       </div>
-      <p className="relative z-10 mt-auto pt-4 text-center text-[11px] text-muted">
+      <p className="relative z-10 mt-auto pt-4 text-center text-[12px] text-muted">
         Imagery:{" "}
         <a href="https://s2maps.eu" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
           Sentinel-2 cloudless 2024

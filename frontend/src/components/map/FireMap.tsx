@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 import type * as GeoJSON from "geojson"; // explicit, so the editor always finds these types
 import { RISK_MAP_COLORS } from "./riskColors";
@@ -751,7 +752,7 @@ function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
   <section class="fp-grid">
     <div class="fp-col">
       ${field(t(M.satellite), `<p class="fp-v">${esc(d.satellite_label)} <span class="fp-chip">VIIRS · 375 m</span></p>`)}
-      ${field(t(M.frp), `<p class="fp-v fp-fire">${icon("flame")}<span class="num">${esc(d.frp.toFixed(1))} MW</span></p>`)}
+      ${field(t(M.frp), `<p class="fp-v fp-fire">${icon("flame")}<span class="num">${esc(num(d.frp, 1))} MW</span></p>`)}
       ${field(t(M.confidence), `<p class="fp-v"><span class="fp-chip fp-${confTone}">${esc(conf ? t(conf) : d.confidence)}</span></p>`)}
       ${field(t(M.dayNight), `<p class="fp-v">${day ? icon("sun", "fp-sun") : night ? icon("moon") : ""}<span>${esc(day ? t(M.day) : night ? t(M.night) : "—")}</span></p>`)}
     </div>

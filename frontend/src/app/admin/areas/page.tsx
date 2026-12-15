@@ -90,7 +90,7 @@ export default function AreasPage() {
                   <tr key={a.name} className={TR}>
                     <td className={TD}>
                       <span className="font-medium text-text">{a.name}</span>
-                      <span className="block text-xs text-muted">{[a.category, a.province].filter(Boolean).join(" · ")}</span>
+                      <span className="block text-[13px] text-muted">{[a.category, a.province].filter(Boolean).join(" · ")}</span>
                     </td>
                     <td className={`${TD} num text-right ${a.incidents_today ? "font-semibold text-fire" : "text-muted"}`}>{a.incidents_today}</td>
                     <td className={`${TD} num text-right text-text`}>{a.incidents_7d}</td>

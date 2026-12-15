@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { AnimatePresence, motion } from "motion/react";
 import type { Incident } from "@/lib/api";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
@@ -52,7 +53,7 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                 }`}
               >
                 <span
-                  className={`num grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg text-xs font-bold ${
+                  className={`num grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg text-[13px] font-bold ${
                     selected ? "bg-accent text-on-accent" : "bg-raised text-accent"
                   }`}
                 >
@@ -60,10 +61,10 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="line-clamp-2 text-sm font-medium leading-snug text-text">{placeName(i, t)}</span>
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                     <PriorityBadge score={i.priority_score} showLabel />
                     <span className="num">
-                      {localHHMM(i)} · {i.detection_count} {detectionsWord(i.detection_count, t)}
+                      {localHHMM(i)} · {num(i.detection_count)} {detectionsWord(i.detection_count, t)}
                     </span>
                     {i.max_score !== null && (
                       <span>

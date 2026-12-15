@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { motion } from "motion/react";
 import { useState } from "react";
 import type { AdminOverview } from "@/lib/api";
@@ -16,7 +17,7 @@ function ChartFrame({ title, sub, children }: { title: string; sub?: string; chi
     <figure className="m-0 flex min-w-0 flex-col rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
       <figcaption className="mb-4 flex items-baseline justify-between gap-2">
         <span className="text-[18px] font-semibold text-text">{title}</span>
-        {sub && <span className="text-xs text-muted">{sub}</span>}
+        {sub && <span className="text-[13px] text-muted">{sub}</span>}
       </figcaption>
       {children}
     </figure>
@@ -32,7 +33,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
   const cur = data[shown];
   return (
     <ChartFrame title={t(A.firesPerDay)} sub={t(A.last7)}>
-      <p className="mb-2 h-5 truncate text-xs text-muted" aria-live="polite">
+      <p className="mb-2 h-5 truncate text-[13px] text-muted" aria-live="polite">
         {cur && (
           <>
             {formatDay(cur.date, lang, "short")} ·{" "}
@@ -40,8 +41,8 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
               t(S.noDataDay)
             ) : (
               <>
-                <span className="font-mono text-text">{cur.fires}</span> {t(S.incidents)} ·{" "}
-                <span className="font-mono text-text">{cur.detections}</span> {t(S.detections)}
+                <span className="num text-text">{num(cur.fires)}</span> {t(S.incidents)} ·{" "}
+                <span className="num text-text">{num(cur.detections)}</span> {t(S.detections)}
               </>
             )}
           </>
@@ -81,7 +82,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
       </div>
       <div className="mt-1 flex gap-2">
         {data.map((d) => (
-          <span key={d.date} className="flex-1 truncate text-center text-[11px] text-muted">
+          <span key={d.date} className="flex-1 truncate text-center text-[12px] text-muted">
             {formatDay(d.date, lang, "tiny")}
           </span>
         ))}

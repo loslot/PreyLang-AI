@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { motion } from "motion/react";
 import { ArrowUp, Check, Copy, X } from "lucide-react";
 import { useState } from "react";
@@ -22,7 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function Num({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono">{children}</span>;
+  return <span className="num">{children}</span>;
 }
 
 interface Props {
@@ -104,10 +105,10 @@ export function NasaFacts({ incident: i, className = "mt-5" }: { incident: Incid
         <Num>{i.local_time}</Num>
       </Row>
       <Row label={t(S.detections)}>
-        <Num>{i.detection_count}</Num>
+        <Num>{num(i.detection_count)}</Num>
       </Row>
       <Row label={t(S.strongestFire)}>
-        <Num>{i.max_frp.toFixed(1)} MW</Num>
+        <Num>{num(i.max_frp, 1)} MW</Num>
       </Row>
       <Row label={t(S.satellite)}>{sats || "—"}</Row>
       <Row label={t(S.coordinates)}>
@@ -200,7 +201,7 @@ export function IncidentPanel({ incident: i, ranked, mobile, onClose, actions, c
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-text">{placeName(i, t)}</h2>
           <p className="text-sm text-muted">
-            <Num>{i.local_time}</Num> · <Num>{i.detection_count}</Num> {detectionsWord(i.detection_count, t)}
+            <Num>{i.local_time}</Num> · <Num>{num(i.detection_count)}</Num> {detectionsWord(i.detection_count, t)}
           </p>
         </div>
         <button

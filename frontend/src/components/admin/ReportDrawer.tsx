@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight, Camera, ClipboardCheck, Clock3, Download, Expand, ExternalLink, Flame, ImageOff, Images, MapPin, User, X, type LucideIcon } from "lucide-react";
@@ -181,7 +182,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                     onLoad={(e) => setRatio(e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight))}
                     className="relative h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
                   />
-                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-90 backdrop-blur transition-opacity group-hover:opacity-100">
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[13px] font-medium text-white opacity-90 backdrop-blur transition-opacity group-hover:opacity-100">
                     <Expand aria-hidden className="h-3.5 w-3.5" /> {t(T.enlargeShort)}
                   </span>
                 </button>
@@ -221,7 +222,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- private, session-protected photo */}
                       <img src={reportPhotoUrl(x.id)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      <span className="num absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-4 text-left text-[11px] text-white">
+                      <span className="num absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-4 text-left text-[12px] text-white">
                         #{x.id}{x.id === r.id ? ` · ${t(T.thisOne)}` : ""}
                       </span>
                     </button>
@@ -280,7 +281,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                       [t(T.place), incident.protected_area_name ?? t(S.outsidePA), false],
                       [t(T.date), `${incident.incident_date}, ${incident.local_time.length > 10 ? incident.local_time.slice(11, 16) : incident.local_time}`, true],
                       [t(T.coords), `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`, true],
-                      [t(T.detections), `${incident.detection_count} · ${incident.max_frp.toFixed(1)} MW`, true],
+                      [t(T.detections), `${num(incident.detection_count)} · ${num(incident.max_frp, 1)} MW`, true],
                       [t(T.team), incident.team_name ?? t(A.unassigned), false],
                     ] as [string, string, boolean][]
                   ).map(([k, v, mono]) => (
@@ -319,7 +320,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-raised"
                           >
                             <span className="font-medium text-text">{t(labelFor(o.kind))}</span>
-                            <span className="num text-xs text-muted">#{o.id} · {cambodiaTime(o.created_at, lang)}</span>
+                            <span className="num text-[13px] text-muted">#{o.id} · {cambodiaTime(o.created_at, lang)}</span>
                             {!o.reviewed_at && <span aria-hidden className="ml-auto h-2 w-2 rounded-full bg-warn" />}
                           </button>
                         </li>

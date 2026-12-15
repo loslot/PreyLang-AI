@@ -212,7 +212,7 @@ export default function UsersPage() {
                               {u.name}
                               {self && ` (${t(A.you)})`}
                             </span>
-                            {self && <span className="block text-xs text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
+                            {self && <span className="block text-[13px] text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
                           </span>
                         </span>
                       </td>

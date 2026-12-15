@@ -10,8 +10,8 @@ export const S = {
   goHereFirst: { km: "ទៅទីនេះមុន", en: "Go here first" },
   rankedByPriority: { km: "តម្រៀបតាមអាទិភាពល្បាត", en: "Ranked by patrol priority" },
   modelNotReady: {
-    km: "គំរូមិនទាន់រួចរាល់ — បង្ហាញភ្លើងថ្មីៗបំផុតដោយគ្មានលំដាប់",
-    en: "Model not ready — newest fires shown without a rank",
+    km: "គំរូមិនទាន់រួចរាល់ — បង្ហាញភ្លើងថ្មីៗបំផុតដោយគ្មានលំដាប់។",
+    en: "Model not ready — newest fires shown without a rank.",
   },
   noScore: { km: "គ្មានពិន្ទុ", en: "No score" },
   incidents: { km: "ករណីភ្លើង", en: "fires" },
@@ -59,8 +59,8 @@ export const S = {
     en: "This device cannot show the map. Please use the list.",
   },
   basemapOffline: {
-    km: "ផែនទីមូលដ្ឋានមិនអាចផ្ទុកបាន — បង្ហាញតែព្រំដែន និងតំបន់ការពារ",
-    en: "Basemap unavailable — showing border and protected areas only",
+    km: "ផែនទីមូលដ្ឋានមិនអាចផ្ទុកបាន — បង្ហាញតែព្រំដែន និងតំបន់ការពារ។",
+    en: "Basemap unavailable — showing border and protected areas only.",
   },
   listOfFires: { km: "បញ្ជីភ្លើង", en: "List of fires" },
   map: { km: "ផែនទី", en: "Map" },

@@ -37,7 +37,7 @@ export function RiskBadge({ level, size = "sm", score }: { level: RiskLevel | nu
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full font-medium ${
-        size === "md" ? "px-3 py-1 text-sm" : "px-[9px] py-0.5 text-xs"
+        size === "md" ? "px-3 py-1 text-sm" : "px-[9px] py-0.5 text-[13px]"
       }`}
       style={level ? riskTint(s.color) : { color: s.color, boxShadow: "inset 0 0 0 1px var(--color-edge)" }}
     >

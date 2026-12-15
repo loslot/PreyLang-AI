@@ -100,11 +100,34 @@ body {
 :lang(km) {
   font-family: var(--font-kantumruy), var(--font-inter), "Noto Sans Khmer", sans-serif;
 }
-.font-mono,
-.tabular,
-.num {
+.font-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+/* Figures (counts, MW, times): the reading font with even-width digits, so columns line up
+   without the code look of a monospace font. */
+.tabular,
+.num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Even line breaks: no single word left alone on a heading or paragraph line. */
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+p, li, dd {
+  text-wrap: pretty;
+}
+
+/* Khmer reads smaller than Latin at the same size (stacked vowels and subscripts), so small
+   Khmer text gets one step up. Figures (.num) keep their size so tables still line up. */
+.text-xs:lang(km):not(.num),
+.text-\[12px\]:lang(km):not(.num) {
+  font-size: 13.5px;
+}
+.text-\[13px\]:lang(km):not(.num) {
+  font-size: 14.5px;
 }
 
 /* Khmer script needs extra room above and below; never add letter-spacing or uppercase. */

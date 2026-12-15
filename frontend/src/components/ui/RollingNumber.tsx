@@ -18,12 +18,12 @@ export function RollingNumber({ value, className = "" }: { value: number | null 
   return (
     <span className={`inline-flex font-mono tabular leading-none ${className}`}>
       <span className="sr-only">{text}</span>
-      <span aria-hidden className="inline-flex overflow-hidden" style={{ height: "1em" }}>
+      <span aria-hidden className="inline-flex" style={{ height: "1em" }}>
         {text.split("").map((ch, i) => {
           const d = DIGITS.indexOf(ch);
           if (d < 0) return <span key={`s${i}`}>{ch}</span>;
           return (
-            <span key={`${text.length - i}`} className="relative inline-block" style={{ width: "0.62em", height: "1em" }}>
+            <span key={`${text.length - i}`} className="relative inline-block overflow-hidden" style={{ width: "0.62em", height: "1em" }}>
               <motion.span
                 className="absolute left-0 top-0 flex flex-col"
                 initial={reduceMotion ? false : { y: "0em" }}

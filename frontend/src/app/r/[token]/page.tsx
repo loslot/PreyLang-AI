@@ -1,6 +1,7 @@
 "use client";
 
 // Ranger page: light theme for sunlight, no map, no animation library, small bundle for cheap phones.
+import { num } from "@/lib/format";
 import { use, useEffect, useState } from "react";
 import { ArrowUp, Camera, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
 import { fetchRanger, sendRangerReport, type RangerIncident } from "@/lib/api";
@@ -141,7 +142,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
               <div className="flex items-end justify-between gap-3 p-4">
                 <div>
                   <p className={sub}>{t(T.chance)}</p>
-                  <p className="mt-1 font-mono text-4xl font-semibold leading-none" style={{ color: riskColor }}>
+                  <p className="mt-1 num text-4xl font-semibold leading-none" style={{ color: riskColor }}>
                     {pct === null ? <span className="text-xl text-[#4A5F57]">{t(T.noScore)}</span> : `${pct}%`}
                   </p>
                 </div>
@@ -168,11 +169,11 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
               </div>
               <div className={box}>
                 <p className={`${sub} inline-flex items-center gap-1.5`}><Clock3 aria-hidden className="h-4 w-4" /> {t(T.seen)}</p>
-                <p className="mt-1 font-mono">{inc.local_time ?? inc.incident_date}</p>
+                <p className="mt-1 num">{inc.local_time ?? inc.incident_date}</p>
               </div>
               <div className={box}>
                 <p className={`${sub} inline-flex items-center gap-1.5`}><Flame aria-hidden className="h-4 w-4" /> {t(T.detections)}</p>
-                <p className="mt-1 font-mono text-lg font-semibold">{inc.detection_count}</p>
+                <p className="mt-1 num text-lg font-semibold">{num(inc.detection_count)}</p>
               </div>
               <div className={`${box} col-span-2`}>
                 <p className={`${sub} inline-flex items-center gap-1.5`}><Wind aria-hidden className="h-4 w-4" /> {t(T.wind)}</p>
@@ -186,7 +187,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                     <span className="flex flex-col">
                       <span className="font-medium">
                         {COMPASS[lang][Math.round(inc.wind_toward_deg / 45) % 8]}
-                        {inc.wind_speed_kmh !== null && <span className="font-mono"> · {Math.round(inc.wind_speed_kmh)} km/h</span>}
+                        {inc.wind_speed_kmh !== null && <span className="num"> · {Math.round(inc.wind_speed_kmh)} km/h</span>}
                       </span>
                       <span className="text-[13px] text-[#4A5F57]">{t(T.windNote)}</span>
                     </span>
@@ -214,7 +215,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">{t(T.report)}</h2>
                 <span className="rounded-full bg-[#E4EBE7] px-2.5 py-0.5 text-[13px] text-[#4A5F57]">
-                  {t(T.reports)}: <span className="font-mono font-semibold text-[#10201B]">{inc.reports_count}</span>
+                  {t(T.reports)}: <span className="num font-semibold text-[#10201B]">{num(inc.reports_count)}</span>
                 </span>
               </div>
               {sent ? (

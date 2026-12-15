@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import Link from "next/link";
 import { AlertTriangle, Bot, Flame, Send, TreePine, UserPlus } from "lucide-react";
 import type { RankedPlace, Summary } from "@/lib/api";
@@ -52,8 +53,8 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-edge bg-raised px-2.5 py-1">
             <span aria-hidden className="live-dot h-2 w-2 shrink-0 rounded-full bg-success" />
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-accent">{t(L.live)}</span>
-            <h1 className="truncate text-[13px] text-text">{t(L.rightNow)}</h1>
+            <span className="text-[12px] font-semibold uppercase tracking-wide text-accent">{t(L.live)}</span>
+            <h1 className="truncate text-[13px] font-medium text-text">{t(L.rightNow)}</h1>
           </span>
           <span className="num shrink-0 text-[12px] text-muted">{now ? `${cambodiaTime(now, lang, false)} ICT` : ""}</span>
         </div>
@@ -67,7 +68,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
             )}
             <p className="mt-1.5 text-[12px] text-muted">{t(L.fires24)}</p>
           </div>
-          <div className="shrink-0 text-right text-[11px] leading-normal text-muted">
+          <div className="shrink-0 text-right text-[12px] leading-normal text-muted">
             <p title={summary?.last_import_utc ? cambodiaTime(summary.last_import_utc, lang) : undefined}>
               {t(L.lastUpdate)}{" "}
               <span className={`num ${stale ? "text-fire-medium" : "text-text"}`}>{now ? ageText(summary?.last_import_utc, lang, now) : "—"}</span>
@@ -96,13 +97,13 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
                 <Flame className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0">
-                <span className="label-caps block text-[11px]!">{t(L.largest)}</span>
+                <span className="label-caps block text-[12px]!">{t(L.largest)}</span>
                 <span className="block truncate text-[14px] font-medium text-text" lang="en">
                   {[summary.largest.commune, summary.largest.province].filter(Boolean).join(", ") || "—"}
                 </span>
               </span>
             </span>
-            <span className="num shrink-0 text-[14px] font-semibold text-fire-medium">{summary.largest.frp.toFixed(0)} MW</span>
+            <span className="num shrink-0 text-[14px] font-semibold text-fire-medium">{num(summary.largest.frp)} MW</span>
           </button>
         )}
       </section>
@@ -125,7 +126,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
                   className="flex w-full flex-col gap-1.5 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-left transition-colors hover:border-accent">
                   <span className="flex w-full items-baseline justify-between gap-2">
                     <span className="truncate text-[14px] font-medium text-text" lang="en"><span className="num">{i + 1}.</span> {p.name}</span>
-                    <span className="num text-[13px] font-medium text-text">{p.detections}</span>
+                    <span className="num text-[13px] font-medium text-text">{num(p.detections)}</span>
                   </span>
                   <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-full bg-edge">
                     <span className={`bar-grow block h-full rounded-full ${barColor(i)}`} style={{ width: `${(p.detections / maxProv) * 100}%` }} />

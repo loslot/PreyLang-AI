@@ -147,7 +147,7 @@ export default function ReportsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-text">{t(KIND[r.kind])}</p>
                     {r.incident_id !== null && (
-                      <p className="num text-xs text-muted">
+                      <p className="num text-[13px] text-muted">
                         {t(A.fireNo)} #{r.incident_id}
                       </p>
                     )}
@@ -160,7 +160,7 @@ export default function ReportsPage() {
                   <p className="mt-3.5 rounded-lg border-l-2 border-edge bg-raised/50 px-3 py-2 text-sm leading-relaxed text-text">{r.note}</p>
                 )}
                 <div className="mt-auto pt-4">
-                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-edge pt-3.5 text-xs text-muted">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-edge pt-3.5 text-[13px] text-muted">
                     {r.reporter && (
                       <span className="inline-flex items-center gap-1.5">
                         <User aria-hidden className="h-[15px] w-[15px] text-accent" /> {r.reporter}

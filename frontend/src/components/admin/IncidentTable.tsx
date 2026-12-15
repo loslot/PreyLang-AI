@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/format";
 import { ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Clock3, MapPin, Users } from "lucide-react";
 import type { Incident } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
@@ -188,7 +189,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                   }}
                   className={`flex cursor-pointer gap-3 p-4 transition-colors ${sel ? "bg-raised" : "active:bg-raised/60"}`}
                 >
-                  <span className="mt-0.5 grid h-[26px] min-w-[26px] place-items-center rounded-lg bg-raised px-1.5 font-mono text-xs font-bold text-accent">
+                  <span className="mt-0.5 grid h-[26px] min-w-[26px] place-items-center rounded-lg bg-raised px-1.5 font-mono text-[13px] font-bold text-accent">
                     {ranked ? i.priority_rank : offset + idx}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -196,7 +197,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       <p className="min-w-0 truncate">
                         <Sanctuary i={i} t={t} />
                       </p>
-                      <span className="shrink-0 font-mono text-xs text-muted">{hhmm(i)}</span>
+                      <span className="shrink-0 num text-[13px] text-muted">{hhmm(i)}</span>
                     </div>
                     <p className="truncate text-sm text-muted">{placeLine(i, places.get(i.id))}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -204,7 +205,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       <ScoreBadge level={i.risk_level} score={i.max_score} />
                       <PriorityBadge score={i.priority_score} showLabel />
                     </div>
-                    <p className="mt-1.5 text-xs text-muted">
+                    <p className="mt-1.5 text-[13px] text-muted">
                       {t(A.teams)}: {i.team_name ?? t(A.unassigned)}
                     </p>
                   </div>
@@ -255,7 +256,7 @@ export function Pagination({
   return (
     <nav aria-label="Pagination" className="flex flex-wrap items-center gap-2.5 border-t border-edge px-4 py-3 text-[13px] text-muted">
       <p aria-live="polite">
-        {t(A.showing)} <span className="num">{from}–{to}</span> {t(A.of)} <span className="num">{total}</span> {noun ?? t(A.incidentsWord)}
+        {t(A.showing)} <span className="num">{from}–{to}</span> {t(A.of)} <span className="num">{num(total)}</span> {noun ?? t(A.incidentsWord)}
       </p>
       <div className="ml-auto flex items-center gap-1">
         <button type="button" className={`${btn} border-edge bg-panel text-text hover:bg-raised`} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t(A.prevPage)}>

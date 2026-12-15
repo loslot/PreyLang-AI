@@ -171,7 +171,7 @@ export default function Overview() {
         <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] wide:order-none wide:h-auto wide:min-h-[480px] wide:[grid-column:2/3] wide:[grid-row:1]">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />
           <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-edge bg-panel/95 px-4 py-2.5 shadow-card backdrop-blur">
-            <p className="label-caps !text-[11px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
+            <p className="label-caps !text-[12px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
             <p className="text-[13px] font-semibold text-text">
               <span className="num">{list ? list.total : "—"}</span> {t(A.firesWord)}
             </p>
