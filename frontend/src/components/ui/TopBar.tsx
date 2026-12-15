@@ -8,7 +8,7 @@ import { S } from "@/lib/strings";
 export function Logo({ className = "" }: { className?: string }) {
   // PLAI mascot (robot + tree), public/logo-mark.png. Decorative: the "PreyLang-AI" text beside it names the app.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/logo-mark.png" alt="" aria-hidden width={256} height={256} className={`shrink-0 object-contain ${className}`} />;
+  return <img data-brand-logo src="/logo-mark.png" alt="" aria-hidden width={256} height={256} className={`shrink-0 object-contain ${className}`} />;
 }
 
 export function LangSwitch() {

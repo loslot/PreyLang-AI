@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock3, MapPin, Users } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Clock3, MapPin, Users } from "lucide-react";
 import type { Incident } from "@/lib/api";
 import { A } from "@/lib/adminStrings";
 import type { District } from "@/lib/places";
 import { usePrefs } from "@/lib/prefs";
-import { S } from "@/lib/strings";
 import { placeName } from "@/components/manager/GoHereFirst";
 import { KEEP_DRAWER_OPEN } from "./IncidentDrawer";
 import { btn } from "./PageHeader";
@@ -44,6 +43,8 @@ interface Props {
 }
 
 const COLS = 9;
+/** Column titles as in the incidents design: darker, medium weight. */
+const HEAD = TH.replace("font-semibold text-muted", "font-medium text-text/80");
 
 export function IncidentTable({ rows, offset, ranked, loading, places, selectedId, onSelect, empty }: Props) {
   const { t } = usePrefs();
@@ -57,10 +58,12 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
         e.stopPropagation();
         onSelect(i.id);
       }}
-      aria-label={`${t(A.openDetails)}: ${placeName(i, t)}`}
-      className={btn("default", "sm")}
+      aria-label={`${t(i.status === "new" ? A.dispatch : A.view)}: ${placeName(i, t)}`}
+      className={`${btn("primary", "sm")} min-w-[6.5rem] gap-1.5 px-3`}
     >
-      <ChevronRight aria-hidden className="h-4 w-4" />
+      {/* New fires need a team: "Dispatch". Others open the same drawer to follow up: "View". */}
+      <span>{t(i.status === "new" ? A.dispatch : A.view)}</span>
+      <ArrowRight aria-hidden className="h-4 w-4" />
     </button>
   );
 
@@ -71,17 +74,15 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
         <table className={`${TABLE} min-w-[1000px]`}>
           <thead className={THEAD}>
             <tr>
-              <th scope="col" className={`${TH} w-12`}>#</th>
-              <th scope="col" className={TH}>{t(A.place)}</th>
-              <th scope="col" className={TH}>{t(A.sanctuary)}</th>
-              <th scope="col" className={TH}>{t(S.chanceTomorrow)}</th>
-              <th scope="col" className={`${TH} text-center`}>{t(S.priority)}</th>
-              <th scope="col" className={TH}>{t(S.localTime)}</th>
-              <th scope="col" className={`${TH} text-center`}>{t(A.teams)}</th>
-              <th scope="col" className={TH}>{t(A.status)}</th>
-              <th scope="col" className={TH}>
-                <span className="sr-only">{t(A.action)}</span>
-              </th>
+              <th scope="col" className={`${HEAD} w-12`}>#</th>
+              <th scope="col" className={HEAD}>{t(A.place)}</th>
+              <th scope="col" className={HEAD}>{t(A.sanctuary)}</th>
+              <th scope="col" className={HEAD}>{t(A.chanceTomorrowCol)}</th>
+              <th scope="col" className={HEAD}>{t(A.priorityRank)}</th>
+              <th scope="col" className={HEAD}>{t(A.localTimeCol)}</th>
+              <th scope="col" className={HEAD}>{t(A.teams)}</th>
+              <th scope="col" className={HEAD}>{t(A.status)}</th>
+              <th scope="col" className={HEAD}>{t(A.actions)}</th>
             </tr>
           </thead>
           <tbody>
@@ -110,7 +111,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                         type="button"
                         {...keep}
                         title={placeLine(i, places.get(i.id))}
-                        className="inline-flex items-center gap-1.5 text-left font-medium text-text underline-offset-2 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-left font-semibold text-text underline-offset-2 hover:underline"
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelect(i.id);
@@ -124,18 +125,18 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       <Sanctuary i={i} t={t} />
                     </td>
                     <td className={TD}>
-                      <ScoreBadge level={i.risk_level} score={i.max_score} />
-                    </td>
-                    <td className={`${TD} text-center`}>
-                      <PriorityBadge score={i.priority_score} showLabel />
+                      <ScoreBadge level={i.risk_level} score={i.max_score} icon={CircleAlert} />
                     </td>
                     <td className={TD}>
-                      <span className="num inline-flex items-center gap-1.5 text-muted">
-                        <Clock3 aria-hidden className="h-[15px] w-[15px] text-accent" />
+                      <PriorityBadge score={i.priority_score} showLabel sep="-" />
+                    </td>
+                    <td className={TD}>
+                      <span className="num inline-flex items-center gap-1.5 text-text">
+                        <Clock3 aria-hidden className="h-[15px] w-[15px] text-muted" />
                         {hhmm(i)}
                       </span>
                     </td>
-                    <td className={`${TD} text-center`}>
+                    <td className={TD}>
                       {i.team_name ? (
                         <Chip variant="team" icon={Users}>{i.team_name}</Chip>
                       ) : (
@@ -262,7 +263,7 @@ export function Pagination({
         </button>
         {pageList(page, pages).map((p, k) =>
           p === "…" ? (
-            <span key={`e${k}`} aria-hidden className={`${btn} border-edge bg-panel opacity-40`}>
+            <span key={`e${k}`} aria-hidden className="inline-flex h-[34px] min-w-[34px] items-center justify-center text-[13px] text-muted">
               …
             </span>
           ) : (

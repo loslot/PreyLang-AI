@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { login } from "@/lib/api";
 import { safeNext } from "@/lib/auth";
@@ -16,13 +16,9 @@ const T = {
   submit: { km: "ចូល", en: "Log in" },
   noAccount: { km: "មិនទាន់មានគណនី?", en: "No account yet?" },
   register: { km: "បង្កើតគណនី", en: "Create an account" },
+  forgot: { km: "ភ្លេចពាក្យសម្ងាត់?", en: "Forgot your password?" },
   oauthFailed: { km: "ការចូលតាមអ្នកផ្តល់សេវាមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។", en: "Provider sign-in failed. Please try again." },
   oauthUnavailable: { km: "ការចូលនេះមិនទាន់បានកំណត់រចនាសម្ព័ន្ធទេ។", en: "Social sign-in is not configured yet." },
-  forgotShort: { km: "ភ្លេចពាក្យសម្ងាត់?", en: "Forgot password?" },
-  signingIn: { km: "កំពុងចូល…", en: "Signing in…" },
-  adminNote: { km: "តំបន់សុវត្ថិភាព សម្រាប់តែបុគ្គលិកដែលមានសិទ្ធិប៉ុណ្ណោះ។", en: "Secure area for authorised staff only." },
-  notAdmin: { km: "មិនមែនជាអ្នកគ្រប់គ្រង?", en: "Not an admin?" },
-  userLogin: { km: "ចូលជាអ្នកប្រើ", en: "User sign in" },
   wrong: { km: "អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ", en: "Wrong email or password" },
 };
 
@@ -44,13 +40,7 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
     }
     setBusy(true);
     try {
-      const me = await login(email.trim(), password);
-      if (!admin && me.role === "MANAGER") {
-        // Admin signed in on the user page: the API gave them an admin session.
-        router.replace("/admin/dashboard");
-        router.refresh();
-        return;
-      }
+      await login(email.trim(), password);
       const home = admin ? "/admin/dashboard" : "/dashboard";
       const next = safeNext(params.get("next"), home);
       router.replace(next.startsWith(admin ? "/admin/" : "/dashboard") ? next : home);
@@ -62,71 +52,22 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
     }
   }
 
-  const oauth = params.get("oauth");
-  const link = "font-medium text-accent underline-offset-4 hover:underline";
-
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
-      {!admin && (oauth === "failed" || oauth === "unavailable") && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-3 text-sm text-text">
-          <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-          {oauth === "failed" ? t(T.oauthFailed) : t(T.oauthUnavailable)}
-        </p>
-      )}
-
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className="text-sm font-medium text-text">
-          {admin ? t({ km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" }) : t(T.email)}<Req />
-        </label>
-        <div className="relative">
-          <Mail aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
-          <input
-            id="email" type="email" required autoComplete="username" maxLength={254} value={email}
-            placeholder={admin ? "admin@example.org" : "you@example.com"}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            className={`min-h-12 w-full rounded-xl border bg-bg pl-11 pr-3 text-text placeholder:text-faint transition focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 ${error ? "border-danger" : "border-edge"}`}
-          />
-        </div>
+        <label htmlFor="email" className="text-sm text-muted">{admin ? t({ km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" }) : t(T.email)}<Req /></label>
+        <input id="email" type="email" required autoComplete="username" maxLength={254} value={email}
+          onChange={(e) => setEmail(e.target.value)} className="min-h-12 rounded-md border border-edge bg-bg px-3 text-text focus:border-accent" />
       </div>
-
-      <PasswordField
-        id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="current-password" icon
-        labelAction={!admin && <Link href="/forgot-password" className={`text-[13px] ${link}`}>{t(T.forgotShort)}</Link>}
-      />
-
-      {error && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-3 text-sm text-text">
-          <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" /> {error}
-        </p>
-      )}
-
-      <button
-        type="submit" disabled={busy}
-        className="auth3d-key group mt-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl font-semibold text-on-accent focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60"
-      >
-        {busy ? (
-          <><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> {t(T.signingIn)}</>
-        ) : (
-          <>{t(T.submit)} <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></>
-        )}
+      <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="current-password" />
+      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
+      <button type="submit" disabled={busy} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
+        {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
       </button>
-
-      {admin ? (
-        <p className="flex items-center gap-2 rounded-xl bg-raised/60 px-3.5 py-3 text-[13px] text-muted">
-          <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-indigo" /> {t(T.adminNote)}
-        </p>
-      ) : (
-        <p className="rounded-xl border border-edge bg-panel px-4 py-3 text-center text-sm text-muted">
-          {t(T.noAccount)} <Link href="/register" className={link}>{t(T.register)}</Link>
-        </p>
-      )}
-
-      {admin && (
-        <p className="text-center text-[13px] text-muted">
-          {t(T.notAdmin)} <Link href="/login" className={link}>{t(T.userLogin)}</Link>
-        </p>
-      )}
+      {!admin && <p className="text-sm text-muted">{t(T.noAccount)} <Link href="/register" className="text-accent underline-offset-2 hover:underline">{t(T.register)}</Link></p>}
+      {!admin && <p className="text-sm text-muted"><Link href="/forgot-password" className="text-accent underline-offset-2 hover:underline">{t(T.forgot)}</Link></p>}
+      {!admin && params.get("oauth") === "failed" && <p role="alert" className="text-sm text-text">{t(T.oauthFailed)}</p>}
+      {!admin && params.get("oauth") === "unavailable" && <p role="alert" className="text-sm text-text">{t(T.oauthUnavailable)}</p>}
     </form>
   );
 }

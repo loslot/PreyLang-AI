@@ -329,12 +329,11 @@ export default function Landing() {
           </div>
         </div>
 
-        {/* Desktop: oversized interactive globe bleeding off the right edge (Calamity-style) */}
-        <div className="absolute inset-y-0 right-[-16vw] hidden w-[66vw] max-w-[1240px] lg:block">
+        {/* Desktop: interactive globe on the right, the whole sphere in view */}
+        <div className="absolute inset-y-0 right-[-1vw] hidden w-[50vw] max-w-[900px] lg:block">
           <BlurFade delay={0.15} yOffset={0} className="h-full w-full">
             <SatelliteGlobe
               detections={detections}
-              scale={1.3}
               className="h-full w-full"
             />
           </BlurFade>
