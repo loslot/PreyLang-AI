@@ -144,7 +144,7 @@ export default function UsersPage() {
       <PageHeader icon={UserCog} title={t(A.users)} sub={t(A.subUsers)} />
 
       {/* Stats */}
-      <section aria-label={km ? "សង្ខេប" : "Summary"} className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={km ? "សង្ខេប" : "Summary"} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-6">
         <StatCard label={km ? "អ្នកប្រើសរុប" : "Total users"} value={stats?.total} loading={!stats} tone="green" icon={CircleUserRound} />
         <StatCard label={km ? "អ្នកប្រើសកម្ម" : "Active users"} value={stats?.active} loading={!stats} tone="teal" icon={CircleCheck} />
         <StatCard label={km ? "អ្នកប្រើដែលបានបិទ" : "Blocked users"} value={stats?.blocked} loading={!stats} tone="red" icon={Ban} />
@@ -152,7 +152,7 @@ export default function UsersPage() {
       </section>
 
       {/* Filters */}
-      <Card aria-label="Filters" className="my-8 grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-6">
+      <Card aria-label="Filters" className="my-6 grid grid-cols-1 gap-3 p-4 sm:my-8 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-6">
         <SearchInput
           label={km ? "ស្វែងរកតាមឈ្មោះ អ៊ីមែល…" : "Search by name, email…"}
           value={q}
@@ -174,19 +174,19 @@ export default function UsersPage() {
 
       {error && <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
-      {/* Table */}
+      {/* Table (desktop) + Cards (mobile/tablet) */}
       <Card aria-label={t(A.users)} className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className={`${TABLE} min-w-[920px]`}>
+        <div className="hidden overflow-x-auto lg:block">
+          <table className={TABLE}>
             <thead className={THEAD}>
               <tr>
-                <th scope="col" className={`${TH} w-12`}>#</th>
-                <th scope="col" className={TH}>{km ? "អ្នកប្រើ" : "User"}</th>
-                <th scope="col" className={TH}>{km ? "អ៊ីមែល" : "Email"}</th>
-                <th scope="col" className={TH}>{km ? "តួនាទី" : "Role"}</th>
-                <th scope="col" className={TH}>{km ? "ចូលចុងក្រោយ" : "Last login"}</th>
-                <th scope="col" className={TH}>{t(A.status)}</th>
-                <th scope="col" className={TH}>{km ? "សកម្មភាព" : "Actions"}</th>
+                <th scope="col" className={`${TH} w-10 px-3 xl:w-12 xl:px-5`}>#</th>
+                <th scope="col" className={`${TH} px-3 xl:px-5`}>{km ? "អ្នកប្រើ" : "User"}</th>
+                <th scope="col" className={`${TH} px-3 xl:px-5`}>{km ? "អ៊ីមែល" : "Email"}</th>
+                <th scope="col" className={`${TH} px-3 xl:px-5`}>{km ? "តួនាទី" : "Role"}</th>
+                <th scope="col" className={`${TH} hidden px-3 xl:table-cell xl:px-5`}>{km ? "ចូលចុងក្រោយ" : "Last login"}</th>
+                <th scope="col" className={`${TH} px-3 xl:px-5`}>{t(A.status)}</th>
+                <th scope="col" className={`${TH} px-3 xl:px-5`}>{km ? "សកម្មភាព" : "Actions"}</th>
               </tr>
             </thead>
             <tbody>
@@ -203,12 +203,12 @@ export default function UsersPage() {
                   const self = u.id === me?.id;
                   return (
                     <tr key={u.id} className={TR}>
-                      <td className={`${TD} num text-muted`}>{(current - 1) * PAGE_SIZE + idx + 1}</td>
-                      <td className={TD}>
-                        <span className="flex items-center gap-2.5">
+                      <td className={`${TD} num px-3 text-muted xl:px-5`}>{(current - 1) * PAGE_SIZE + idx + 1}</td>
+                      <td className={`${TD} px-3 xl:px-5`}>
+                        <span className="flex min-w-0 items-center gap-2.5">
                           <Avatar u={u} />
                           <span className="min-w-0">
-                            <span className="block font-semibold text-text">
+                            <span className="block max-w-[170px] truncate font-semibold text-text xl:max-w-[220px]">
                               {u.name}
                               {self && ` (${t(A.you)})`}
                             </span>
@@ -216,24 +216,24 @@ export default function UsersPage() {
                           </span>
                         </span>
                       </td>
-                      <td className={TD}>
-                        <span className="inline-flex items-center gap-1.5 text-text">
-                          {u.email}
+                      <td className={`${TD} px-3 xl:px-5`}>
+                        <span className="inline-flex max-w-[190px] items-center gap-1.5 text-text xl:max-w-[260px]">
+                          <span className="min-w-0 truncate" title={u.email}>{u.email}</span>
                           <button
                             type="button"
                             onClick={() => copy(u)}
                             aria-label={km ? "ចម្លងអ៊ីមែល" : `Copy email ${u.email}`}
                             title={km ? "ចម្លង" : "Copy"}
-                            className="grid h-7 w-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
+                            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
                           >
                             {copied === u.id ? <Check aria-hidden className="h-4 w-4 text-accent" /> : <Copy aria-hidden className="h-4 w-4" />}
                           </button>
                         </span>
                       </td>
-                      <td className={TD}>{rolePill(u)}</td>
-                      <td className={`${TD} num whitespace-nowrap text-muted`}>{when(u.last_login_at) ?? "—"}</td>
-                      <td className={TD}>{statusPill(u)}</td>
-                      <td className={`${TD} whitespace-nowrap`}>
+                      <td className={`${TD} px-3 xl:px-5`}>{rolePill(u)}</td>
+                      <td className={`${TD} num hidden whitespace-nowrap px-3 text-muted xl:table-cell xl:px-5`}>{when(u.last_login_at) ?? "—"}</td>
+                      <td className={`${TD} px-3 xl:px-5`}>{statusPill(u)}</td>
+                      <td className={`${TD} whitespace-nowrap px-3 xl:px-5`}>
                         <span className="flex items-center gap-1.5">
                           <button type="button" onClick={() => setViewing(u.id)} className={btn("default", "sm")}>
                             <Eye aria-hidden className="h-4 w-4" /> {km ? "មើល" : "View"}
@@ -269,6 +269,93 @@ export default function UsersPage() {
             </tbody>
           </table>
         </div>
+
+        <ul className="flex flex-col divide-y divide-edge lg:hidden">
+          {users === null ? (
+            Array.from({ length: 4 }, (_, k) => (
+              <li key={k} className="flex items-center gap-3 p-4">
+                <span className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-raised" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <span className="h-4 w-2/3 animate-pulse rounded bg-raised" />
+                  <span className="h-3 w-1/2 animate-pulse rounded bg-raised" />
+                  <span className="h-6 w-3/4 animate-pulse rounded bg-raised" />
+                </div>
+              </li>
+            ))
+          ) : rows.length === 0 ? (
+            <li>
+              <EmptyState icon={Search} title={km ? "រកមិនឃើញ" : "No users match"} />
+            </li>
+          ) : (
+            rows.map((u, idx) => {
+              const self = u.id === me?.id;
+              return (
+                <li key={u.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <Avatar u={u} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="num text-[12px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
+                        <span className="min-w-0 truncate font-semibold text-text">
+                          {u.name}
+                          {self && ` (${t(A.you)})`}
+                        </span>
+                        {self && <span className="text-[12px] font-medium text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
+                      </div>
+                      <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted">
+                        <span className="min-w-0 truncate text-text" title={u.email}>{u.email}</span>
+                        <button
+                          type="button"
+                          onClick={() => copy(u)}
+                          aria-label={km ? "ចម្លងអ៊ីមែល" : `Copy email ${u.email}`}
+                          title={km ? "ចម្លង" : "Copy"}
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
+                        >
+                          {copied === u.id ? <Check aria-hidden className="h-4 w-4 text-accent" /> : <Copy aria-hidden className="h-4 w-4" />}
+                        </button>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {rolePill(u)}
+                        {statusPill(u)}
+                        <span className="num text-[12px] text-muted">
+                          {km ? "ចូលចុងក្រោយ៖ " : "Last login: "}
+                          {when(u.last_login_at) ?? "—"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 pl-[46px] sm:shrink-0 sm:pl-0">
+                    <button type="button" onClick={() => setViewing(u.id)} className={btn("default", "sm")}>
+                      <Eye aria-hidden className="h-4 w-4" /> {km ? "មើល" : "View"}
+                    </button>
+                    {!self && u.role === "USER" &&
+                      (u.is_blocked ? (
+                        <button type="button" disabled={busy === u.id} onClick={() => toggle(u)} className={btn("outline", "sm")}>
+                          <LockOpen aria-hidden className="h-4 w-4" /> {t(A.unblock)}
+                        </button>
+                      ) : (
+                        <button type="button" disabled={busy === u.id} onClick={() => toggle(u)} className={btn("danger", "sm")}>
+                          <Ban aria-hidden className="h-4 w-4" /> {t(A.block)}
+                        </button>
+                      ))}
+                    {!self && u.role === "USER" && (
+                      <button
+                        type="button"
+                        disabled={busy === u.id}
+                        onClick={() => remove(u)}
+                        aria-label={km ? "លុបអ្នកប្រើ" : `Delete ${u.email}`}
+                        title={km ? "លុបអ្នកប្រើ" : "Delete user"}
+                        className={btn("danger", "sm")}
+                      >
+                        <Trash2 aria-hidden className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
         {users !== null && shown.length > 0 && (
           <Pagination page={current} pageSize={PAGE_SIZE} total={shown.length} onPage={setPage} noun={km ? "អ្នកប្រើ" : shown.length === 1 ? "user" : "users"} />
         )}
@@ -309,17 +396,17 @@ function UserDialog({
   }, [onClose]);
 
   const row = (Icon: typeof Mail, label: string, value: React.ReactNode) => (
-    <div className="flex items-center gap-3 py-3">
-      <Icon aria-hidden className="h-4 w-4 shrink-0 text-muted" />
-      <dt className="w-32 shrink-0 text-sm text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-[15px] text-text">{value}</dd>
+    <div className="flex items-start gap-3 py-3 sm:items-center">
+      <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted sm:mt-0" />
+      <dt className="w-24 shrink-0 text-sm text-muted sm:w-32">{label}</dt>
+      <dd className="min-w-0 flex-1 break-all text-[15px] text-text sm:break-words">{value}</dd>
     </div>
   );
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <div aria-hidden className="absolute inset-0 bg-[rgb(10_20_15/0.4)]" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" className={`${CARD} relative w-full max-w-md p-6`}>
+      <div role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" className={`${CARD} relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-5 sm:p-6`}>
         <button
           type="button"
           onClick={onClose}
@@ -329,7 +416,7 @@ function UserDialog({
         >
           <X aria-hidden className="h-5 w-5" />
         </button>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 pr-10">
           <Avatar u={u} size="lg" />
           <div className="min-w-0">
             <h2 id="user-dialog-title" className="truncate text-xl font-bold text-text">

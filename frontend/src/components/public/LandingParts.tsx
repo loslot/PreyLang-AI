@@ -56,9 +56,9 @@ export function LevelChip({ frp }: { frp: number }) {
 
 function CardTitle({ icon: Icon, title, action }: { icon: LucideIcon; title: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 px-6 pt-6 md:px-7 md:pt-7">
-      <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-raised text-accent">
-        <Icon className="h-6 w-6" strokeWidth={1.9} />
+    <div className="flex flex-wrap items-center gap-3 px-5 pt-5 sm:px-6 sm:pt-6 md:px-7 md:pt-7">
+      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-raised text-accent sm:h-12 sm:w-12">
+        <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.9} />
       </span>
       <h2 className="min-w-0 flex-1 text-[18px] font-semibold text-text">{title}</h2>
       {action}
@@ -71,7 +71,7 @@ export function ViewAll({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-edge px-3.5 text-[13px] font-medium text-accent transition-colors hover:bg-raised"
+      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-edge px-3.5 text-[13px] font-medium text-accent transition-colors hover:bg-raised"
     >
       {t(LD.viewAll)} <ArrowRight aria-hidden className="h-3.5 w-3.5" />
     </Link>
@@ -178,11 +178,49 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
   const TH = "whitespace-nowrap px-4 py-3.5 text-left text-[13px] font-semibold text-muted first:pl-6 last:pr-6 md:first:pl-7 md:last:pr-7";
   const TD = "px-4 py-4 align-middle first:pl-6 last:pr-6 md:first:pl-7 md:last:pr-7";
   return (
-    <section className={`${CARD} flex flex-col overflow-hidden`} aria-labelledby="recent-activity">
+    <section className={`${CARD} flex min-w-0 flex-col overflow-hidden`} aria-labelledby="recent-activity">
       <div className="pb-5">
         <CardTitle icon={Flame} title={t(LD.recentActivity)} action={<ViewAll href="/map" />} />
       </div>
-      <div className="overflow-x-auto">
+
+      {/* Mobile: compact card list */}
+      <ul className="divide-y divide-edge border-t border-edge md:hidden">
+        {loading && !items.length ? (
+          Array.from({ length: 4 }, (_, k) => (
+            <li key={k} className="flex flex-col gap-2 px-5 py-4">
+              <span className="h-4 w-2/3 animate-pulse rounded bg-raised" />
+              <span className="h-3.5 w-1/2 animate-pulse rounded bg-raised" />
+            </li>
+          ))
+        ) : items.length === 0 ? (
+          <li className="px-5 py-10 text-center text-[14px] text-muted">{t(LD.noRecent)}</li>
+        ) : (
+          items.map((d, i) => (
+            <li key={d.id} className="min-w-0">
+              <Link href={`/map?fire=${d.id}`} className="flex min-w-0 items-start justify-between gap-3 px-5 py-4 transition-colors active:bg-raised/40">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="num shrink-0 text-[13px] text-muted">{i + 1}</span>
+                    <span className="min-w-0 truncate font-medium text-text" lang="en">
+                      {placeOf(d, t(P.outside))}
+                    </span>
+                  </div>
+                  <p className="num mt-1 truncate text-[13px] text-muted">
+                    {cambodiaTime(d.time_utc, lang)} ICT · <span className="font-mono">{d.satellite_label}</span>
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <LevelChip frp={d.frp} />
+                  <span className="num text-[13px] text-muted">{num(d.frp, 1)} MW</span>
+                </div>
+              </Link>
+            </li>
+          ))
+        )}
+      </ul>
+
+      {/* Tablet & desktop: table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-[15px]">
           <caption id="recent-activity" className="sr-only">{t(LD.recentActivity)}</caption>
           <thead className="bg-raised/60">
@@ -190,7 +228,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
               <th scope="col" className={TH}>#</th>
               <th scope="col" className={TH}>{t(LD.colPlace)}</th>
               <th scope="col" className={TH}>{t(LD.colTime)}</th>
-              <th scope="col" className={`${TH} max-sm:hidden`}>{t(LD.colSatellite)}</th>
+              <th scope="col" className={TH}>{t(LD.colSatellite)}</th>
               <th scope="col" className={TH}>{t(LD.colPower)}</th>
             </tr>
           </thead>
@@ -199,7 +237,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
               ? Array.from({ length: 5 }, (_, k) => (
                   <tr key={k} className="border-t border-edge">
                     {Array.from({ length: 5 }, (_, c) => (
-                      <td key={c} className={`${TD} ${c === 3 ? "max-sm:hidden" : ""}`}>
+                      <td key={c} className={TD}>
                         <span className="block h-3.5 animate-pulse rounded bg-raised" style={{ width: `${45 + ((k + c) % 3) * 15}%` }} />
                       </td>
                     ))}
@@ -214,8 +252,8 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                       </Link>
                     </td>
                     <td className={`${TD} num whitespace-nowrap text-muted`}>{cambodiaTime(d.time_utc, lang)} ICT</td>
-                    <td className={`${TD} whitespace-nowrap font-mono text-[14px] text-muted max-sm:hidden`}>{d.satellite_label}</td>
-                    <td className={TD}>
+                    <td className={`${TD} whitespace-nowrap font-mono text-[14px] text-muted`}>{d.satellite_label}</td>
+                    <td className={`${TD} whitespace-nowrap`}>
                       <span className="flex items-center gap-2.5">
                         <LevelChip frp={d.frp} />
                         <span className="num text-[14px] text-muted">{num(d.frp, 1)} MW</span>
@@ -240,20 +278,20 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
 export function StrongestFires({ items, stale, now }: { items: Detection[]; stale: boolean; now: number }) {
   const { t, lang } = usePrefs();
   return (
-    <section className={`${CARD} flex flex-col`} aria-label={t(LD.strongest)}>
+    <section className={`${CARD} flex min-w-0 flex-col overflow-hidden`} aria-label={t(LD.strongest)}>
       <CardTitle icon={TriangleAlert} title={t(LD.strongest)} action={<ViewAll href="/map" />} />
-      <ul className="mt-4 flex-1 divide-y divide-edge px-6 pb-3 md:px-7">
+      <ul className="mt-4 min-w-0 flex-1 divide-y divide-edge px-5 pb-3 sm:px-6 md:px-7">
         {stale && (
           <li className="flex items-start gap-3 py-4 text-[14px] text-text">
             <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warn" />
-            {t(LD.staleNote)}
+            <span className="min-w-0">{t(LD.staleNote)}</span>
           </li>
         )}
         {items.map((d) => {
           const lv = fireLevel(d.frp);
           return (
-            <li key={d.id}>
-              <Link href={`/map?fire=${d.id}`} className="group flex items-start gap-4 py-4">
+            <li key={d.id} className="min-w-0">
+              <Link href={`/map?fire=${d.id}`} className="group flex min-w-0 items-start gap-3.5 py-4 sm:gap-4">
                 <span
                   aria-hidden
                   className="mt-5 grid h-11 w-11 shrink-0 place-items-center rounded-xl"
@@ -266,7 +304,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
                   <span className="mt-1.5 block truncate font-medium text-text group-hover:text-accent" lang="en">
                     {placeOf(d, t(P.outside))}
                   </span>
-                  <span className="num mt-0.5 block text-[13px] text-muted">
+                  <span className="num mt-0.5 block truncate text-[13px] text-muted">
                     {num(d.frp, 1)} MW · {ageText(d.time_utc, lang, now)}
                   </span>
                 </span>

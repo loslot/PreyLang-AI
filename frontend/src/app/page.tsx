@@ -433,11 +433,11 @@ export default function Landing() {
           </section>
 
           {/* Recent activity + strongest fires */}
-          <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <BlurFade className="h-full [&>*]:h-full">
+          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <BlurFade className="h-full min-w-0 [&>*]:h-full">
               <ActivityTable items={detections.slice(0, 6)} loading={loading} />
             </BlurFade>
-            <BlurFade delay={0.1} className="h-full [&>*]:h-full">
+            <BlurFade delay={0.1} className="h-full min-w-0 [&>*]:h-full">
               <StrongestFires
                 items={derived.strongest}
                 stale={Boolean(ov?.stale)}
@@ -447,11 +447,11 @@ export default function Landing() {
           </div>
 
           {/* Analytics + call to action */}
-          <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <BlurFade className="h-full [&>*]:h-full">
+          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <BlurFade className="h-full min-w-0 [&>*]:h-full">
               <AnalyticsCard days={days} />
             </BlurFade>
-            <BlurFade delay={0.1} className="h-full">
+            <BlurFade delay={0.1} className="h-full min-w-0">
             <section className="group flex h-full flex-col items-center justify-center rounded-card border border-edge bg-raised px-8 py-12 text-center transition-colors hover:border-accent/50">
               <span
                 aria-hidden

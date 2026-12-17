@@ -176,7 +176,7 @@ export default function Overview() {
               <span className="num">{list ? list.total : "—"}</span> {t(A.firesWord)}
             </p>
           </div>
-          <div className="pointer-events-none absolute bottom-9 right-4 flex gap-4 rounded-full border border-edge bg-panel/95 px-4 py-2 text-[13px] text-text shadow-card backdrop-blur">
+          <div className="pointer-events-none absolute bottom-9 right-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-x-3 gap-y-1 rounded-2xl border border-edge bg-panel/95 px-3.5 py-2 text-[13px] text-text shadow-card backdrop-blur sm:gap-4 sm:rounded-full sm:px-4">
             {(["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const).map((k) => (
               <span key={k} className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-white/80" style={{ background: RISK_MAP_COLORS[k] }} />
@@ -190,7 +190,7 @@ export default function Overview() {
         <Card
           as="aside"
           id="go-here-first"
-          className="flex max-h-[520px] min-h-[320px] flex-col overflow-hidden wide:[grid-column:1/2] wide:[grid-row:1]"
+          className="flex max-h-[520px] min-h-[320px] min-w-0 flex-col overflow-hidden wide:[grid-column:1/2] wide:[grid-row:1]"
         >
           <CardHeader
             size="lg"
@@ -212,7 +212,7 @@ export default function Overview() {
         </Card>
 
         {/* Live activity */}
-        <Card as="aside" className="flex max-h-[520px] min-h-[280px] flex-col overflow-hidden wide:[grid-column:3/4] wide:[grid-row:1]">
+        <Card as="aside" className="flex max-h-[520px] min-h-[280px] min-w-0 flex-col overflow-hidden wide:[grid-column:3/4] wide:[grid-row:1]">
           <ActivityFeed items={activity} onOpenIncident={(id) => items.some((i) => i.id === id) && setSelectedId(id)} />
         </Card>
       </div>

@@ -1,58 +1,297 @@
 "use client";
 
-import { BrainCircuit, CloudSun, ListOrdered, Satellite, type LucideIcon } from "lucide-react";
-import { usePrefs } from "@/lib/prefs";
+import Link from "next/link";
+import { motion, useScroll, useTransform } from "motion/react";
+import { ArrowRight, BrainCircuit, CloudSun, ListOrdered, Map as MapIcon, Satellite, type LucideIcon } from "lucide-react";
+import { useRef } from "react";
+import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
 import type { BiLabel } from "@/lib/scoreLabels";
-import { BlurFade } from "@/components/ui/motion/BlurFade";
 
-const CARD = "rounded-card border border-edge bg-panel shadow-card";
+interface StepItem {
+  num: string;
+  icon: LucideIcon;
+  kicker: BiLabel;
+  title: BiLabel;
+  editorialWord: BiLabel;
+  body: BiLabel;
+  metaNote: BiLabel;
+  tags: BiLabel[];
+}
 
-const STEPS: { icon: LucideIcon; title: BiLabel; body: BiLabel }[] = [
+const STEPS: StepItem[] = [
   {
+    num: "01",
     icon: Satellite,
-    title: { en: "Detect", km: "រកឃើញ" },
-    body: { en: "NASA VIIRS satellites spot active fires across Cambodia.", km: "ផ្កាយរណប NASA VIIRS រកឃើញភ្លើងនៅទូទាំងកម្ពុជា។" },
+    kicker: { en: "STAGE 01 · SATELLITE INGEST", km: "ដំណាក់កាល ០១ · ទិន្នន័យផ្កាយរណប" },
+    title: { en: "Detect active fires", km: "រកឃើញភ្លើងសកម្ម" },
+    editorialWord: { en: "from orbit", km: "ពីផ្កាយរណប" },
+    body: {
+      en: "NASA NOAA-20 and NOAA-21 VIIRS satellites spot active thermal hotspots across Cambodia at 375 m resolution, filtered strictly to the national border polygon.",
+      km: "ផ្កាយរណប NOAA-20 និង NOAA-21 VIIRS របស់ NASA រកឃើញចំណុចភ្លើងនៅទូទាំងកម្ពុជាក្នុងទំហំ ៣៧៥ ម៉ែត្រ និងចម្រោះត្រឹមព្រំដែនជាតិ។",
+    },
+    metaNote: {
+      en: "Continuous 375 m thermal passes across Cambodia",
+      km: "ការស្កេនកម្តៅទំហំ ៣៧៥ ម៉ែត្រ នៅទូទាំងប្រទេសកម្ពុជា",
+    },
+    tags: [
+      { en: "NOAA-20 & NOAA-21", km: "NOAA-20 & NOAA-21" },
+      { en: "375 m VIIRS", km: "VIIRS 375 ម៉ែត្រ" },
+      { en: "Border polygon", km: "ព្រំដែនកម្ពុជា" },
+    ],
   },
   {
+    num: "02",
     icon: CloudSun,
-    title: { en: "Add context", km: "បន្ថែមបរិបទ" },
-    body: { en: "Weather, soil moisture and protected areas are joined to each fire.", km: "អាកាសធាតុ សំណើមដី និងតំបន់ការពារ ត្រូវបានភ្ជាប់ទៅភ្លើងនីមួយៗ។" },
+    kicker: { en: "STAGE 02 · CONTEXT ENRICHMENT", km: "ដំណាក់កាល ០២ · បន្ថែមបរិបទ" },
+    title: { en: "Add weather & land context", km: "បន្ថែមបរិបទអាកាសធាតុ និងដី" },
+    editorialWord: { en: "per 0.25° cell", km: "តាមក្រឡា 0.25°" },
+    body: {
+      en: "Each 0.25° grid cell is joined with real Open-Meteo temperature, wind speed, rainfall, and soil moisture, then overlaid with Open Development Cambodia protected area boundaries.",
+      km: "ក្រឡា 0.25° នីមួយៗត្រូវបានភ្ជាប់ជាមួយសីតុណ្ហភាព ល្បឿនខ្យល់ ទឹកភ្លៀង និងសំណើមដីពី Open-Meteo រួមទាំងព្រំប្រទល់តំបន់ការពារ ODC។",
+    },
+    metaNote: {
+      en: "Live meteorology paired with protected forest boundaries",
+      km: "ទិន្នន័យអាកាសធាតុផ្ទាល់ និងព្រំដែនតំបន់ការពារ",
+    },
+    tags: [
+      { en: "Open-Meteo weather", km: "អាកាសធាតុ Open-Meteo" },
+      { en: "Soil moisture", km: "សំណើមដី" },
+      { en: "ODC protected areas", km: "តំបន់ការពារ ODC" },
+    ],
   },
   {
+    num: "03",
     icon: BrainCircuit,
-    title: { en: "Predict", km: "ព្យាករណ៍" },
-    body: { en: "A trained model estimates the chance of fire tomorrow.", km: "គំរូដែលបានហ្វឹកហាត់ ប៉ាន់ស្មានឱកាសភ្លើងនៅថ្ងៃស្អែក។" },
+    kicker: { en: "STAGE 03 · RISK PREDICTION", km: "ដំណាក់កាល ០៣ · ព្យាករណ៍ហានិភ័យ" },
+    title: { en: "Predict next-day fire risk", km: "ព្យាករណ៍ឱកាសភ្លើងថ្ងៃស្អែក" },
+    editorialWord: { en: "with XGBoost", km: "ដោយគំរូ XGBoost" },
+    body: {
+      en: "Our trained XGBoost pipeline scores NOAA-20 detections to estimate the probability that NASA detects fire in the same 0.25° cell tomorrow, with transparent feature explanations.",
+      km: "គំរូ XGBoost វាយតម្លៃទិន្នន័យ NOAA-20 ដើម្បីប៉ាន់ស្មានឱកាសដែល NASA អាចរកឃើញភ្លើងនៅក្រឡា 0.25° ដដែលនៅថ្ងៃស្អែក ជាមួយការពន្យល់ច្បាស់លាស់។",
+    },
+    metaNote: {
+      en: "Trained on 2021–2024 seasons · tested on 2025",
+      km: "ហ្វឹកហាត់លើរដូវ ២០២១–២០២៤ · តេស្តលើឆ្នាំ ២០២៥",
+    },
+    tags: [
+      { en: "NOAA-20 scored", km: "វាយតម្លៃ NOAA-20" },
+      { en: "0.25° cell forecast", km: "ព្យាករណ៍ក្រឡា 0.25°" },
+      { en: "Feature attribution", km: "ការពន្យល់កត្តា" },
+    ],
   },
   {
+    num: "04",
     icon: ListOrdered,
-    title: { en: "Prioritise", km: "កំណត់អាទិភាព" },
-    body: { en: "Fires are ranked so teams go to the riskiest places first.", km: "ភ្លើងត្រូវបានតម្រៀប ដើម្បីឲ្យក្រុមទៅកន្លែងគ្រោះថ្នាក់បំផុតមុន។" },
+    kicker: { en: "STAGE 04 · PATROL PRIORITY", km: "ដំណាក់កាល ០៤ · កំណត់អាទិភាព" },
+    title: { en: "Prioritise field response", km: "កំណត់អាទិភាពការឆ្លើយតប" },
+    editorialWord: { en: "for rangers", km: "សម្រាប់ក្រុមល្បាត" },
+    body: {
+      en: "Nearby detections are clustered into fire incidents and ranked by risk score, protected-area status, fire radiative power, and detection count so teams reach critical areas first.",
+      km: "ចំណុចភ្លើងនៅជិតគ្នាត្រូវបានចងក្រងជាករណី និងតម្រៀបតាមពិន្ទុហានិភ័យ តំបន់ការពារ កម្លាំងភ្លើង (FRP) និងចំនួនចំណុច ដើម្បីឲ្យក្រុមល្បាតទៅកន្លែងសំខាន់បំផុតមុន។",
+    },
+    metaNote: {
+      en: "Ranked patrol queues and bilingual Telegram alerts",
+      km: "បញ្ជីអាទិភាព និងសារជូនដំណឹង Telegram ពីរភាសា",
+    },
+    tags: [
+      { en: "Incident clustering", km: "ចងក្រងករណីភ្លើង" },
+      { en: "Priority ranking", km: "ចំណាត់ថ្នាក់អាទិភាព" },
+      { en: "Ranger dispatch", km: "ចាត់តាំងក្រុមល្បាត" },
+    ],
   },
 ];
 
-/** Landing: four-step pipeline, satellite → context → model → ranked list. */
+const COPY = {
+  eyebrow: { en: "SYSTEM PIPELINE · 01 — 04", km: "ដំណើរការប្រព័ន្ធ · ០១ — ០៤" },
+  headlinePre: { en: "From satellite orbit to", km: "ពីផ្កាយរណប" },
+  headlineAccent: { en: "ranger patrol", km: "ទៅដល់ដៃក្រុមល្បាត" },
+  lead: {
+    en: "Every thermal detection from NASA is verified against Cambodia's border, enriched with live fire weather and protected-area boundaries, scored by machine learning, and ranked for rapid response.",
+    km: "រាល់ការរកឃើញកម្តៅពី NASA ត្រូវបានផ្ទៀងផ្ទាត់តាមព្រំដែនកម្ពុជា បន្ថែមអាកាសធាតុ និងតំបន់ការពារ វាយតម្លៃដោយគំរូ AI និងតម្រៀបអាទិភាពសម្រាប់ការឆ្លើយតបទាន់ពេលវេលា។",
+  },
+  methodology: { en: "Methodology & model", km: "វិធីសាស្ត្រ និងគំរូ" },
+} satisfies Record<string, BiLabel>;
+
+/** Landing: minimalist editorial four-step vertical timeline, satellite → context → model → ranked patrol list. */
 export function HowItWorks() {
-  const { t } = usePrefs();
+  const { t, lang, reduceMotion } = usePrefs();
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ["start 80%", "end 60%"],
+  });
+  const lineScaleY = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
   return (
-    <section className="mt-20 md:mt-24" aria-labelledby="how-title">
-      <BlurFade>
-        <h2 id="how-title" className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]">
-          {t(P.howTitle)}
+    <section
+      id="how-it-works"
+      className="mt-20 scroll-mt-24 border-t border-edge pt-16 md:mt-28 md:pt-24"
+      aria-labelledby="how-title"
+    >
+      {/* Editorial header */}
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ duration: DUR.page, ease: EASE }}
+        className="mx-auto max-w-3xl text-left md:text-center"
+      >
+        <p className={`inline-flex items-center gap-2 text-[11px] font-semibold text-secondary sm:text-[12px] ${lang === "en" ? "uppercase tracking-[0.2em]" : ""}`}>
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
+          {t(COPY.eyebrow)}
+        </p>
+
+        <h2
+          id="how-title"
+          className="mt-4 text-[30px] font-semibold leading-[1.15] tracking-tight text-text sm:text-[38px] md:text-[44px] [&:lang(km)]:leading-[1.4]"
+        >
+          {t(COPY.headlinePre)}{" "}
+          <span className="text-accent">
+            {t(COPY.headlineAccent)}
+          </span>
         </h2>
-      </BlurFade>
-      <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map(({ icon: Icon, title, body }, i) => (
-          <BlurFade key={title.en} as="li" delay={i * 0.06} className={`${CARD} relative h-full p-6 transition-transform duration-300 ease-forest hover:-translate-y-1`}>
-              <span className="num absolute right-5 top-5 text-[13px] text-faint">0{i + 1}</span>
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 text-accent">
-                <Icon className="h-5 w-5" aria-hidden />
-              </span>
-              <h3 className="mt-5 text-[17px] font-semibold text-text">{t(title)}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">{t(body)}</p>
-          </BlurFade>
-        ))}
-      </ol>
+
+        <p className="mt-4 text-[15px] leading-relaxed text-muted sm:text-[17px] md:mx-auto md:max-w-2xl">
+          {t(COPY.lead)}
+        </p>
+
+        <div className="mt-7 flex flex-wrap items-center gap-3 md:justify-center">
+          <Link
+            href="/map"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-medium text-on-accent transition-[background-color,filter,transform] duration-200 ease-forest hover:brightness-110 active:scale-[0.98]"
+          >
+            <MapIcon aria-hidden className="h-4 w-4" />
+            {t(P.openMap)}
+            <ArrowRight aria-hidden className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/about"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent bg-panel px-5 text-[14px] font-medium text-accent transition-colors duration-200 ease-forest hover:bg-raised active:scale-[0.98]"
+          >
+            {t(COPY.methodology)}
+          </Link>
+        </div>
+      </motion.div>
+
+      {/* Vertical editorial timeline */}
+      <div ref={timelineRef} className="relative mx-auto mt-14 max-w-5xl md:mt-20">
+        {/* Background neutral track */}
+        <div
+          aria-hidden
+          className="absolute bottom-4 left-[15px] top-4 w-px bg-edge md:left-1/2 md:-translate-x-1/2"
+        />
+
+        {/* Animated forest-green progression line */}
+        {reduceMotion ? (
+          <div
+            aria-hidden
+            className="absolute bottom-4 left-[14.5px] top-4 w-[2px] bg-accent/80 md:left-1/2 md:-translate-x-1/2"
+          />
+        ) : (
+          <motion.div
+            aria-hidden
+            style={{ scaleY: lineScaleY }}
+            className="absolute bottom-4 left-[14.5px] top-4 w-[2px] origin-top bg-accent md:left-1/2 md:-translate-x-1/2"
+          />
+        )}
+
+        <ol className="relative flex flex-col gap-8 md:gap-14">
+          {STEPS.map((step, i) => {
+            const Icon = step.icon;
+            const leftCard = i % 2 === 0;
+
+            return (
+              <motion.li
+                key={step.num}
+                initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: DUR.page, delay: i * 0.05, ease: EASE }}
+                className="group relative grid grid-cols-1 pl-10 md:grid-cols-[minmax(0,1fr)_56px_minmax(0,1fr)] md:items-center md:pl-0"
+              >
+                {/* Circular green timeline marker */}
+                <div
+                  aria-hidden
+                  className="absolute left-[7px] top-6 z-10 flex items-center justify-center md:static md:col-start-2 md:row-start-1 md:mx-auto"
+                >
+                  <span className="grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-accent bg-bg ring-4 ring-bg transition-transform duration-200 ease-forest group-hover:scale-110">
+                    <span className="h-2 w-2 rounded-full bg-accent" />
+                  </span>
+                </div>
+
+                {/* Alternating stage label (desktop/tablet opposite side) */}
+                <div
+                  className={`hidden md:flex md:flex-col ${
+                    leftCard
+                      ? "md:col-start-3 md:row-start-1 md:items-start md:pl-8 md:text-left"
+                      : "md:col-start-1 md:row-start-1 md:items-end md:pr-8 md:text-right"
+                  }`}
+                >
+                  <span className="num text-[36px] font-semibold leading-none tracking-tight text-accent/85 transition-colors duration-200 group-hover:text-accent">
+                    {step.num}
+                  </span>
+                  <span className={`mt-2 text-[11px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.18em]" : ""}`}>
+                    {t(step.kicker)}
+                  </span>
+                  <p className="mt-1.5 max-w-[260px] text-[14px] leading-relaxed text-muted">
+                    {t(step.metaNote)}
+                  </p>
+                </div>
+
+                {/* Content card */}
+                <article
+                  className={`min-w-0 rounded-xl border border-edge bg-panel p-5 transition-colors duration-200 ease-forest group-hover:border-accent/55 sm:p-6 md:p-7 ${
+                    leftCard
+                      ? "md:col-start-1 md:row-start-1 md:mr-4"
+                      : "md:col-start-3 md:row-start-1 md:ml-4"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-edge bg-raised text-accent transition-colors duration-200 group-hover:border-accent/40 group-hover:text-secondary">
+                        <Icon aria-hidden className="h-5 w-5" strokeWidth={1.85} />
+                      </span>
+                      <span className={`truncate text-[11px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.16em]" : ""}`}>
+                        {t(step.kicker)}
+                      </span>
+                    </div>
+                    <span className="num shrink-0 text-[13px] font-medium text-faint md:hidden">
+                      {step.num}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-4 text-[20px] font-semibold leading-snug tracking-tight text-text sm:text-[22px]">
+                    {t(step.title)}{" "}
+                    <span className="text-accent">
+                      {t(step.editorialWord)}
+                    </span>
+                  </h3>
+
+                  <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
+                    {t(step.body)}
+                  </p>
+
+                  <ul className="mt-5 flex flex-wrap gap-2 border-t border-edge pt-4">
+                    {step.tags.map((tag, idx) => (
+                      <li
+                        key={tag.en}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-bg px-2.5 py-1 text-[12px] font-medium text-muted"
+                      >
+                        <span
+                          aria-hidden
+                          className={`h-1.5 w-1.5 rounded-full ${idx % 2 === 0 ? "bg-accent" : "bg-secondary"}`}
+                        />
+                        {t(tag)}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              </motion.li>
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 }

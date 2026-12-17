@@ -161,6 +161,38 @@ export default function TeamsPage() {
   const rows = list.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const muted = <span className="text-muted">—</span>;
 
+  function confirmDelete(tm: Team) {
+    const n = tm.open_incidents;
+    const msg = n > 0
+      ? (km
+        ? `ក្រុម ${tm.name} មានករណីបើក ${n}។ ដកក្រុមចេញពីករណីទាំងនោះ (របាយការណ៍ត្រូវរក្សាទុក) ហើយលុបក្រុម?`
+        : `Team ${tm.name} has ${n} open incident(s). Remove the team from them (field reports are kept) and delete it?`)
+      : (km ? `លុបក្រុម ${tm.name}?` : `Delete team ${tm.name}?`);
+    if (window.confirm(msg)) deleteTeam(tm.id, n > 0).then(load).catch((e) => setError(e.message));
+  }
+
+  function renderActions(tm: Team) {
+    return (
+      <>
+        <button type="button" onClick={() => startEdit(tm)} className={btn("outline", "sm")}>
+          <Pencil aria-hidden className="h-3.5 w-3.5" /> {km ? "កែប្រែ" : "Edit"}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleActive(tm)}
+          title={tm.active ? (km ? "ផ្អាក" : "Pause") : (km ? "បើក" : "Activate")}
+          aria-label={tm.active ? (km ? "ផ្អាក" : "Pause") : (km ? "បើក" : "Activate")}
+          className={`${btn("default", "sm")} ${tm.active ? "" : "!text-accent"}`}
+        >
+          <Power aria-hidden className="h-3.5 w-3.5" />
+        </button>
+        <button type="button" onClick={() => confirmDelete(tm)} className={btn("danger", "sm")}>
+          <Trash2 aria-hidden className="h-3.5 w-3.5" /> {km ? "លុប" : "Delete"}
+        </button>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader icon={Users} title={t(A.teams)} sub={t(A.subTeams)} />
@@ -284,18 +316,18 @@ export default function TeamsPage() {
           title={km ? "ក្រុមដែលមានស្រាប់" : "Existing teams"}
           right={<Chip variant="closed">{km ? `សរុប៖ ${list.length} ក្រុម` : `Total: ${list.length} ${list.length === 1 ? "team" : "teams"}`}</Chip>}
         />
-        <div className="overflow-x-auto">
-          <table className={`${TABLE} min-w-[1040px]`}>
+        <div className="hidden overflow-x-auto xl:block">
+          <table className={TABLE}>
             <thead className={THEAD}>
               <tr>
-                <th scope="col" className={`${TH} w-12`}>#</th>
-                <th scope="col" className={TH}>{km ? "ឈ្មោះក្រុម" : "Team name"}</th>
-                <th scope="col" className={TH}>{km ? "ប្រធានក្រុម" : "Team lead"}</th>
-                <th scope="col" className={TH}>{km ? "តំបន់មូលដ្ឋាន" : "Base area"}</th>
-                <th scope="col" className={TH}>{km ? "ទូរស័ព្ទ" : "Phone"}</th>
-                <th scope="col" className={TH}>{km ? "ក្រុម Telegram" : "Telegram group"}</th>
-                <th scope="col" className={TH}>{t(A.status)}</th>
-                <th scope="col" className={`${TH} text-center`}>{km ? "សកម្មភាព" : "Actions"}</th>
+                <th scope="col" className={`${TH} w-10 px-3 2xl:w-12 2xl:px-4`}>#</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{km ? "ឈ្មោះក្រុម" : "Team name"}</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{km ? "ប្រធានក្រុម" : "Team lead"}</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{km ? "តំបន់មូលដ្ឋាន" : "Base area"}</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{km ? "ទូរស័ព្ទ" : "Phone"}</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{km ? "ក្រុម Telegram" : "Telegram group"}</th>
+                <th scope="col" className={`${TH} px-3 2xl:px-4`}>{t(A.status)}</th>
+                <th scope="col" className={`${TH} px-3 text-center 2xl:px-4`}>{km ? "សកម្មភាព" : "Actions"}</th>
               </tr>
             </thead>
             <tbody>
@@ -312,12 +344,14 @@ export default function TeamsPage() {
               ) : (
                 rows.map((tm, idx) => {
                   const phone = tm.phone ?? tm.contact;
+                  const twin = tm.telegram_chat_id && list.find((x) => x.id !== tm.id && x.telegram_chat_id === tm.telegram_chat_id);
+                  const badChat = Boolean(tm.telegram_chat_id && !isTelegramChatId(tm.telegram_chat_id));
                   return (
                     <tr key={tm.id} className={`${TR} ${editing === tm.id ? "bg-raised/60" : ""} ${tm.active ? "" : "opacity-60"}`}>
-                      <td className={`${TD} num text-muted`}>{(current - 1) * PAGE_SIZE + idx + 1}</td>
-                      <td className={TD}>
+                      <td className={`${TD} num px-3 text-muted 2xl:px-4`}>{(current - 1) * PAGE_SIZE + idx + 1}</td>
+                      <td className={`${TD} px-3 2xl:px-4`}>
                         <span className="inline-flex flex-wrap items-center gap-1.5">
-                          <Users aria-hidden className="h-[15px] w-[15px] text-accent" />
+                          <Users aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
                           <span className="font-semibold text-text">{tm.name}</span>
                           {tm.open_incidents > 0 && (
                             <Chip variant="new">
@@ -326,12 +360,12 @@ export default function TeamsPage() {
                           )}
                         </span>
                       </td>
-                      <td className={`${TD} text-text`}>{tm.leader || muted}</td>
-                      <td className={TD}>
+                      <td className={`${TD} px-3 text-text 2xl:px-4`}>{tm.leader || muted}</td>
+                      <td className={`${TD} max-w-[200px] px-3 2xl:px-4`}>
                         {tm.base_area ? (
                           <span className="inline-flex items-center gap-1.5 text-text">
                             <MapPin aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
-                            {tm.base_area}
+                            <span className="min-w-0 break-words">{tm.base_area}</span>
                           </span>
                         ) : muted}
                         {fmtLoc(tm) ? (
@@ -340,7 +374,7 @@ export default function TeamsPage() {
                           <p className="mt-1 text-[13px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
                         ) : null}
                       </td>
-                      <td className={TD}>
+                      <td className={`${TD} whitespace-nowrap px-3 2xl:px-4`}>
                         {phone ? (
                           <a href={`tel:${phone}`} className="num inline-flex items-center gap-1.5 text-text underline-offset-2 hover:underline">
                             <Phone aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
@@ -348,57 +382,28 @@ export default function TeamsPage() {
                           </a>
                         ) : muted}
                       </td>
-                      <td className={TD}>
+                      <td className={`${TD} px-3 2xl:px-4`}>
                         {tm.telegram_chat_id ? (
-                          <span className="inline-flex items-center gap-1.5 text-secondary">
+                          <span className="num inline-flex items-center gap-1.5 text-secondary">
                             <Send aria-hidden className="h-[15px] w-[15px] shrink-0" />
-                            {tm.telegram_chat_id}
+                            <span className="break-all">{tm.telegram_chat_id}</span>
                           </span>
                         ) : muted}
-                        {(() => {
-                          const twin = tm.telegram_chat_id && list.find((x) => x.id !== tm.id && x.telegram_chat_id === tm.telegram_chat_id);
-                          return twin ? (
-                            <p className="mt-1 text-[13px] text-danger">
-                              {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
-                            </p>
-                          ) : null;
-                        })()}
-                        {tm.telegram_chat_id && !isTelegramChatId(tm.telegram_chat_id) && (
+                        {twin && (
+                          <p className="mt-1 text-[13px] text-danger">
+                            {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
+                          </p>
+                        )}
+                        {badChat && (
                           <p className="mt-1 text-[13px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
                         )}
                       </td>
-                      <td className={TD}>
+                      <td className={`${TD} px-3 2xl:px-4`}>
                         {tm.active ? <Chip variant="new">{t(A.active)}</Chip> : <Chip variant="closed">{km ? "បានផ្អាក" : "Paused"}</Chip>}
                       </td>
-                      <td className={`${TD} whitespace-nowrap`}>
+                      <td className={`${TD} whitespace-nowrap px-3 2xl:px-4`}>
                         <span className="flex items-center justify-center gap-1.5">
-                          <button type="button" onClick={() => startEdit(tm)} className={btn("outline", "sm")}>
-                            <Pencil aria-hidden className="h-3.5 w-3.5" /> {km ? "កែប្រែ" : "Edit"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleActive(tm)}
-                            title={tm.active ? (km ? "ផ្អាក" : "Pause") : (km ? "បើក" : "Activate")}
-                            aria-label={tm.active ? (km ? "ផ្អាក" : "Pause") : (km ? "បើក" : "Activate")}
-                            className={`${btn("default", "sm")} ${tm.active ? "" : "!text-accent"}`}
-                          >
-                            <Power aria-hidden className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const n = tm.open_incidents;
-                              const msg = n > 0
-                                ? (km
-                                  ? `ក្រុម ${tm.name} មានករណីបើក ${n}។ ដកក្រុមចេញពីករណីទាំងនោះ (របាយការណ៍ត្រូវរក្សាទុក) ហើយលុបក្រុម?`
-                                  : `Team ${tm.name} has ${n} open incident(s). Remove the team from them (field reports are kept) and delete it?`)
-                                : (km ? `លុបក្រុម ${tm.name}?` : `Delete team ${tm.name}?`);
-                              if (window.confirm(msg)) deleteTeam(tm.id, n > 0).then(load).catch((e) => setError(e.message));
-                            }}
-                            className={btn("danger", "sm")}
-                          >
-                            <Trash2 aria-hidden className="h-3.5 w-3.5" /> {km ? "លុប" : "Delete"}
-                          </button>
+                          {renderActions(tm)}
                         </span>
                       </td>
                     </tr>
@@ -408,6 +413,96 @@ export default function TeamsPage() {
             </tbody>
           </table>
         </div>
+
+        <ul className="flex flex-col divide-y divide-edge xl:hidden">
+          {teams === null ? (
+            Array.from({ length: 3 }, (_, k) => (
+              <li key={k} className="flex flex-col gap-2.5 p-4 sm:p-5">
+                <span className="h-4 w-1/2 animate-pulse rounded bg-raised" />
+                <span className="h-3.5 w-2/3 animate-pulse rounded bg-raised" />
+                <span className="h-8 w-44 animate-pulse rounded bg-raised" />
+              </li>
+            ))
+          ) : rows.length === 0 ? (
+            <li>
+              <EmptyState icon={Users} title={km ? "មិនទាន់មានក្រុម" : "No teams yet"}>
+                {km ? "បន្ថែមក្រុមល្បាតដំបូងរបស់អ្នកខាងលើ។" : "Add your first ranger team above."}
+              </EmptyState>
+            </li>
+          ) : (
+            rows.map((tm, idx) => {
+              const phone = tm.phone ?? tm.contact;
+              const twin = tm.telegram_chat_id && list.find((x) => x.id !== tm.id && x.telegram_chat_id === tm.telegram_chat_id);
+              const badChat = Boolean(tm.telegram_chat_id && !isTelegramChatId(tm.telegram_chat_id));
+              return (
+                <li
+                  key={tm.id}
+                  className={`flex flex-col gap-3 p-4 transition-colors sm:p-5 md:flex-row md:items-start md:justify-between md:gap-4 ${editing === tm.id ? "bg-raised/60" : ""} ${tm.active ? "" : "opacity-60"}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="num text-[12px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-text">
+                        <Users aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
+                        <span className="break-words">{tm.name}</span>
+                      </span>
+                      {tm.active ? <Chip variant="new">{t(A.active)}</Chip> : <Chip variant="closed">{km ? "បានផ្អាក" : "Paused"}</Chip>}
+                      {tm.open_incidents > 0 && (
+                        <Chip variant="new">
+                          <span className="num">{tm.open_incidents}</span> {km ? "ករណីបើក" : "open"}
+                        </Chip>
+                      )}
+                    </div>
+
+                    <div className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                      <p className="flex min-w-0 items-center gap-1.5 text-text">
+                        <User aria-hidden className="h-[15px] w-[15px] shrink-0 text-muted" />
+                        <span className="truncate">{tm.leader || muted}</span>
+                      </p>
+                      <p className="flex min-w-0 items-center gap-1.5 text-text">
+                        <Phone aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
+                        {phone ? (
+                          <a href={`tel:${phone}`} className="num truncate underline-offset-2 hover:underline">
+                            {phone}
+                          </a>
+                        ) : muted}
+                      </p>
+                      <div className="min-w-0 sm:col-span-2">
+                        <p className="flex min-w-0 items-start gap-1.5 text-text">
+                          <MapPin aria-hidden className="mt-0.5 h-[15px] w-[15px] shrink-0 text-accent" />
+                          <span className="min-w-0 break-words">{tm.base_area || muted}</span>
+                        </p>
+                        {fmtLoc(tm) ? (
+                          <p className="num mt-0.5 pl-5 text-[13px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
+                        ) : !tm.base_area ? (
+                          <p className="mt-0.5 pl-5 text-[13px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 sm:col-span-2">
+                        <p className="flex min-w-0 items-center gap-1.5 text-secondary">
+                          <Send aria-hidden className="h-[15px] w-[15px] shrink-0" />
+                          <span className="num min-w-0 break-all">{tm.telegram_chat_id || muted}</span>
+                        </p>
+                        {twin && (
+                          <p className="mt-0.5 pl-5 text-[13px] text-danger">
+                            {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
+                          </p>
+                        )}
+                        {badChat && (
+                          <p className="mt-0.5 pl-5 text-[13px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 md:shrink-0 md:justify-end">
+                    {renderActions(tm)}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
         {list.length > 0 && (
           <Pagination page={current} pageSize={PAGE_SIZE} total={list.length} onPage={setPage} noun={km ? "ក្រុម" : list.length === 1 ? "team" : "teams"} />
         )}
