@@ -15,15 +15,19 @@ docker compose up -d postgres
 
 **Terminal 2 – Backend** (FastAPI on http://localhost:8002):
 ```bash
-cd ~/PreyLangAI/backend && .venv/bin/python -m scripts.telegram_poll
-cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8002
-
-``
+cd ~/PreyLangAI/backend
+source .venv/bin/activate
+uvicorn app.main:app --reload --port 8002
+```
 
 **Terminal 3 – Frontend** (Next.js on http://localhost:3000):
 ```bash
 cd frontend && npm run dev
 ```
+
+The optional Telegram long-poll worker runs separately in another terminal with
+`cd ~/PreyLangAI/backend && .venv/bin/python -m scripts.telegram_poll`; it requires
+`TELEGRAM_BOT_TOKEN` and is not needed to start the API.
 
 Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
 
@@ -134,7 +138,7 @@ Docker Desktop - WSL not installed
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --port 8005
+uvicorn app.main:app --reload --port 8002
 ```
 
 **Window 2, frontend** (http://localhost:3000):
