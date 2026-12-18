@@ -7,6 +7,7 @@ import { fetchDetections, fetchPublicOverview, type Detection, type PublicOvervi
 import { formatDay, usePrefs } from "@/lib/prefs";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { Legend } from "@/components/map/Legend";
+const EarthBackground = dynamic(() => import("@/components/auth/EarthBackground"), { ssr: false });
 
 // Same map as the public /map page: satellite basemap, fire clusters and rings.
 const FireMap = dynamic(() => import("@/components/map/FireMap"), {
@@ -22,7 +23,7 @@ const T = {
 };
 
 /** Live public fire map (same style as /map) beside an auth form. Map hidden on phones. */
-export function AuthFrame({ children }: { children: React.ReactNode }) {
+export function AuthFrame({ children, earth = false }: { children: React.ReactNode; earth?: boolean }) {
   const { t, lang } = usePrefs();
   const [detections, setDetections] = useState<Detection[]>([]);
   const [ov, setOv] = useState<PublicOverview | null>(null);
@@ -39,7 +40,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!wide) return; // phones: no map, keep the form fast
+    if (!wide || earth) return; // phones: no map, keep the form fast
     const t0 = Date.now();
     Promise.all([fetchDetections({ hours: 24 }), fetchPublicOverview()])
       .then(([det, o]) => {
@@ -52,8 +53,8 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="grid min-h-dvh bg-bg md:grid-cols-[minmax(0,1.15fr)_minmax(360px,480px)]">
-      <div className="relative hidden min-h-[620px] overflow-hidden border-r border-edge md:block">
-        {wide && (
+      <div className={`relative hidden min-h-[620px] overflow-hidden border-r border-edge md:block ${earth ? "bg-[#02050a]" : ""}`}>
+        {earth && wide ? <EarthBackground /> : wide && (
           <FireMap
             className="absolute inset-0"
             controls={false}
@@ -64,7 +65,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             padding={{ top: 90, bottom: 40, left: 40, right: 40 }}
           />
         )}
-        <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-xl border border-edge bg-panel/90 px-4 py-3 shadow-card backdrop-blur">
+        {!earth && <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-xl border border-edge bg-panel/90 px-4 py-3 shadow-card backdrop-blur">
           <p className="flex items-center gap-2 text-sm font-semibold text-text">
             <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
             {t(T.live)}
@@ -82,10 +83,10 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
               {t(T.update)} {ov.last_import_finished_at.slice(0, 16).replace("T", " ")} UTC
             </p>
           )}
-        </div>
-        <div className="absolute bottom-4 left-4 z-20 hidden w-64 rounded-xl border border-edge bg-panel/90 p-3 shadow-card backdrop-blur lg:block">
+        </div>}
+        {!earth && <div className="absolute bottom-4 left-4 z-20 hidden w-64 rounded-xl border border-edge bg-panel/90 p-3 shadow-card backdrop-blur lg:block">
           <Legend />
-        </div>
+        </div>}
       </div>
       <main className="flex flex-col px-6 py-6 sm:px-10">
         <div className="flex items-center justify-between">
@@ -96,6 +97,9 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2"><ThemeSwitch /><LangSwitch /></div>
         </div>
         <div className="my-auto w-full max-w-sm self-center py-10">{children}</div>
+        {earth && !wide && <div className="relative -mx-6 h-64 overflow-hidden bg-[#02050a] sm:-mx-10">
+          <EarthBackground />
+        </div>}
       </main>
     </div>
   );
