@@ -180,6 +180,71 @@ def protected_area_geometry(name: Optional[str]):
     return unary_union(shapes)
 
 
+@lru_cache(maxsize=1)
+def _load_cpa_index():
+    """Load optional ODC community-protected areas for point-in-polygon labels."""
+    from app.config import get_settings
+    path = _resolve(get_settings().cpa_path)
+    try:
+        data = _read_geojson(path)
+        entries = []
+        for feature in data.get("features", []):
+            props, geom_json = feature.get("properties") or {}, feature.get("geometry")
+            name = props.get("name") or props.get("name_en") or props.get("Name")
+            if name and geom_json:
+                geom = shape(geom_json)
+                if not geom.is_valid:
+                    geom = geom.buffer(0)
+                entries.append((geom, str(name)))
+        return entries
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        logger.info("Optional CPA lookup unavailable at %s: %s", path, exc)
+        return []
+
+
+def find_community_protected_area(lat: float, lon: float) -> Optional[str]:
+    """Return the first local CPA polygon name containing the coordinate, if available."""
+    point = Point(lon, lat)
+    matches = [(geom.area, name) for geom, name in _load_cpa_index() if geom.covers(point)]
+    return min(matches)[1] if matches else None
+
+
+@lru_cache(maxsize=1)
+def _load_management_zone_index():
+    settings = get_settings()
+    path = _resolve(settings.management_zones_path)
+    try:
+        data = _read_geojson(path)
+        entries = []
+        for feature in data.get("features", []):
+            geometry = feature.get("geometry")
+            properties = feature.get("properties") or {}
+            if not geometry or not properties.get("zone_category"):
+                continue
+            geom = shape(geometry)
+            if not geom.is_valid:
+                geom = geom.buffer(0)
+            entries.append((geom, properties))
+        geometries = [entry[0] for entry in entries]
+        return entries, STRtree(geometries) if geometries else None
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        logger.info("Optional management-zone lookup unavailable at %s: %s", path, exc)
+        return [], None
+
+
+def find_management_zone(lat: float, lon: float) -> Optional[Dict[str, Any]]:
+    """Return the most specific ODC management zone at a coordinate, if available."""
+    entries, tree = _load_management_zone_index()
+    if tree is None:
+        return None
+    point = Point(lon, lat)
+    indices = sorted(int(i) for i in tree.query(point, predicate="covered_by"))
+    if not indices:
+        return None
+    _, props = min((entries[i] for i in indices), key=lambda item: (item[0].area, str(item[1].get("name", ""))))
+    return {"name": props.get("name"), "category": props.get("zone_category")}
+
+
 # ---------------------------------------------------------------------------
 # FIRMS CSV parsing
 # ---------------------------------------------------------------------------

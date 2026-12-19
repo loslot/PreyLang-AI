@@ -218,6 +218,8 @@ class FieldReport(Base):
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reporter: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     photo_filename: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    video_filename: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    gemini_review: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     reviewed_by: Mapped[Optional[int]] = mapped_column(

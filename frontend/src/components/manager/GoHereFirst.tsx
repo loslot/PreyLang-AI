@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function placeName(i: Incident, t: (l: { km: string; en: string }) => string): string {
-  return i.protected_area_name ?? t(S.outsidePA);
+  return i.community_protected_area_name ?? i.protected_area_name ?? t(S.outsidePA);
 }
 
 export function detectionsWord(n: number, t: (l: { km: string; en: string }) => string): string {
@@ -61,6 +61,10 @@ export function GoHereFirstList({ items, ranked, selectedId, onSelect }: Props) 
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="line-clamp-2 text-sm font-medium leading-snug text-text">{placeName(i, t)}</span>
+                  {i.management_zone_category && <span className="text-[12px] text-accent">{t({
+                    km: i.management_zone_category.toLowerCase().includes("core") ? "តំបន់ស្នូល" : i.management_zone_category.toLowerCase().includes("conservation") ? "តំបន់អភិរក្ស" : i.management_zone_category.toLowerCase().includes("sustainable") ? "តំបន់ប្រើប្រាស់ដោយចីរភាព" : "តំបន់សហគមន៍",
+                    en: i.management_zone_category,
+                  })}</span>}
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                     <PriorityBadge score={i.priority_score} showLabel />
                     <span className="num">

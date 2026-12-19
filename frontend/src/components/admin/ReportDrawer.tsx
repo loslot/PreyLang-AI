@@ -233,6 +233,18 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
           )}
 
           {/* Note */}
+          {r.has_video && (
+            <video controls playsInline preload="metadata" className="max-h-[420px] w-full rounded-xl bg-black" src={"/api/v1/reports/" + r.id + "/video?scope=admin"}>
+              Video playback is not supported by this browser.
+            </video>
+          )}
+          {r.gemini_review && (
+            <section className={SECTION}>
+              <h3 className="label-caps mb-2">Gemini visual review · {r.gemini_review.classification} · {r.gemini_review.confidence} confidence</h3>
+              <p className="text-sm leading-relaxed text-text">{lang === "km" ? r.gemini_review.summary_km : r.gemini_review.summary_en}</p>
+              <p className="mt-2 text-xs text-muted">Preliminary visual assessment only. Admin verification required; this is not the wildfire forecast.</p>
+            </section>
+          )}
           <section className={SECTION}>
             <h3 className="label-caps mb-2">{t(T.note)}</h3>
             {r.note ? (

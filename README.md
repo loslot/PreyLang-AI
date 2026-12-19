@@ -1,5 +1,7 @@
 # Cambodia Wildfire Risk & Early Warning Hub
 
+**Phase 1 MVP:** next-day wildfire risk by 0.25° cell, Khmer-first Telegram updates (`@preylangAI_alert`), and Gemini Multimodal Vision report verification into the admin review queue, with zero forest hardware. The 7-day dashboard views are history/trends; the predictive model currently estimates next-day risk only. See [Phase 1 scope, datasets, benchmark, limitations, licensing, and roadmap](docs/PHASE1_MVP.md).
+
 Full-stack environmental early-warning application that ingests NASA FIRMS wildfire hotspots filtered to Cambodia (`10.0°–14.8°N`, `102.3°–107.7°E`), enriches each grid cell with Open-Meteo fire-weather & soil moisture telemetry, overlays Open Development Cambodia (ODC) protected area polygons, scores risk via a scikit-learn ML pipeline, generates structured **Khmer (`ភាសាខ្មែរ`) & English** community alerts using Google's Gemini API, persists records in PostgreSQL, and visualizes everything on an interactive Next.js + MapLibre satellite map dashboard (Khmer / English).
 
 ---
@@ -48,11 +50,19 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
     fixed at build time), so the HttpOnly session cookie stays same-origin.
 - **Telegram alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (e.g. `@your_channel`, bot must be a channel
   admin) in `backend/.env`. In `/admin` → *Telegram alerts*: draft → approve → send. Nothing is sent automatically.
+- **Secrets:** `FIRMS_MAP_KEY`, `TELEGRAM_BOT_TOKEN`, and `GEMINI_API_KEY` are backend-only environment variables. Do not use `NEXT_PUBLIC_*` for secrets.
+- **Cambodia open data:** run `cd backend && python -m scripts.sync_cambodia_open_data` to cache MEF villages and optional geographical names. Village names/codes have no coordinates. Download the ODC CPA SQLite file into `backend/data/cpa_en-2.sqlite`, then run `python -m scripts.convert_cpa_sqlite`; optional layers stay empty when missing.
 - **Model:** `backend/models/preylangai_model.pkl` (XGBoost, trained on NOAA-20 VIIRS seasons 2021–2024, tested on 2025).
   Live imports bring NOAA-20 **and** NOAA-21 (never S-NPP). The model scores NOAA-20 rows only;
   NOAA-21 rows appear on the map, labelled, without a model score.
 - **The web app proxies to the API on port 8002.** If you start FastAPI on another port, set
   `API_PROXY_TARGET` before `npm run dev`, or the map shows no data.
+
+## Data sync and Vercel deployment
+
+The MEF sync is an explicit backend maintenance command: `cd backend && python -m scripts.sync_cambodia_open_data`. It paginates the public API, writes non-empty results to `backend/data/`, and leaves an existing cache intact on timeouts or API errors. ODC management-zone GeoJSON and CPA SQLite are optional local files; place them at the paths in `backend/.env.example`, convert CPA with `python -m scripts.convert_cpa_sqlite`, then restart the backend. Missing layers are returned as empty collections. No village coordinates are inferred from MEF names/codes.
+
+For Vercel, deploy the Next.js app with **Root Directory** `frontend` and set `API_PROXY_TARGET` to the public HTTPS origin of the separately hosted FastAPI service before building. Set backend secrets only in that backend host's environment; never set FIRMS, Telegram, or Gemini secrets as Vercel `NEXT_PUBLIC_*` variables. Configure backend `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `ENVIRONMENT=production`, and the production database URL there. Keep the database and writable report-upload storage on persistent services. Run Alembic migrations and create the admin account on the backend before the demo. Optional ODC/MEF caches can be included in the backend image or mounted under `backend/data/`.
 
 ---
 

@@ -264,7 +264,11 @@ def test_public_and_user_api_have_no_exact_locations_or_team_data(client, scored
     assert cells
     for cell in cells:
         assert set(cell) == {"lat", "lon", "detections", "first_time_utc", "last_time_utc", "score",
-                             "risk_level", "areas"}
+                             "risk_level", "areas", "management_zone_name", "management_zone_category"}
+        if cell["management_zone_category"]:
+            assert cell["management_zone_category"] in {
+                "Core zone", "Conservation zone", "Sustainable use zone", "Community zone"
+            }
         assert (cell["lat"] / 0.25).is_integer() and (cell["lon"] / 0.25).is_integer()
     ticker = c.get("/api/v1/public/ticker").json()
     assert ticker and all((t["lat"] / 0.25).is_integer() for t in ticker)

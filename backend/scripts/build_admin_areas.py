@@ -15,6 +15,7 @@ Outputs:
   frontend/public/geo/admin_index.json    names + bbox for the map search box
 
 Usage: python -m scripts.build_admin_areas ADM1.geojson ADM2.geojson ADM3.geojson
+Then:  python -m scripts.add_khmer_admin_names   (Khmer names + label points)
 """
 
 import json

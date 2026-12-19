@@ -1,0 +1,50 @@
+{
+ "risk_score": 0.8185,
+ "risk_level": "CRITICAL",
+ "score_meaning": "chance that NASA detects fire in the same 0.25\u00b0 cell tomorrow",
+ "dry_heat_index": 0.6294,
+ "protected_area_name": "Beng Per Wildlife Sanctuary",
+ "model_backend": "XGBClassifier",
+ "explanation": {
+  "method": "xgboost_pred_contribs",
+  "scale": "log-odds",
+  "base_value": 0.858254,
+  "raw_output": 1.506345,
+  "probability": 0.818519,
+  "contributions": [
+   {
+    "feature": "fire_count",
+    "value": 5.0,
+    "contribution": 0.405743,
+    "direction": "raises"
+   },
+   {
+    "feature": "max_frp",
+    "value": 12.5,
+    "contribution": 0.006384,
+    "direction": "raises"
+   }
+  ],
+  "top_factors": [
+   {
+    "feature": "fire_count",
+    "value": 5.0,
+    "contribution": 0.405743,
+    "direction": "raises"
+   },
+   {
+    "feature": "precip_mm",
+    "value": 0.0,
+    "contribution": 0.129417,
+    "direction": "raises"
+   },
+   {
+    "feature": "in_protected_area",
+    "value": 1.0,
+    "contribution": 0.04007,
+    "direction": "raises"
+   }
+  ]
+ },
+ "advisory": null
+}

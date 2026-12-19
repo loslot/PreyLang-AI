@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     protected_areas_path: str = str(BASE_DIR / "data" / "protected_areas.geojson")
     cambodia_border_path: str = str(BASE_DIR / "data" / "cambodia_border.geojson")
     admin_communes_path: str = str(BASE_DIR / "data" / "admin_communes.geojson")
+    villages_lookup_path: str = str(BASE_DIR / "data" / "cambodia_village_lookup_2025.csv")
+    management_zones_path: str = str(BASE_DIR / "data" / "management_zones.geojson")
+    cpa_path: str = str(BASE_DIR / "data" / "cpa_en.geojson")
     
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

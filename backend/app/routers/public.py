@@ -21,6 +21,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import ImportRun, Incident, WeatherObservation, WildfireHotspot
 from app.services.area_service import latest_data_date
+from app.services.firms_service import find_management_zone
 from app.services.ml_service import SCORE_MEANING, ml_service, score_to_risk_level
 from app.services.stats_service import Filters, detection_public, query_detections, summarize
 
@@ -72,12 +73,15 @@ def cells_for(db: Session, day: date) -> List[Dict[str, Any]]:
     out = []
     for c in cells.values():
         score = c["score"] if ml_service.is_model_loaded else None
+        zone = find_management_zone(c["lat"], c["lon"])
         out.append({
             "lat": c["lat"], "lon": c["lon"], "detections": c["detections"],
             "first_time_utc": c["first_time_utc"], "last_time_utc": c["last_time_utc"],
             "score": round(score, 4) if score is not None else None,
             "risk_level": score_to_risk_level(score) if score is not None else None,
             "areas": sorted(c["areas"]),
+            "management_zone_name": zone.get("name") if zone else None,
+            "management_zone_category": zone.get("category") if zone else None,
         })
     out.sort(key=lambda c: (c["first_time_utc"], c["lat"], c["lon"]))
     return out

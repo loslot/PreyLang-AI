@@ -1,0 +1,50 @@
+{
+ "total": 16,
+ "total_frp": 18.7,
+ "by_satellite": [
+  {
+   "satellite": "N20",
+   "label": "NOAA-20",
+   "detections": 11
+  },
+  {
+   "satellite": "N21",
+   "label": "NOAA-21",
+   "detections": 5
+  }
+ ],
+ "provinces_affected": 6,
+ "in_protected_areas": 9,
+ "top_provinces": [
+  {
+   "name": "Pursat",
+   "detections": 5,
+   "frp": 6.8
+  },
+  {
+   "name": "Stung Treng",
+   "detections": 4,
+   "frp": 5.0
+  },
+  {
+   "name": "Mondulkiri",
+   "detections": 3,
+   "frp": 4.2
+  },
+  {
+   "name": "Ratanakiri",
+   "detections": 2,
+   "frp": 1.9
+  },
+  {
+   "name": "Kratie",
+   "detections": 1,
+   "frp": 0.4
+  },
+  {
+   "name": "Kampong Thom",
+   "detections": 1,
+   "frp": 0.4
+  }
+ ]
+}

@@ -3,9 +3,13 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { feature } from "topojson-client";
+import type { GeometryCollection, Topology } from "topojson-specification";
+import type { FeatureCollection, Geometry, Position } from "geojson";
 import world from "world-atlas/countries-50m.json";
 
 const CAMBODIA = { lat: 12.57, lon: 104.99 };
+type WorldTopology = Topology<{ countries: GeometryCollection }>;
+type OrbitDotData = { phase: number; radius: number; speed: number };
 const vertexShader = `varying vec3 vNormal; varying vec3 vPos; varying vec3 vLocal; varying vec2 vUv;
 void main(){ vUv=uv; vLocal=normalize(normal); vNormal=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.0); vPos=p.xyz; gl_Position=projectionMatrix*p; }`;
 const fragmentShader = `uniform sampler2D mapTex; uniform float time; varying vec3 vNormal; varying vec3 vPos; varying vec3 vLocal; varying vec2 vUv;
@@ -17,13 +21,13 @@ function makeMapTexture() {
   const c = document.createElement("canvas"); c.width=4096; c.height=2048;
   const ctx=c.getContext("2d",{willReadFrequently:true})!;
   try {
-    const topo:any=world;
-    const countries=feature(topo,topo.objects.countries) as any;
-    const project=(p:number[])=>[(p[0]+180)/360*c.width,(90-p[1])/180*c.height];
+    const topo = world as unknown as WorldTopology;
+    const countries = feature(topo, topo.objects.countries) as FeatureCollection;
+    const project = (p: Position): [number, number] => [(p[0]+180)/360*c.width,(90-p[1])/180*c.height];
     ctx.fillStyle="#fff";
     for(const f of countries.features){ctx.beginPath(); drawGeometry(ctx,f.geometry,project); ctx.fill();}
-    const kh=countries.features.find((f:any)=>String(f.id)==="116");
-    if(kh){ctx.fillStyle="#fff";ctx.beginPath();drawGeometry(ctx,kh.geometry,project);ctx.fill();}
+    const kh = countries.features.find((f) => String(f.id) === "116");
+    if(kh?.geometry){ctx.fillStyle="#fff";ctx.beginPath();drawGeometry(ctx,kh.geometry as Geometry,project);ctx.fill();}
   } catch { // graceful procedural fallback
     ctx.fillStyle="#092b38";ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle="#567454";
     for(let i=0;i<150;i++){const x=(i*7919)%c.width,y=(i*3253)%c.height;ctx.beginPath();ctx.ellipse(x,y,50+(i%11)*9,22+(i%7)*7,(i%9)/3,0,Math.PI*2);ctx.fill();}
@@ -33,17 +37,35 @@ function makeMapTexture() {
   // Cambodia highlight mask; no country borders are drawn.
   try {
     const overlay=document.createElement("canvas");overlay.width=c.width;overlay.height=c.height;const o=overlay.getContext("2d")!;
-    const topo:any=world, countries=feature(topo,topo.objects.countries) as any;
-    const project=(p:number[])=>[(p[0]+180)/360*c.width,(90-p[1])/180*c.height];
-    const kh=countries.features.find((f:any)=>String(f.id)==="116");if(kh){o.save();o.shadowColor="#ffae43";o.shadowBlur=26;o.fillStyle="white";o.beginPath();drawGeometry(o,kh.geometry,project);o.fill();o.restore();const mask=o.getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4)if(mask[i]>0)d[i+2]=255;}
+    const topo = world as unknown as WorldTopology, countries = feature(topo, topo.objects.countries) as FeatureCollection;
+    const project = (p: Position): [number, number] => [(p[0]+180)/360*c.width,(90-p[1])/180*c.height];
+    const kh = countries.features.find((f) => String(f.id) === "116");if(kh?.geometry){o.save();o.shadowColor="#ffae43";o.shadowBlur=26;o.fillStyle="white";o.beginPath();drawGeometry(o,kh.geometry as Geometry,project);o.fill();o.restore();const mask=o.getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4)if(mask[i]>0)d[i+2]=255;}
   }catch{/* fallback texture is already usable */}
   ctx.putImageData(img,0,0);
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
 }
-function drawGeometry(ctx:CanvasRenderingContext2D,g:any,project:(p:number[])=>number[],fill=false){
-  const paths:number[][][][]=[];const walk=(coords:any)=>{if(!Array.isArray(coords))return;if(typeof coords[0]==="number"){return;}if(Array.isArray(coords[0])&&typeof coords[0][0]==="number"){const ring=coords as number[][];paths.push([ring]);}else coords.forEach(walk);};
-  if(g.type==="Polygon")walk(g.coordinates);else if(g.type==="MultiPolygon")g.coordinates.forEach(walk);else if(g.type==="MultiLineString")g.coordinates.forEach(walk);else if(g.type==="LineString")walk([g.coordinates]);
-  for(const poly of paths)for(const ring of poly){let active=false;for(let i=0;i<ring.length;i++){const p=ring[i],q=ring[(i+1)%ring.length];if(Math.abs(Math.abs(p[0])-180)<1e-7&&Math.abs(Math.abs(q[0])-180)<1e-7){active=false;continue;}const [x,y]=project(p);if(!active){ctx.moveTo(x,y);active=true;}else ctx.lineTo(x,y);if(Math.abs(q[0]-p[0])>180)active=false;}if(fill)ctx.closePath();}
+function drawGeometry(ctx: CanvasRenderingContext2D, g: Geometry, project: (p: Position) => [number, number], fill = false) {
+  const rings: Position[][] = [];
+  const walk = (coords: unknown): void => {
+    if (!Array.isArray(coords)) return;
+    if (coords.length >= 2 && typeof coords[0] === "number" && typeof coords[1] === "number") return;
+    const first = coords[0];
+    if (Array.isArray(first) && typeof first[0] === "number") rings.push(coords as Position[]);
+    else coords.forEach(walk);
+  };
+  if (g.type === "GeometryCollection") g.geometries.forEach((geometry) => drawGeometry(ctx, geometry, project, fill));
+  else if (g.type === "Polygon" || g.type === "MultiPolygon" || g.type === "MultiLineString" || g.type === "LineString") walk(g.coordinates);
+  for (const ring of rings) {
+    let active = false;
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length];
+      if (Math.abs(Math.abs(p[0]) - 180) < 1e-7 && Math.abs(Math.abs(q[0]) - 180) < 1e-7) { active = false; continue; }
+      const [x, y] = project(p);
+      if (!active) { ctx.moveTo(x, y); active = true; } else ctx.lineTo(x, y);
+      if (Math.abs(q[0] - p[0]) > 180) active = false;
+    }
+    if (fill) ctx.closePath();
+  }
 }
 
 export default function EarthBackground(){
@@ -62,9 +84,9 @@ export default function EarthBackground(){
     const orbits:THREE.Group[]=[];for(let i=0;i<7;i++){const g=new THREE.Group();g.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);const radius=1.22+i*.09;const curve=new THREE.EllipseCurve(0,0,radius,radius);const path=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(curve.getPoints(160).map(p=>new THREE.Vector3(p.x,p.y,0))),new THREE.LineBasicMaterial({color:0x93c9e9,transparent:true,opacity:.18}));g.add(path);for(let j=0,n=2+Math.floor(Math.random()*4);j<n;j++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),new THREE.MeshBasicMaterial({color:0xb8e5ff}));dot.userData={phase:Math.random()*Math.PI*2,radius,speed:.15+Math.random()*.2};g.add(dot);}scene.add(g);orbits.push(g);}
     const label=document.createElement("div");label.textContent="Cambodia";label.className="absolute z-10 rounded-full border border-white/20 bg-black/45 px-2.5 py-1 text-xs text-white backdrop-blur";el.appendChild(label);const moonLabel=document.createElement("div");moonLabel.textContent="Moon";moonLabel.className="absolute z-10 rounded-full bg-black/40 px-2 py-1 text-[11px] text-white";el.appendChild(moonLabel);const uranusLabel=document.createElement("div");uranusLabel.textContent="Uranus";uranusLabel.className="absolute left-[12%] top-[18%] z-10 rounded-full bg-black/40 px-2 py-1 text-[11px] text-white";el.appendChild(uranusLabel);
     const back=document.createElement("button");back.textContent="↩  Back to Cambodia";back.className="absolute bottom-5 right-5 z-20 rounded-full border border-amber-200/30 bg-black/45 px-4 py-2 text-xs text-white backdrop-blur transition hover:bg-black/70";back.style.pointerEvents="auto";back.type="button";el.appendChild(back);
-    let dragging=false,lastX=0,lastY=0,manualUntil=0,raf=0,visible=true,staticMode=matchMedia("(prefers-reduced-motion: reduce)").matches,homeAt=0,homeFrom=new THREE.Euler();const down=(e:PointerEvent)=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};const move=(e:PointerEvent)=>{if(!dragging)return;root.rotation.y+=(e.clientX-lastX)*.005;root.rotation.x+=(e.clientY-lastY)*.004;lastX=e.clientX;lastY=e.clientY;manualUntil=performance.now()+2500;};const up=()=>{dragging=false;manualUntil=performance.now()+2500;};const home=()=>{homeFrom.copy(root.rotation);homeAt=performance.now();manualUntil=homeAt+2500;};renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointerup",up);renderer.domElement.addEventListener("pointercancel",up);back.addEventListener("click",home);
+    let dragging=false,lastX=0,lastY=0,manualUntil=0,raf=0,visible=true,homeAt=0;const staticMode=matchMedia("(prefers-reduced-motion: reduce)").matches,homeFrom=new THREE.Euler();const down=(e:PointerEvent)=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};const move=(e:PointerEvent)=>{if(!dragging)return;root.rotation.y+=(e.clientX-lastX)*.005;root.rotation.x+=(e.clientY-lastY)*.004;lastX=e.clientX;lastY=e.clientY;manualUntil=performance.now()+2500;};const up=()=>{dragging=false;manualUntil=performance.now()+2500;};const home=()=>{homeFrom.copy(root.rotation);homeAt=performance.now();manualUntil=homeAt+2500;};renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointerup",up);renderer.domElement.addEventListener("pointercancel",up);back.addEventListener("click",home);
     const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=innerWidth<innerHeight?46:36;camera.clearViewOffset();camera.updateProjectionMatrix();renderer.setSize(w,h,false);};const ro=new ResizeObserver(resize);ro.observe(el);resize();const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible&&!staticMode)raf=requestAnimationFrame(tick);});io.observe(el);
-    let prev=0;const project=(obj:THREE.Object3D)=>{const p=obj.getWorldPosition(new THREE.Vector3()).project(camera);return{x:(p.x*.5+.5)*el.clientWidth,y:(-p.y*.5+.5)*el.clientHeight,z:p.z};};const tick=(now:number)=>{if(!visible)return;raf=0;const dt=Math.min(.05,(now-prev)/1000||0);prev=now;if(homeAt){const k=THREE.MathUtils.clamp((performance.now()-homeAt)/850,0,1),ease=1-Math.pow(1-k,3);root.rotation.x=THREE.MathUtils.lerp(homeFrom.x,.08,ease);root.rotation.y=THREE.MathUtils.lerp(homeFrom.y,-1.31,ease);if(k>=1)homeAt=0;}if(now>manualUntil&&!staticMode)root.rotation.y+=.03*dt;earth.material instanceof THREE.ShaderMaterial&&(earth.material.uniforms.time.value=now/1000);moonOrbit.rotation.y+=.075*dt;orbits.forEach(g=>{g.rotation.z+=.01*dt;g.children.slice(1).forEach(d=>{const u=d.userData as any,a=now/1000*u.speed+u.phase;d.position.set(Math.cos(a)*u.radius,Math.sin(a)*u.radius,0);});});renderer.render(scene,camera);const cp=camb.clone().applyEuler(root.rotation);const facing=camera.position.clone().normalize().dot(cp)>-.1;const lp=project(marker);label.style.display=facing&&lp.z<1?"block":"none";label.style.transform=`translate(${lp.x+10}px,${lp.y-12}px)`;const mp=project(moon);moonLabel.style.transform=`translate(${mp.x+8}px,${mp.y}px)`;if(!staticMode)raf=requestAnimationFrame(tick);};if(staticMode){tick(0);}else if(visible)raf=requestAnimationFrame(tick);
+    let prev=0;const project=(obj:THREE.Object3D)=>{const p=obj.getWorldPosition(new THREE.Vector3()).project(camera);return{x:(p.x*.5+.5)*el.clientWidth,y:(-p.y*.5+.5)*el.clientHeight,z:p.z};};const tick=(now:number)=>{if(!visible)return;raf=0;const dt=Math.min(.05,(now-prev)/1000||0);prev=now;if(homeAt){const k=THREE.MathUtils.clamp((performance.now()-homeAt)/850,0,1),ease=1-Math.pow(1-k,3);root.rotation.x=THREE.MathUtils.lerp(homeFrom.x,.08,ease);root.rotation.y=THREE.MathUtils.lerp(homeFrom.y,-1.31,ease);if(k>=1)homeAt=0;}if(now>manualUntil&&!staticMode)root.rotation.y+=.03*dt;if(earth.material instanceof THREE.ShaderMaterial)earth.material.uniforms.time.value=now/1000;moonOrbit.rotation.y+=.075*dt;orbits.forEach(g=>{g.rotation.z+=.01*dt;g.children.slice(1).forEach(d=>{const u=d.userData as OrbitDotData,a=now/1000*u.speed+u.phase;d.position.set(Math.cos(a)*u.radius,Math.sin(a)*u.radius,0);});});renderer.render(scene,camera);const cp=camb.clone().applyEuler(root.rotation);const facing=camera.position.clone().normalize().dot(cp)>-.1;const lp=project(marker);label.style.display=facing&&lp.z<1?"block":"none";label.style.transform=`translate(${lp.x+10}px,${lp.y-12}px)`;const mp=project(moon);moonLabel.style.transform=`translate(${mp.x+8}px,${mp.y}px)`;if(!staticMode)raf=requestAnimationFrame(tick);};if(staticMode){tick(0);}else if(visible)raf=requestAnimationFrame(tick);
     return()=>{cancelAnimationFrame(raf);ro.disconnect();io.disconnect();renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointercancel",up);back.removeEventListener("click",home);label.remove();moonLabel.remove();uranusLabel.remove();back.remove();scene.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry)m.geometry.dispose();const mat=m.material;if(Array.isArray(mat))mat.forEach(x=>x.dispose());else mat?.dispose();});renderer.dispose();renderer.domElement.remove();};
   },[]);
   return <div ref={host} aria-label="Animated Earth centered on Cambodia" className="absolute inset-0 overflow-hidden" style={{ background: "#02050a" }} />;

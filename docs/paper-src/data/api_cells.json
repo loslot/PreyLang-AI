@@ -1,0 +1,23 @@
+{
+ "date": "2026-12-13",
+ "cells": [
+  {
+   "lat": 11.5,
+   "lon": 105.75,
+   "detections": 2,
+   "first_time_utc": "0559",
+   "last_time_utc": "0559",
+   "score": 0.5309,
+   "risk_level": "MEDIUM",
+   "areas": []
+  }
+ ],
+ "latest_date": "2026-12-13",
+ "latest_detection_utc": "2026-12-13 19:14 UTC",
+ "last_import_finished_at": "2026-12-14T07:18:35.468852Z",
+ "stale": false,
+ "model_loaded": true,
+ "score_meaning": "chance that NASA detects fire in the same 0.25° cell tomorrow",
+ "telegram_channel_url": "https://t.me/preylangAI_alert",
+ "telegram_bot_url": "https://t.me/preylang_alerts_bot"
+}

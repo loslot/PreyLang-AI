@@ -9,6 +9,7 @@ import { S } from "@/lib/strings";
 import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
 import { districtAt, loadDistricts } from "@/lib/places";
 import { EOX_TILES, RISK_MAP_COLORS } from "@/components/map/riskColors";
+import { attachKhmerLabels } from "@/components/map/khmerLabels";
 
 export const CAMBODIA_BOUNDS: [number, number, number, number] = [102.3, 10.35, 107.65, 14.7];
 
@@ -50,8 +51,8 @@ const BASEMAP_LAYERS: maplibregl.LayerSpecification[] = [
 ];
 
 /**
- * Small-town names from the basemap, only when zoomed in. Shown in English mode only:
- * MapLibre cannot shape Khmer script, so Khmer names are HTML labels (see lib/mapLabels.ts).
+ * Small-town names from the basemap, only when zoomed in. In Khmer mode they are drawn
+ * as HTML in Khmer (MapLibre cannot shape Khmer script; see components/map/khmerLabels.ts).
  */
 const TOWN_LABEL_ID = "bm-towns";
 const LABEL_LAYERS: maplibregl.LayerSpecification[] = [
@@ -272,6 +273,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
   const markers = useRef<Map<number, maplibregl.Marker>>(new Map());
   const placeLabels = useRef<HTMLSpanElement[]>([]);
   const nameLabels = useRef<maplibregl.Marker[]>([]);
+  const khLabels = useRef<ReturnType<typeof attachKhmerLabels> | null>(null);
   const [shapes, setShapes] = useState<Awaited<ReturnType<typeof loadDistricts>> | null>(null);
   const basemapDownRef = useRef(false);
   const onSelectRef = useRef(onSelect);
@@ -303,6 +305,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
+    khLabels.current = attachKhmerLabels(map);
 
     let tileErrors = 0;
     const hideBasemap = () => {
@@ -330,7 +333,7 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
       map.once("load", hideBasemap);
     }
 
-    // Place names, always in English letters (the team asked for this in both languages). Not clickable.
+    // Place names in the site language. Not clickable.
     placeLabels.current = MAP_LABELS.map((l) => {
       const el = document.createElement("span");
       el.className = "map-label";
@@ -362,6 +365,8 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
       markerMap.forEach((m) => m.remove());
       markerMap.clear();
       placeLabels.current = [];
+      khLabels.current?.destroy();
+      khLabels.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -372,9 +377,10 @@ export default function MapView({ incidents, ranked, selectedId, onSelect, paddi
     const map = mapRef.current;
     if (!map) return;
     placeLabels.current.forEach((el, i) => {
-      el.textContent = MAP_LABELS[i].name.en;
-      el.lang = "en";
+      el.textContent = MAP_LABELS[i].name[lang];
+      el.lang = lang;
     });
+    khLabels.current?.setLang(lang);
     if (ready && !basemapDownRef.current && map.getLayer(TOWN_LABEL_ID)) {
       map.setLayoutProperty(TOWN_LABEL_ID, "visibility", "visible");
     }

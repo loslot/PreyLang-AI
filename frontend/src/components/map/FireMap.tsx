@@ -12,6 +12,9 @@ import { usePrefs } from "@/lib/prefs";
 import { ageText, cambodiaTime } from "@/lib/time";
 import { CAMBODIA_BOUNDS, DEFAULT_LAYERS, type Focus, type LayerKey } from "./mapTypes";
 import { BASE_MODES, BASE_SOURCES, FONT, buildBaseStyle, isLightBase, outlineStyle, type BaseMode, type ProjectionMode } from "./basemaps";
+import { attachKhmerLabels } from "./khmerLabels";
+import { DirectionsPanel, type DirectionsTarget, type StartSource } from "./DirectionsPanel";
+import type { Route } from "@/lib/routing";
 
 /**
  * Fire map (MapLibre GL). All of Cambodia down to street level (maxZoom 18).
@@ -73,6 +76,22 @@ function readPref<T extends string>(key: string, allowed: readonly T[], fallback
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+
+/** Directions on the map: road route, dashed off-road legs, start and destination. */
+function routeGeoJSON(target: DirectionsTarget | null, start: [number, number] | null, route: Route | null): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  const line = (coordinates: number[][], kind: string) => features.push({ type: "Feature", properties: { kind }, geometry: { type: "LineString", coordinates } });
+  const point = (coordinates: number[], kind: string) => features.push({ type: "Feature", properties: { kind }, geometry: { type: "Point", coordinates } });
+  if (!target) return EMPTY;
+  if (route) {
+    line(route.line.coordinates, "road");
+    if (start && route.startOffRoad > 20) line([start, route.roadStart], "off");
+    if (route.offRoad > 20) line([route.roadEnd, target.to], "off");
+  }
+  if (start) point(start, "start");
+  point(target.to, "dest");
+  return { type: "FeatureCollection", features };
+}
 
 function detectionsGeoJSON(list: Detection[], now: number, fresh: Set<number>): GeoJSON.FeatureCollection {
   return {
@@ -197,13 +216,31 @@ const WAVES = WAVE_SIZES.flatMap((w) => WAVE_PHASES.map((phase, i) => ({ id: `fi
 function overlayLayers(light: boolean): LayerSpecification[] {
   const paMain = light ? "#15803D" : "#4ADE80";
   const adminLine = light ? "#3A4656" : "#A3ADBA";
+  const adminText = light ? "#344054" : "#F2F4F7";
+  const adminHalo = light ? "#FFFFFF" : "#101820";
   return [
     { id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": ["match", ["get", "risk"], "CRITICAL", RISK_MAP_COLORS.CRITICAL, "HIGH", RISK_MAP_COLORS.HIGH, "MEDIUM", RISK_MAP_COLORS.MEDIUM, RISK_MAP_COLORS.LOW], "fill-opacity": 0.22 } },
     { id: "risk-line", type: "line", source: "risk", paint: { "line-color": ["match", ["get", "risk"], "CRITICAL", RISK_MAP_COLORS.CRITICAL, "HIGH", RISK_MAP_COLORS.HIGH, "MEDIUM", RISK_MAP_COLORS.MEDIUM, RISK_MAP_COLORS.LOW], "line-width": 1, "line-opacity": 0.6 } },
     { id: "pa-fill", type: "fill", source: "pa", paint: { "fill-color": paMain, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.035, 12, 0.06] } },
     { id: "pa-line", type: "line", source: "pa", paint: { "line-color": paMain, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.6, 12, 1.6], "line-opacity": 0.4, "line-dasharray": [2, 1.5] } },
+    { id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": ["match", ["downcase", ["to-string", ["get", "zone_category"]]], "core", "#dc2626", "core zone", "#dc2626", "conservation", "#f59e0b", "conservation zone", "#f59e0b", "sustainable use", "#22c55e", "sustainable use zone", "#22c55e", "community", "#06b6d4", "community zone", "#06b6d4", "#a855f7"], "fill-opacity": 0.20 } },
+    { id: "zones-line", type: "line", source: "zones", paint: { "line-color": ["match", ["downcase", ["to-string", ["get", "zone_category"]]], "core", "#dc2626", "core zone", "#dc2626", "conservation", "#f59e0b", "conservation zone", "#f59e0b", "sustainable use", "#22c55e", "sustainable use zone", "#22c55e", "community", "#06b6d4", "community zone", "#06b6d4", "#a855f7"], "line-width": 1.2, "line-opacity": 0.8 } },
+    { id: "cpa-fill", type: "fill", source: "cpa", paint: { "fill-color": "#06b6d4", "fill-opacity": 0.12 } },
+    { id: "cpa-line", type: "line", source: "cpa", paint: { "line-color": "#06b6d4", "line-width": 1.3, "line-dasharray": [2, 1] } },
+    { id: "village-point", type: "circle", source: "villages", minzoom: 8, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4], "circle-color": "#FDE68A", "circle-stroke-color": "#1F2937", "circle-stroke-width": 1, "circle-opacity": 0.9 } },
+    { id: "village-label", type: "symbol", source: "villages", minzoom: 10, layout: { "text-field": ["get", "display_name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 10, 9, 13, 11], "text-offset": [0, 0.9], "text-anchor": "top", "text-max-width": 12, "text-allow-overlap": false }, paint: { "text-color": light ? "#FFF7D6" : "#FEF3C7", "text-halo-color": light ? "#1F2937" : "#111827", "text-halo-width": 1.2 } },
     { id: "prov-line", type: "line", source: "provinces", paint: { "line-color": adminLine, "line-width": 1, "line-opacity": 0.45 } },
-    { id: "dist-line", type: "line", source: "districts", minzoom: 8, paint: { "line-color": adminLine, "line-width": 0.6, "line-opacity": 0.3, "line-dasharray": [3, 2] } },
+    { id: "prov-label", type: "symbol", source: "provinces", minzoom: 5, maxzoom: 9, layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-max-width": 10, "text-allow-overlap": false }, paint: { "text-color": adminText, "text-halo-color": adminHalo, "text-halo-width": 1.5 } },
+    { id: "dist-line", type: "line", source: "districts", minzoom: 7, paint: { "line-color": adminLine, "line-width": 0.7, "line-opacity": 0.38, "line-dasharray": [3, 2] } },
+    { id: "dist-label", type: "symbol", source: "districts", minzoom: 7, maxzoom: 11, layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 7, 9, 10, 11], "text-max-width": 9, "text-allow-overlap": false }, paint: { "text-color": adminText, "text-halo-color": adminHalo, "text-halo-width": 1.4 } },
+    { id: "commune-line", type: "line", source: "communes", minzoom: 8, paint: { "line-color": adminLine, "line-width": 0.65, "line-opacity": 0.48 } },
+    { id: "commune-label", type: "symbol", source: "communes", minzoom: 10, layout: { "text-field": ["get", "commune"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 10, 9, 13, 11], "text-max-width": 8, "text-allow-overlap": false }, paint: { "text-color": adminText, "text-halo-color": adminHalo, "text-halo-width": 1.4 } },
+    // directions (under the fires, over the admin areas)
+    { id: "route-casing", type: "line", source: "route", filter: ["==", ["get", "kind"], "road"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#FFFFFF" : "#0B1220", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 6, 14, 11] } },
+    { id: "route-line", type: "line", source: "route", filter: ["==", ["get", "kind"], "road"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#2563EB" : "#60A5FA", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 3.5, 14, 7] } },
+    { id: "route-off", type: "line", source: "route", filter: ["==", ["get", "kind"], "off"], layout: { "line-cap": "round" }, paint: { "line-color": light ? "#C2410C" : "#FB923C", "line-width": 3, "line-dasharray": [1, 1.5] } },
+    { id: "route-start", type: "circle", source: "route", filter: ["==", ["get", "kind"], "start"], paint: { "circle-radius": 7, "circle-color": "#FFFFFF", "circle-stroke-color": light ? "#2563EB" : "#60A5FA", "circle-stroke-width": 4 } },
+    { id: "route-dest", type: "circle", source: "route", filter: ["==", ["get", "kind"], "dest"], paint: { "circle-radius": 9, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": light ? "#C2410C" : "#FB923C", "circle-stroke-width": 3 } },
     { id: "wind-line", type: "line", source: "wind", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": light ? "#0C4A6E" : "#7DD3FC", "line-width": 1.4, "line-opacity": 0.75 } },
     // signal rings (animated; hidden with reduced motion): from the groups when zoomed out,
     // from each single fire when zoomed in
@@ -317,10 +354,16 @@ function overlayLayers(light: boolean): LayerSpecification[] {
 const LAYER_GROUPS: Record<LayerKey, string[]> = {
   fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots-glow", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
   protected: ["pa-fill", "pa-line"],
-  admin: ["prov-line", "dist-line"],
+  admin: ["prov-line", "prov-label", "dist-line", "dist-label", "commune-line", "commune-label"],
   wind: ["wind-line"],
   risk: ["risk-fill", "risk-line"],
+  zones: ["zones-fill", "zones-line"],
+  cpa: ["cpa-fill", "cpa-line"],
+  villages: ["village-point", "village-label"],
 };
+
+/** Overlay labels shown in Khmer in Khmer mode (their data has name_km / village_names_kh). */
+const KHMER_OVERLAY_LABELS = ["prov-label", "dist-label", "commune-label", "village-label"];
 
 function withOverlay(base: StyleSpecification, light: boolean, layers: Record<LayerKey, boolean>): StyleSpecification {
   const vis = (id: string) => {
@@ -332,10 +375,15 @@ function withOverlay(base: StyleSpecification, light: boolean, layers: Record<La
     sources: {
       ...base.sources,
       pa: { type: "geojson", data: "/geo/protected_areas.geojson", attribution: "Protected areas: Open Development Cambodia" },
+      zones: { type: "geojson", data: "/api/v1/layers/management-zones", attribution: "Management zones: Open Development Cambodia" },
+      cpa: { type: "geojson", data: "/api/v1/layers/community-protected-areas", attribution: "Community protected areas: Open Development Cambodia" },
+      villages: { type: "geojson", data: EMPTY, attribution: "Village names: MEF DataEF; positions are approximate ADM3 commune-centroid fallbacks" },
       provinces: { type: "geojson", data: "/geo/provinces.geojson", attribution: "Admin areas: geoBoundaries (ODbL / CC BY 4.0, ODC)" },
       districts: { type: "geojson", data: "/geo/districts.geojson" },
+      communes: { type: "geojson", data: "/api/v1/layers/communes", attribution: "Commune boundaries: geoBoundaries / Open Development Cambodia" },
       risk: { type: "geojson", data: EMPTY },
       wind: { type: "geojson", data: EMPTY, attribution: "Wind: Open-Meteo (CC BY 4.0)" },
+      route: { type: "geojson", data: EMPTY, attribution: 'Routes: <a href="https://routing.openstreetmap.de" target="_blank" rel="noreferrer">FOSSGIS OSRM</a>' },
       "fires-c": { type: "geojson", data: EMPTY, cluster: true, clusterMaxZoom: 6, clusterRadius: 46, attribution: "Fires: NASA FIRMS VIIRS (NOAA-20, NOAA-21)" },
       fires: { type: "geojson", data: EMPTY, promoteId: "id" },
       footprints: { type: "geojson", data: EMPTY },
@@ -376,11 +424,21 @@ export default function FireMap({
   const [tilesFailed, setTilesFailed] = useState(false);
   const [menu, setMenu] = useState<null | "mode" | "layers">(null);
   const popup = useRef<maplibregl.Popup | null>(null);
+  const khLabels = useRef<ReturnType<typeof attachKhmerLabels> | null>(null);
+  // Directions (panel + route on the map)
+  const [dirTarget, setDirTarget] = useState<DirectionsTarget | null>(null);
+  const [dirStart, setDirStart] = useState<[number, number] | null>(null);
+  const [startSource, setStartSource] = useState<StartSource | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [route, setRoute] = useState<Route | null>(null);
+  const pickingRef = useRef(false);
+  pickingRef.current = picking;
   const seen = useRef<Set<number> | null>(null);
   const freshIds = useRef<Set<number>>(new Set());
   const byId = useMemo(() => new Map(detections.map((d) => [d.id, d])), [detections]);
-  const latest = useRef({ detections, now, layers, riskCells, wind, byId, lang, selectedId });
-  latest.current = { detections, now, layers, riskCells, wind, byId, lang, selectedId };
+  const routeData = useMemo(() => routeGeoJSON(dirTarget, dirStart, route), [dirTarget, dirStart, route]);
+  const latest = useRef({ detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData });
+  latest.current = { detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData };
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
 
@@ -400,6 +458,7 @@ export default function FireMap({
     (map.getSource("footprints") as GeoJSONSource | undefined)?.setData(footprintsGeoJSON(list));
     (map.getSource("risk") as GeoJSONSource | undefined)?.setData(riskGeoJSON(rc));
     (map.getSource("wind") as GeoJSONSource | undefined)?.setData(windGeoJSON(w));
+    (map.getSource("route") as GeoJSONSource | undefined)?.setData(latest.current.routeData);
     if (map.getLayer("fire-selected")) map.setFilter("fire-selected", ["==", ["get", "id"], latest.current.selectedId ?? -1]);
   }, []);
 
@@ -426,6 +485,9 @@ export default function FireMap({
     });
     map.touchZoomRotate.disableRotation();
     mapRef.current = map;
+    // Place names in Khmer (OpenStreetMap names + our admin areas) when the site is in Khmer.
+    khLabels.current = attachKhmerLabels(map, KHMER_OVERLAY_LABELS);
+    khLabels.current.setLang(latest.current.lang);
 
     let baseErrors = 0;
     map.on("error", (e) => {
@@ -435,6 +497,28 @@ export default function FireMap({
 
     const hit = ["fire-dots", "fire-single", "fire-clusters", "fire-hit"];
     map.on("click", (e) => {
+      // Directions: "Choose on map" takes the next click as the start.
+      if (pickingRef.current) {
+        setDirStart([e.lngLat.lng, e.lngLat.lat]);
+        setStartSource("map");
+        setPicking(false);
+        return;
+      }
+      if (map.getLayer("village-point")) {
+        const village = map.queryRenderedFeatures(e.point, { layers: ["village-point"] })[0];
+        if (village) {
+          const names = (latest.current.lang === "km" ? village.properties?.village_names_kh : village.properties?.village_names_en) as string[] | undefined;
+          const list = (names ?? []).map((name) => "<li>" + esc(name) + "</li>").join("");
+          const place = [village.properties?.commune_en, village.properties?.district_en, village.properties?.province_en].filter(Boolean).map(esc).join(", ");
+          const title = latest.current.lang === "km" ? "ឈ្មោះភូមិ (ទីតាំងប្រហែល)" : "Village names (approximate location)";
+          popup.current?.remove();
+          popup.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "320px" })
+            .setLngLat((village.geometry as GeoJSON.Point).coordinates as [number, number])
+            .setHTML("<strong>" + title + "</strong><div>" + place + "</div><ul style=\"margin:8px 0;padding-left:20px;max-height:180px;overflow:auto\">" + list + "</ul><small>Approximate commune center; village boundaries/coordinates are not in the MEF source.</small>")
+            .addTo(map);
+          return;
+        }
+      }
       const feats = map.queryRenderedFeatures(e.point, { layers: hit.filter((l) => map.getLayer(l)) });
       const f = feats[0];
       if (!f) {
@@ -451,7 +535,7 @@ export default function FireMap({
       const d = latest.current.byId.get(f.properties.id as number);
       if (d) selectRef.current?.(d);
     });
-    for (const l of hit) {
+    for (const l of [...hit, "village-point"]) {
       map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
     }
@@ -476,6 +560,8 @@ export default function FireMap({
 
     return () => {
       attribObs.disconnect();
+      khLabels.current?.destroy();
+      khLabels.current = null;
       popup.current?.remove();
       map.remove();
       mapRef.current = null;
@@ -501,6 +587,35 @@ export default function FireMap({
     return () => ctrl.abort();
   }, [mode, tilesFailed]);
 
+  useEffect(() => {
+    khLabels.current?.setLang(lang);
+  }, [lang]);
+
+  // Directions: draw the route, show the whole trip, crosshair while choosing a start.
+  useEffect(() => {
+    (mapRef.current?.getSource("route") as GeoJSONSource | undefined)?.setData(routeData);
+  }, [routeData, styleTick]);
+  useEffect(() => {
+    const canvas = mapRef.current?.getCanvas();
+    if (canvas) canvas.style.cursor = picking ? "crosshair" : "";
+  }, [picking]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !route || !dirTarget) return;
+    const pts = [...route.line.coordinates, dirTarget.to, ...(dirStart ? [dirStart] : [])];
+    let [w, s, e, n] = [180, 90, -180, -90];
+    for (const [x, y] of pts) [w, s, e, n] = [Math.min(w, x), Math.min(s, y), Math.max(e, x), Math.max(n, y)];
+    map.fitBounds([[w, s], [e, n]], { padding: dirPadding(map.getContainer()), duration: reduceMotion ? 0 : 900, maxZoom: 15 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+  const closeDirections = () => {
+    setDirTarget(null);
+    setDirStart(null);
+    setStartSource(null);
+    setPicking(false);
+    setRoute(null);
+  };
+
   // Projection (2D map / 3D globe)
   useEffect(() => {
     const map = mapRef.current;
@@ -521,6 +636,14 @@ export default function FireMap({
       for (const id of LAYER_GROUPS[k]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", layers[k] ? "visible" : "none");
     }
   }, [layers, ready, styleTick]);
+
+  // The village point cache is larger than the other optional overlays; request it only on demand.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const source = map.getSource("villages") as GeoJSONSource | undefined;
+    source?.setData(layers.villages ? "/api/v1/layers/villages" : EMPTY);
+  }, [layers.villages, ready, styleTick]);
 
   // Data. New detections (after the first load) get a short fade-in ring.
   useEffect(() => {
@@ -551,6 +674,12 @@ export default function FireMap({
       .addTo(map);
     popup.current.getElement()?.querySelector("[data-fp=zoom]")?.addEventListener("click", () => {
       map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom() + 2, 15), duration: reduceMotion ? 0 : 900, essential: true, padding });
+    });
+    popup.current.getElement()?.querySelector("[data-fp=dir]")?.addEventListener("click", () => {
+      const place = d.protected_area || [d.commune, d.district].filter(Boolean).join(", ") || d.province || t(M.fireDetection);
+      setRoute(null);
+      setDirTarget({ to: [d.lon, d.lat], name: place });
+      popup.current?.remove();
     });
     popup.current.on("close", () => {
       if (latest.current.selectedId === d.id) selectRef.current?.(null);
@@ -649,6 +778,24 @@ export default function FireMap({
           {t(M.tilesFailed)}
         </p>
       )}
+      {dirTarget && (
+        <div className="absolute inset-x-3 bottom-3 z-30 flex max-h-[55%] flex-col sm:inset-x-auto sm:bottom-auto sm:left-3 sm:top-3 sm:max-h-[calc(100%-180px)] sm:w-90">
+          <DirectionsPanel
+            target={dirTarget}
+            start={dirStart}
+            startSource={startSource}
+            picking={picking}
+            onStart={(at, src) => {
+              setDirStart(at);
+              setStartSource(src);
+            }}
+            onPicking={setPicking}
+            onRoute={setRoute}
+            onStep={(at) => mapRef.current?.flyTo({ center: at, zoom: Math.max(mapRef.current.getZoom(), 15), duration: reduceMotion ? 0 : 800, padding: dirPadding(mapRef.current.getContainer()) })}
+            onClose={closeDirections}
+          />
+        </div>
+      )}
       {controls && (
         <div className={`absolute z-10 flex flex-col items-end gap-2 ${controlsClassName}`}>
           {menu === "mode" && (
@@ -703,6 +850,12 @@ export default function FireMap({
   );
 }
 
+/** Map padding that keeps the route clear of the directions panel (left on wide screens, bottom on phones). */
+function dirPadding(el: HTMLElement): maplibregl.PaddingOptions {
+  const wide = el.clientWidth >= 640;
+  return wide ? { top: 48, bottom: 140, left: 360 + 48, right: 80 } : { top: 72, bottom: el.clientHeight * 0.55 + 24, left: 32, right: 32 };
+}
+
 function MapModeIcon({ mode }: { mode: BaseMode }) {
   const fill = { dark: "#141A22", satellite: "#3F6212", terrain: "#A8A29E", light: "#E5E7EB", outline: "#07090C" }[mode];
   return <span aria-hidden className="block h-4 w-4 rounded-sm border border-muted" style={{ background: fill }} />;
@@ -738,7 +891,6 @@ function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
     d.score !== null
       ? `${esc(t(M.aiScore))}: <span class="num">${Math.round(d.score * 100)}%</span> · ${esc(t(M.riskNote))}`
       : `${esc(t(M.aiScore))}: ${esc(d.satellite === "N21" ? t(M.aiOnlyN20) : t(M.aiNone))}`;
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${d.lat.toFixed(5)},${d.lon.toFixed(5)}`;
   return `<div class="fp" lang="${lang}">
   <header class="fp-head">
     <p class="fp-badge">${icon("flame")}<span>${esc(t(M.fireDetection))}</span>${isNew ? `<span class="fp-new">${esc(t(M.newBadge))}</span>` : ""}</p>
@@ -767,7 +919,7 @@ function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
   </div>
   <div class="fp-actions">
     <button type="button" class="fp-btn" data-fp="zoom">${icon("zoom")}<span>${esc(t(M.zoomIn))}</span></button>
-    <a class="fp-btn" href="${directions}" target="_blank" rel="noopener noreferrer">${icon("route")}<span>${esc(t(M.directions))}</span></a>
+    <button type="button" class="fp-btn fp-primary" data-fp="dir">${icon("route")}<span>${esc(t(M.directions))}</span></button>
   </div>
 </div>`;
 }

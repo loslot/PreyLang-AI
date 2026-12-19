@@ -1,0 +1,58 @@
+{
+ "date": "2026-12-13",
+ "total": 1,
+ "items": [
+  {
+   "id": 1172,
+   "incident_date": "2026-12-13",
+   "latitude": 13.35748,
+   "longitude": 106.78806,
+   "detection_count": 15,
+   "max_frp": 23.62,
+   "max_score": 0.9249,
+   "risk_level": "CRITICAL",
+   "protected_area_name": "Lomphat Wildlife Sanctuary",
+   "satellites": "N20,N21",
+   "local_time": "2026-12-13 13:41",
+   "priority_score": 90.32,
+   "priority_rank": 1,
+   "status": "reviewing",
+   "team_name": null,
+   "priority": {
+    "total": 90.32,
+    "parts": [
+     {
+      "key": "model_score",
+      "points": 46.25
+     },
+     {
+      "key": "protected_area",
+      "points": 20.0
+     },
+     {
+      "key": "fire_power",
+      "points": 10.41
+     },
+     {
+      "key": "detections",
+      "points": 13.66
+     }
+    ]
+   },
+   "explanation": {
+    "top_factors": [
+     {
+      "feature": "fire_count",
+      "value": 15.0,
+      "direction": "raises"
+     },
+     {
+      "feature": "temp_max_c",
+      "value": 34.1,
+      "direction": "raises"
+     }
+    ]
+   }
+  }
+ ]
+}

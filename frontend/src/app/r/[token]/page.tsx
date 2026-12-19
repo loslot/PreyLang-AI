@@ -29,10 +29,10 @@ const T = {
   name: { km: "ឈ្មោះរបស់អ្នក", en: "Your name" },
   pickKind: { km: "សូមជ្រើសរើសអ្វីដែលអ្នកឃើញ", en: "Please choose what you found" },
   needName: { km: "សូមបញ្ចូលឈ្មោះរបស់អ្នក", en: "Please enter your name" },
-  badPhoto: { km: "សូមជ្រើសរូបថត (JPG, PNG, HEIC…) មិនលើស 8 MB", en: "Please choose a photo (JPG, PNG, HEIC…) of 8 MB or less" },
+  badPhoto: { km: "សូមជ្រើសរូបថត ឬវីដេអូ MP4 មិនលើស 8 MB", en: "Choose a photo or MP4 video, 8 MB max" },
   required: { km: "ត្រូវតែបំពេញ", en: "Required" },
-  photo: { km: "រូបថត (ស្រេចចិត្ត)", en: "Photo (optional)" },
-  photoNote: { km: "ទីតាំង GPS ក្នុងរូបថតត្រូវបានលុបចេញ។", en: "GPS data in the photo is removed." },
+  photo: { km: "រូបថត ឬវីដេអូ (ស្រេចចិត្ត)", en: "Photo or video (optional)" },
+  photoNote: { km: "រូបថតនឹងលុបព័ត៌មាន GPS។ Gemini ជួយពិនិត្យបឋម ប៉ុន្តែអ្នកគ្រប់គ្រងត្រូវពិនិត្យ។", en: "Photo GPS metadata is removed. Gemini provides preliminary review; an admin must verify." },
   send: { km: "ផ្ញើរបាយការណ៍", en: "Send report" },
   sending: { km: "កំពុងផ្ញើ…", en: "Sending…" },
   sent: { km: "បានផ្ញើរបាយការណ៍។ អរគុណ!", en: "Report sent. Thank you!" },
@@ -83,8 +83,12 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
     if (reporter.length < 2) return setFormErr(t(T.needName));
     form.set("reporter", reporter);
     const photo = form.get("photo");
+    const video = form.get("video");
     if (photo instanceof File && !photo.name) form.delete("photo");
-    else if (photo instanceof File && (!photo.type.startsWith("image/") || photo.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
+    if (video instanceof File && !video.name) form.delete("video");
+    if (photo instanceof File && photo.name && (!photo.type.startsWith("image/") || photo.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
+    if (video instanceof File && video.name && (video.type !== "video/mp4" || video.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
+    if (photo instanceof File && photo.name && video instanceof File && video.name) return setFormErr(t(T.badPhoto));
     setBusy(true);
     setFormErr(null);
     try {
@@ -264,11 +268,15 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                       <input
                         name="photo"
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? "")}
                         className="sr-only"
                       />
+                    </label>
+                    <label className="flex min-h-12 cursor-pointer items-center rounded-lg border border-[#D5DED9] bg-white px-3 text-[#10201B]">
+                      <span className="mr-2">🎥</span><span className="min-w-0 truncate">{t({ km: "ជ្រើសវីដេអូ MP4", en: "Choose MP4 video" })}</span>
+                      <input name="video" type="file" accept="video/mp4,.mp4" onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? "")} className="sr-only" />
                     </label>
                     <span className="text-[13px]">{t(T.photoNote)}</span>
                   </div>

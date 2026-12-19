@@ -53,6 +53,9 @@ export const P = {
 export const SOURCES: { name: string; what: BiLabel; href: string }[] = [
   { name: "NASA FIRMS · NOAA-20 & NOAA-21 VIIRS", what: { km: "ចំណុចភ្លើង 375 ម.", en: "375 m fire detections" }, href: "https://firms.modaps.eosdis.nasa.gov/" },
   { name: "Open Development Cambodia (ODC)", what: { km: "តំបន់ការពារ", en: "Protected areas" }, href: "https://opendevelopmentcambodia.net/" },
+  { name: "ODC · Management Zones of Natural Protected Areas", what: { km: "ស្រទាប់តំបន់គ្រប់គ្រងស្រេចចិត្ត", en: "Optional protected-area management-zone layer" }, href: "https://data.opendevelopmentcambodia.net/en/dataset/zone-management-of-natural-protected-area-2017" },
+  { name: "ODC · Community Protected Areas", what: { km: "ព្រំដែនតំបន់ការពារសហគមន៍", en: "Community protected-area boundaries" }, href: "https://data.opendevelopmentmekong.net/en/dataset/community-protected-areas-2006-2019" },
+  { name: "MEF DataEF · Cambodia Villages List 2025", what: { km: "លេខកូដ និងឈ្មោះភូមិ (គ្មានកូអរដោនេភូមិ)", en: "Village codes and names (no village coordinates)" }, href: "https://data.mef.gov.kh/datasets/pd_66a8603a00604c000123e147" },
   { name: "geoBoundaries", what: { km: "ខេត្ត ស្រុក ឃុំ និងព្រំដែន", en: "Provinces, districts, communes & border" }, href: "https://www.geoboundaries.org/" },
   { name: "Open-Meteo", what: { km: "ខ្យល់ និងអាកាសធាតុ", en: "Wind and fire weather" }, href: "https://open-meteo.com/" },
   { name: "Sentinel-2 cloudless 2024 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0", what: { km: "រូបភាពផ្កាយរណបលើផែនដី", en: "Satellite imagery on the globe" }, href: "https://s2maps.eu/" },

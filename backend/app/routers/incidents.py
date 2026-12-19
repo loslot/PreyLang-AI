@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -28,9 +29,9 @@ from app.schemas import (
 from app.security import require_admin
 from app.services.alert_service import KH_TZ
 from app.services.area_service import area_summary, latest_data_date
-from app.services.firms_service import border_filter_status, snap_to_grid
+from app.services.firms_service import border_filter_status, find_community_protected_area, find_management_zone, snap_to_grid
 from app.services.ml_service import SCORE_MEANING, ml_service
-from app.services.report_service import photo_path
+from app.services.report_service import photo_path, video_path
 
 router = APIRouter(prefix="/api/v1", tags=["incidents"])
 
@@ -71,6 +72,7 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
     incident_alerts = [a for a in inc.alerts if a.status != "discarded" and (a.kind or "incident") == "incident"]
     latest_alert = incident_alerts[0] if incident_alerts else None
     latest_report = inc.reports[0] if inc.reports else None
+    zone = find_management_zone(inc.latitude, inc.longitude)
     return cls(
         id=inc.id,
         incident_date=inc.incident_date,
@@ -84,6 +86,9 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
         risk_level=inc.risk_level,
         score_status=top.score_status if top is not None else "pending",
         protected_area_name=inc.protected_area_name,
+        community_protected_area_name=find_community_protected_area(inc.latitude, inc.longitude),
+        management_zone_name=zone.get("name") if zone else None,
+        management_zone_category=zone.get("category") if zone else None,
         satellites=inc.satellites,
         first_time_utc=inc.first_time_utc,
         last_time_utc=inc.last_time_utc,
@@ -108,8 +113,13 @@ def incident_out(db: Session, inc: Incident, cls=IncidentOut, **extra) -> Any:
 
 
 def report_out(r: FieldReport) -> FieldReportOut:
+    try:
+        media_review = json.loads(r.gemini_review) if r.gemini_review else None
+    except (TypeError, ValueError):
+        media_review = None
     return FieldReportOut(id=r.id, incident_id=r.incident_id, kind=r.kind, note=r.note,  # type: ignore[arg-type]
-                          reporter=r.reporter, has_photo=bool(r.photo_filename), created_at=r.created_at,
+                          reporter=r.reporter, has_photo=bool(r.photo_filename), has_video=bool(r.video_filename),
+                          gemini_review=media_review, created_at=r.created_at,
                           reviewed_at=r.reviewed_at)
 
 
@@ -188,6 +198,17 @@ def report_photo(report_id: int, db: Session = Depends(get_db)) -> FileResponse:
         return FileResponse(photo_path(report.photo_filename), media_type="image/jpeg")
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="No photo.") from exc
+
+
+@router.get("/reports/{report_id}/video", dependencies=ADMIN_ONLY)
+def report_video(report_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    report = db.get(FieldReport, report_id)
+    if report is None or not report.video_filename:
+        raise HTTPException(status_code=404, detail="No video.")
+    try:
+        return FileResponse(video_path(report.video_filename), media_type="video/mp4")
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="No video.") from exc
 
 
 @router.get("/areas/summary", response_model=AreaSummaryResponse)

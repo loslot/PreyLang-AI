@@ -66,12 +66,15 @@ def _local_time(day: date, hhmm: str) -> Tuple[str, str]:
 
 def build_facts(incident: Incident, weather: Optional[WeatherObservation]) -> Dict[str, Any]:
     settings = get_settings()
+    from app.services.firms_service import find_community_protected_area
+    cpa_name = find_community_protected_area(incident.latitude, incident.longitude)
     local_date, local_time = _local_time(incident.incident_date, incident.last_time_utc)
     pct = round(incident.max_score * 100) if incident.max_score is not None else None
     return {
         "incident_id": incident.id,
-        "place_en": incident.protected_area_name or "outside protected areas",
+        "place_en": cpa_name or incident.protected_area_name or "outside protected areas",
         "protected_area": incident.protected_area_name,
+        "community_protected_area": cpa_name,
         "lat": round(incident.latitude, 4),
         "lon": round(incident.longitude, 4),
         "date": local_date,
@@ -96,11 +99,12 @@ def ensure_ranger_token(incident: Incident) -> str:
 
 
 def template_summary(f: Dict[str, Any]) -> Tuple[str, str]:
-    place_km = f"តំបន់ការពារ {f['protected_area']}" if f["protected_area"] else "តំបន់ក្រៅតំបន់ការពារ"
+    label = f.get("community_protected_area") or f.get("protected_area")
+    place_km = f"តំបន់ការពារ {label}" if label else "តំបន់ក្រៅតំបន់ការពារ"
     km = (f"ផ្កាយរណប NASA បានរកឃើញភ្លើង {f['detections']} ចំណុច នៅ{place_km} "
           f"នៅថ្ងៃទី {f['date']} (ថាមពលភ្លើងខ្លាំងបំផុត {f['max_frp']} MW)។")
     en = (f"NASA satellites detected {f['detections']} fire points in "
-          f"{f['protected_area'] or 'an area outside protected areas'} on {f['date']} "
+          f"{label or 'an area outside protected areas'} on {f['date']} "
           f"(strongest fire power {f['max_frp']} MW).")
     if f["score_pct"] is not None:
         km += f" ឱកាសដែល NASA រកឃើញភ្លើងនៅតំបន់នេះម្តងទៀតនៅថ្ងៃស្អែក៖ {f['score_pct']}%។"
@@ -136,8 +140,9 @@ def validate_summary(km: str, en: str, f: Dict[str, Any]) -> Dict[str, Any]:
     checks["numbers_match_facts"] = not bad_numbers
     if bad_numbers:
         checks["unexpected_numbers"] = bad_numbers
-    if f["protected_area"]:
-        checks["place_named"] = f["protected_area"].lower() in en.lower() and f["protected_area"].lower() in km.lower()
+    place = f.get("community_protected_area") or f["protected_area"]
+    if place:
+        checks["place_named"] = place.lower() in en.lower() and place.lower() in km.lower()
     else:
         checks["place_named"] = True
     low = en.lower()
@@ -209,7 +214,7 @@ def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer:
     level = f["risk_level"]
     risk_line_km = f"{RISK_KM[level]} ({f['score_pct']}%)" if level else "មិនមាន"
     risk_line_en = f"{level} ({f['score_pct']}%)" if level else "unavailable"
-    place = f["protected_area"] or "ក្រៅតំបន់ការពារ / outside protected areas"
+    place = f.get("community_protected_area") or f["protected_area"] or "ក្រៅតំបន់ការពារ / outside protected areas"
     when = f"{f['date']} {f['time']}".strip()
     lines = [
         "PreyLang-AI ការជូនដំណឹងភ្លើង / Fire alert",

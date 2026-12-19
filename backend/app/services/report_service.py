@@ -57,8 +57,27 @@ def save_photo(clean_jpeg: bytes) -> str:
     return name
 
 
+def save_media(raw: bytes, suffix: str) -> str:
+    """Store bounded report media under an unguessable name."""
+    suffix = suffix.lower()
+    if suffix not in {".jpg", ".mp4"}:
+        raise PhotoError("Only JPEG photos and MP4 videos are supported.")
+    name = f"{secrets.token_hex(12)}{suffix}"
+    (upload_dir() / name).write_bytes(raw)
+    return name
+
+
 def photo_path(name: str) -> Path:
     if not name or "/" in name or "\\" in name or not name.endswith(".jpg"):
+        raise FileNotFoundError(name)
+    path = upload_dir() / name
+    if not path.exists():
+        raise FileNotFoundError(name)
+    return path
+
+
+def video_path(name: str) -> Path:
+    if not name or "/" in name or "\\" in name or not name.endswith(".mp4"):
         raise FileNotFoundError(name)
     path = upload_dir() / name
     if not path.exists():

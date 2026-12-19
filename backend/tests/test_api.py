@@ -1,6 +1,7 @@
 import json
 import math
 from datetime import date
+from pathlib import Path
 
 import joblib
 import pytest
@@ -35,6 +36,24 @@ def test_protected_areas_layer(client):
     data = client.get("/api/v1/layers/protected-areas").json()
     assert data["type"] == "FeatureCollection"
     assert len(data["features"]) >= 80
+
+
+def test_mef_village_lookup_search_and_missing_file_fallback(client, monkeypatch, tmp_dir):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "villages_lookup_path", str(Path(__file__).resolve().parents[1] / "data" / "cambodia_village_lookup_2025.csv"))
+    result = client.get("/api/v1/layers/villages/search?q=Ou%20Thum&limit=5").json()
+    assert result["available"] and result["items"]
+    village = next(row for row in result["items"] if row["village_en"] == "Ou Thum")
+    assert village["village_code"] == "01020101"
+    assert village["coordinate_source"] in ("", "adm3_commune_centroid_fallback")
+    layer = client.get("/api/v1/layers/villages").json()
+    assert layer["available"] and layer["features"]
+    assert all(f["properties"]["coordinate_source"] == "adm3_commune_centroid_fallback" for f in layer["features"])
+    assert all(f["geometry"]["type"] == "Point" for f in layer["features"])
+
+    monkeypatch.setattr(settings, "villages_lookup_path", str(tmp_dir / "missing-villages.csv"))
+    missing = client.get("/api/v1/layers/villages/search?q=Ou%20Thum").json()
+    assert missing == {"available": False, "query": "Ou Thum", "items": []}
 
 
 # --------------------------------------------------------------------------- model trust

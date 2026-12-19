@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, ArrowRight, Loader2, Mail } from "lucide-react";
+import { useEffect, useState } from "react";
 import { login } from "@/lib/api";
 import { safeNext } from "@/lib/auth";
 import { usePrefs } from "@/lib/prefs";
@@ -12,35 +12,61 @@ import { Req } from "@/components/ui/Required";
 
 const T = {
   email: { km: "អ៊ីមែល", en: "Email" },
+  adminEmail: { km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" },
   password: { km: "ពាក្យសម្ងាត់", en: "Password" },
   submit: { km: "ចូល", en: "Log in" },
+  signingIn: { km: "កំពុងចូល…", en: "Signing in…" },
   noAccount: { km: "មិនទាន់មានគណនី?", en: "No account yet?" },
   register: { km: "បង្កើតគណនី", en: "Create an account" },
-  forgot: { km: "ភ្លេចពាក្យសម្ងាត់?", en: "Forgot your password?" },
+  forgot: { km: "ភ្លេចពាក្យសម្ងាត់?", en: "Forgot password?" },
+  remember: { km: "ចងចាំអ៊ីមែលរបស់ខ្ញុំ", en: "Remember my email" },
   oauthFailed: { km: "ការចូលតាមអ្នកផ្តល់សេវាមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។", en: "Provider sign-in failed. Please try again." },
   oauthUnavailable: { km: "ការចូលនេះមិនទាន់បានកំណត់រចនាសម្ព័ន្ធទេ។", en: "Social sign-in is not configured yet." },
   wrong: { km: "អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ", en: "Wrong email or password" },
+  needEmail: { km: "សូមបញ្ចូលអ៊ីមែល", en: "Please enter your email" },
+  badEmail: { km: "អ៊ីមែលនេះមិនត្រឹមត្រូវ", en: "That email doesn't look right" },
+  needPassword: { km: "សូមបញ្ចូលពាក្យសម្ងាត់", en: "Please enter your password" },
 };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginForm({ admin = false }: { admin?: boolean }) {
   const { t } = usePrefs();
   const router = useRouter();
   const params = useSearchParams();
+  const rememberKey = admin ? "preylang_admin_login_email" : "preylang_login_email";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErr, setFieldErr] = useState<{ email?: string; password?: string }>({});
+
+  // "Remember me" keeps only the email on this device; the session itself is unchanged.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(rememberKey);
+      if (saved) { setEmail(saved); setRemember(true); }
+    } catch { /* storage blocked */ }
+  }, [rememberKey]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!email.trim() || !password) {
-      setError(t({ km: "សូមបំពេញអ៊ីមែល និងពាក្យសម្ងាត់", en: "Please enter your email and password" }));
-      return;
-    }
+    const em = email.trim();
+    const errs: typeof fieldErr = {};
+    if (!em) errs.email = t(T.needEmail);
+    else if (!EMAIL_RE.test(em)) errs.email = t(T.badEmail);
+    if (!password) errs.password = t(T.needPassword);
+    setFieldErr(errs);
+    if (errs.email || errs.password) return;
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      await login(em, password);
+      try {
+        if (remember) localStorage.setItem(rememberKey, em);
+        else localStorage.removeItem(rememberKey);
+      } catch { /* storage blocked */ }
       const home = admin ? "/admin/dashboard" : "/dashboard";
       const next = safeNext(params.get("next"), home);
       router.replace(next.startsWith(admin ? "/admin/" : "/dashboard") ? next : home);
@@ -52,22 +78,56 @@ export function LoginForm({ admin = false }: { admin?: boolean }) {
     }
   }
 
+  const oauth = !admin ? params.get("oauth") : null;
+  const oauthMsg = oauth === "failed" ? t(T.oauthFailed) : oauth === "unavailable" ? t(T.oauthUnavailable) : null;
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className="text-sm text-muted">{admin ? t({ km: "អ៊ីមែលអ្នកគ្រប់គ្រង", en: "Admin email" }) : t(T.email)}<Req /></label>
-        <input id="email" type="email" required autoComplete="username" maxLength={254} value={email}
-          onChange={(e) => setEmail(e.target.value)} className="min-h-12 rounded-md border border-edge bg-bg px-3 text-text focus:border-accent" />
+    <form onSubmit={submit} noValidate className="space-stagger flex flex-col gap-5" aria-busy={busy}>
+      {oauthMsg && <Alert key={`o-${oauth}`}>{oauthMsg}</Alert>}
+      <div className="flex flex-col gap-2">
+        <label htmlFor="email" className="text-[13px] font-medium text-[#cbd5e1]">{admin ? t(T.adminEmail) : t(T.email)}<Req /></label>
+        <div className="space-field" data-invalid={fieldErr.email ? true : undefined}>
+          <Mail aria-hidden className="space-field-icon" />
+          <input
+            id="email" type="email" inputMode="email" required autoComplete="username" maxLength={254} value={email}
+            placeholder="name@example.com"
+            aria-invalid={fieldErr.email ? true : undefined}
+            aria-describedby={fieldErr.email ? "email-error" : undefined}
+            onChange={(e) => { setEmail(e.target.value); if (fieldErr.email) setFieldErr((f) => ({ ...f, email: undefined })); }}
+          />
+        </div>
+        {fieldErr.email && <p id="email-error" className="text-[13px] text-[#fca5a5]">{fieldErr.email}</p>}
       </div>
-      <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="current-password" />
-      {error && <p role="alert" className="rounded-md border border-[#EF4444]/40 px-3 py-2 text-sm text-text">{error}</p>}
-      <button type="submit" disabled={busy} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-accent font-medium text-bg disabled:opacity-60">
-        {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} {t(T.submit)}
+      <PasswordField
+        id="password" label={t(T.password)} value={password} autoComplete="current-password" space
+        error={fieldErr.password}
+        onChange={(v) => { setPassword(v); if (fieldErr.password) setFieldErr((f) => ({ ...f, password: undefined })); }}
+        labelAction={!admin ? <Link href="/forgot-password" className="space-link text-[13px]">{t(T.forgot)}</Link> : undefined}
+      />
+      <label className="flex w-fit cursor-pointer items-center gap-2.5 text-[14px] text-[#cbd5e1] select-none">
+        <input type="checkbox" className="space-check" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        {t(T.remember)}
+      </label>
+      {error && <Alert key={error}>{error}</Alert>}
+      <button type="submit" disabled={busy} className="space-btn group mt-1">
+        {busy ? <Loader2 aria-hidden className="h-[18px] w-[18px] animate-spin" /> : null}
+        <span>{busy ? t(T.signingIn) : t(T.submit)}</span>
+        {!busy && <ArrowRight aria-hidden className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-1" />}
       </button>
-      {!admin && <p className="text-sm text-muted">{t(T.noAccount)} <Link href="/register" className="text-accent underline-offset-2 hover:underline">{t(T.register)}</Link></p>}
-      {!admin && <p className="text-sm text-muted"><Link href="/forgot-password" className="text-accent underline-offset-2 hover:underline">{t(T.forgot)}</Link></p>}
-      {!admin && params.get("oauth") === "failed" && <p role="alert" className="text-sm text-text">{t(T.oauthFailed)}</p>}
-      {!admin && params.get("oauth") === "unavailable" && <p role="alert" className="text-sm text-text">{t(T.oauthUnavailable)}</p>}
+      {!admin && (
+        <p className="text-center text-[14px] text-[#94a3b8]">
+          {t(T.noAccount)} <Link href="/register" className="space-link font-medium">{t(T.register)}</Link>
+        </p>
+      )}
     </form>
+  );
+}
+
+function Alert({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="alert" className="space-alert">
+      <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[#f87171]" />
+      <span>{children}</span>
+    </p>
   );
 }

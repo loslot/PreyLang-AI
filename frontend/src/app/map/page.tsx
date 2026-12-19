@@ -192,7 +192,7 @@ function MapScreen() {
       <section className="border-t border-edge pt-4">
         <h2 className="label-caps flex items-center gap-1.5"><Info aria-hidden className="h-3.5 w-3.5" /> {t(L.limitTitle)}</h2>
         <p className="mt-2 text-[13px] text-muted">{t(L.limitText)}</p>
-        <p className="num mt-2 text-[12px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC, geoBoundaries</p>
+        <p className="num mt-2 text-[12px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21); Open-Meteo (CC BY 4.0); ODC protected areas, management zones &amp; community protected areas; geoBoundaries; OpenFreeMap / OpenStreetMap (ODbL); EOX Sentinel-2 cloudless (CC BY-NC-SA 4.0); MEF DataEF Cambodia Villages List 2025 (names/codes only; no village coordinates).</p>
       </section>
     </div>
   );

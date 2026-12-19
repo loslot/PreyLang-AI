@@ -27,7 +27,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, get_settings
-from app.models import Alert, TelegramQuestionLog, TelegramSubscriber, WildfireHotspot
+from app.models import Alert, FieldReport, Incident, TelegramQuestionLog, TelegramSubscriber, WildfireHotspot
+from app.services.report_service import PhotoError, clean_photo, save_photo, save_media
+from app.services.gemini_service import review_fire_media
 from app.services.firms_service import SATELLITE_LABELS, load_protected_areas
 from app.services.stats_service import Filters, ICT, detected_at, summarize
 
@@ -537,6 +539,68 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
     if not check_rate_limit(user_id):
         txt = "សូមរង់ចាំបន្តិច មុននឹងផ្ញើសារម្តងទៀត។" if user_lang == "km" else "Please wait a moment before sending more messages."
         return {"method": "sendMessage", "chat_id": chat_id, "text": txt}
+
+    # Subscribers may attach a photo or MP4 and put an incident number such as #123 in the caption.
+    media_id = None
+    media_mime = None
+    is_video = False
+    if msg.get("photo"):
+        photos = msg["photo"]
+        media_id = str(max(photos, key=lambda p: int(p.get("file_size", 0))).get("file_id", ""))
+        media_mime = "image/jpeg"
+    elif msg.get("video"):
+        media_id = str(msg["video"].get("file_id", ""))
+        media_mime = str(msg["video"].get("mime_type", "video/mp4"))
+        is_video = True
+    if media_id:
+        incident_match = re.search(r"#(\d+)", str(msg.get("caption") or ""))
+        if not incident_match:
+            return {"method": "sendMessage", "chat_id": chat_id,
+                    "text": "Please resend with the incident number in the caption, for example #123. សូមបញ្ចូលលេខហេតុការណ៍ក្នុង caption ឧ. #123។"}
+        incident = db.get(Incident, int(incident_match.group(1)))
+        if not incident:
+            return {"method": "sendMessage", "chat_id": chat_id, "text": "Incident not found. Please check the number and try again."}
+        settings = get_settings()
+        if not settings.telegram_bot_token.strip():
+            return {"method": "sendMessage", "chat_id": chat_id, "text": "Media upload is temporarily unavailable."}
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                meta = await client.get(f"https://api.telegram.org/bot{settings.telegram_bot_token}/getFile",
+                                        params={"file_id": media_id})
+                meta.raise_for_status()
+                file_path = meta.json().get("result", {}).get("file_path")
+                if not file_path:
+                    raise ValueError("Telegram file path missing")
+                download = await client.get(f"https://api.telegram.org/file/bot{settings.telegram_bot_token}/{file_path}")
+                download.raise_for_status()
+                raw = download.content
+            if len(raw) > settings.max_photo_mb * 1024 * 1024:
+                return {"method": "sendMessage", "chat_id": chat_id,
+                        "text": f"File too large. Maximum is {settings.max_photo_mb} MB."}
+            if is_video:
+                if media_mime != "video/mp4" or raw[4:8] != b"ftyp":
+                    return {"method": "sendMessage", "chat_id": chat_id, "text": "Please send an MP4 video."}
+                filename = save_media(raw, ".mp4")
+                review = await review_fire_media(raw, "video/mp4")
+                report = FieldReport(incident_id=incident.id, kind="fire", reporter="Telegram subscriber",
+                                     video_filename=filename, gemini_review=json.dumps(review, ensure_ascii=False))
+            else:
+                cleaned = clean_photo(raw)
+                filename = save_photo(cleaned)
+                review = await review_fire_media(cleaned, "image/jpeg")
+                report = FieldReport(incident_id=incident.id, kind="fire", reporter="Telegram subscriber",
+                                     photo_filename=filename, gemini_review=json.dumps(review, ensure_ascii=False))
+            caption = str(msg.get("caption") or "").strip()
+            report.note = caption[:1000] or None
+            db.add(report)
+            if incident.status in ("assigned", "alerted"):
+                incident.status = "reviewing"
+            db.commit()
+            return {"method": "sendMessage", "chat_id": chat_id,
+                    "text": f"Report received for incident #{incident.id}. Gemini's preliminary review is: {review['classification']}. An admin will verify it. / របាយការណ៍បានទទួលសម្រាប់ហេតុការណ៍ #{incident.id}។ អ្នកគ្រប់គ្រងនឹងពិនិត្យបញ្ជាក់។"}
+        except (PhotoError, httpx.HTTPError, ValueError) as exc:
+            logger.warning("Telegram media report failed: %s", exc)
+            return {"method": "sendMessage", "chat_id": chat_id, "text": "Could not process that file. Try a JPEG/PNG photo or MP4 video under the size limit."}
 
     # Location message (/near response) — compute in memory ONLY, NEVER store coordinates!
     if "location" in msg and isinstance(msg["location"], dict):

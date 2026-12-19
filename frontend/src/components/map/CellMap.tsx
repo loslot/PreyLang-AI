@@ -7,6 +7,7 @@ import { MAP_CONTROL_LABELS, MAP_LABELS } from "@/lib/mapLabels";
 import { usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
 import { CAMBODIA_BOUNDS, RISK_COLOR, STYLE, hasWebGL } from "@/components/manager/MapView";
+import { attachKhmerLabels } from "./khmerLabels";
 import type * as GeoJSON from "geojson";
 
 const HALF = 0.125; // a 0.25° cell around its centre
@@ -72,6 +73,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const labels = useRef<HTMLSpanElement[]>([]);
+  const khLabels = useRef<ReturnType<typeof attachKhmerLabels> | null>(null);
   const hereMarker = useRef<maplibregl.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [webgl, setWebgl] = useState(true);
@@ -149,6 +151,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
     if (interactive) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.touchZoomRotate.disableRotation();
     map.on("error", () => undefined); // basemap tile errors are not fatal
+    khLabels.current = attachKhmerLabels(map);
     labels.current = MAP_LABELS.map((l) => {
       const el = document.createElement("span");
       el.className = "map-label";
@@ -181,6 +184,8 @@ export default function CellMap({ cells, followed = [], interactive = true, here
     map.on("mouseleave", "cells-fill", () => (map.getCanvas().style.cursor = ""));
     mapRef.current = map;
     return () => {
+      khLabels.current?.destroy();
+      khLabels.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -193,6 +198,7 @@ export default function CellMap({ cells, followed = [], interactive = true, here
       el.textContent = MAP_LABELS[i].name[lang];
       el.lang = lang;
     });
+    khLabels.current?.setLang(lang);
     const root = box.current;
     root?.querySelector(".maplibregl-ctrl-zoom-in")?.setAttribute("aria-label", t(MAP_CONTROL_LABELS.zoomIn));
     root?.querySelector(".maplibregl-ctrl-zoom-out")?.setAttribute("aria-label", t(MAP_CONTROL_LABELS.zoomOut));

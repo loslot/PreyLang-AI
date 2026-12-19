@@ -19,7 +19,7 @@ from app.schemas import (
     WeatherObservationOut,
 )
 from app.security import LIMIT_ADMIN, LIMIT_IMPORT, limiter, require_admin
-from app.services.firms_service import border_filter_status
+from app.services.firms_service import border_filter_status, find_management_zone
 from app.services.gemini_service import generate_khmer_advisory
 from app.services.import_service import run_import
 from app.services.scoring_service import real_detections
@@ -36,6 +36,7 @@ def _build_hotspot_out(
 ) -> HotspotOut:
     weather_obs = weather_map.get((hotspot.acq_date, hotspot.lat_grid, hotspot.lon_grid))
     latest_adv = hotspot.advisories[0] if hotspot.advisories else None
+    zone = find_management_zone(hotspot.latitude, hotspot.longitude)
     explanation = None
     if hotspot.score_explanation:
         try:
@@ -57,6 +58,8 @@ def _build_hotspot_out(
         daynight=hotspot.daynight,
         satellite=hotspot.satellite,
         protected_area_name=hotspot.protected_area_name,
+        management_zone_name=zone.get("name") if zone else None,
+        management_zone_category=zone.get("category") if zone else None,
         risk_score=hotspot.risk_score,
         risk_level=hotspot.risk_level,  # type: ignore[arg-type]
         score_status=hotspot.score_status,

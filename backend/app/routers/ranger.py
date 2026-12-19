@@ -14,7 +14,8 @@ from app.models import FieldReport, Incident
 from app.routers.incidents import _local_time, _weather_for, report_out
 from app.schemas import FieldReportOut
 from app.security import limiter
-from app.services.report_service import REPORT_KINDS, PhotoError, clean_photo, save_photo
+from app.services.report_service import REPORT_KINDS, PhotoError, clean_photo, save_photo, save_media
+from app.services.gemini_service import review_fire_media
 
 router = APIRouter(prefix="/api/v1/ranger", tags=["ranger"])
 
@@ -61,6 +62,7 @@ async def ranger_report(
     note: Optional[str] = Form(default=None, max_length=1000),
     reporter: str = Form(..., max_length=100),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
 ) -> FieldReportOut:
     """Field report from a ranger. Photos are cleaned of GPS/metadata."""
@@ -69,15 +71,30 @@ async def ranger_report(
     if len(" ".join(reporter.split())) < 2:
         raise HTTPException(status_code=422, detail="Your name is required.")
     inc = _by_token(db, token)
-    filename = None
+    if photo is not None and photo.filename and video is not None and video.filename:
+        raise HTTPException(status_code=422, detail="Send one photo or one video per report.")
+    filename = video_filename = None
+    gemini_review = None
     if photo is not None and photo.filename:
         raw = await photo.read(get_settings().max_photo_mb * 1024 * 1024 + 1)
         try:
-            filename = save_photo(clean_photo(raw))
+            clean = clean_photo(raw)
+            filename = save_photo(clean)
+            gemini_review = await review_fire_media(clean, "image/jpeg")
         except PhotoError as exc:
             raise HTTPException(status_code=415, detail=str(exc)) from exc
+    if video is not None and video.filename:
+        raw = await video.read(get_settings().max_photo_mb * 1024 * 1024 + 1)
+        if len(raw) > get_settings().max_photo_mb * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"Video must be {get_settings().max_photo_mb} MB or smaller.")
+        if video.content_type != "video/mp4" or not raw[4:8] == b"ftyp":
+            raise HTTPException(status_code=415, detail="Video must be an MP4 file.")
+        video_filename = save_media(raw, ".mp4")
+        gemini_review = await review_fire_media(raw, "video/mp4")
     report = FieldReport(incident_id=inc.id, kind=kind, note=(note or "").strip() or None,
-                         reporter=" ".join(reporter.split()), photo_filename=filename)
+                         reporter=" ".join(reporter.split()), photo_filename=filename,
+                         video_filename=video_filename,
+                         gemini_review=__import__("json").dumps(gemini_review, ensure_ascii=False) if gemini_review else None)
     db.add(report)
     if inc.status in ("assigned", "alerted"):
         inc.status = "reviewing"

@@ -166,6 +166,19 @@ export default function Overview() {
 
       <StatusLine data={overview} stale={stale} />
 
+      <Card className="mt-4 p-4">
+        <CardHeader title={t({ km: "លទ្ធផលគំរូ XGBoost រដូវ ២០២៤", en: "Season 2024 XGBoost benchmark" })} sub={t({ km: "ការវាយតម្លៃលើរដូវដែលមិនបានប្រើហ្វឹកហាត់ · បង្គត់ ៣ ខ្ទង់", en: "Held-out evaluation · values rounded to three decimals" })} />
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+          {[["Accuracy", "0.720"], ["Precision", "0.761"], ["Recall", "0.895"], ["F1", "0.823"], ["ROC-AUC", "0.726"], ["PR-AUC", "0.881"], ["Brier", "0.176"]].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-raised px-3 py-2">
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="num text-lg font-semibold text-text">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs text-muted">{t({ km: "XGBoost បានបន្ថែម ROC-AUC +0.226 និង PR-AUC +0.155 ធៀបនឹង baseline; ROC-AUC ស្មើ Random Forest ហើយ PR-AUC ខ្ពស់ជាង +0.001។ Brier 0.176 កំហុសប្រូបាប៊ីលីតេទាបជាង 12% ធៀបនឹង baseline 0.200។ ជ្រើសរើសដោយសារ regularization, ការគ្រប់គ្រងតម្លៃខ្វះ, ការដាក់ប្រើស្រាល និងការពន្យល់ SHAP / What-If។", en: "XGBoost: +0.226 ROC-AUC and +0.155 PR-AUC vs. baseline; ROC-AUC ties Random Forest and PR-AUC is +0.001. Brier 0.176 means 12% lower probability error than baseline 0.200. Selected for regularization, missing-value handling, lighter deployment, and SHAP / What-If explainability." })}</p>
+      </Card>
+
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_300px] wide:grid-cols-[300px_minmax(0,1fr)_290px]">
         {/* Map: full width on top below 1200px, centre column above */}
         <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] wide:order-none wide:h-auto wide:min-h-[480px] wide:[grid-column:2/3] wide:[grid-row:1]">

@@ -100,6 +100,8 @@ class HotspotOut(BaseModel):
     daynight: str
     satellite: str = ""
     protected_area_name: Optional[str] = None
+    management_zone_name: Optional[str] = None
+    management_zone_category: Optional[str] = None
     risk_score: Optional[float] = Field(default=None, description=SCORE_DESCRIPTION)
     risk_level: Optional[RiskLevel] = None
     score_status: str
@@ -225,6 +227,8 @@ class FieldReportOut(BaseModel):
     note: Optional[str] = None
     reporter: Optional[str] = None
     has_photo: bool = False
+    has_video: bool = False
+    gemini_review: Optional[Dict[str, object]] = None
     created_at: datetime
     reviewed_at: Optional[datetime] = None
 
@@ -254,6 +258,9 @@ class IncidentOut(BaseModel):
     risk_level: Optional[RiskLevel] = None
     score_status: str
     protected_area_name: Optional[str] = None
+    community_protected_area_name: Optional[str] = None
+    management_zone_name: Optional[str] = None
+    management_zone_category: Optional[str] = None
     satellites: str
     first_time_utc: str
     last_time_utc: str

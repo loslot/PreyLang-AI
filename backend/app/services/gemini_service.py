@@ -15,6 +15,43 @@ class _GeminiAdvisorySchema(BaseModel):
     )
 
 
+class _MediaReviewSchema(BaseModel):
+    classification: str = Field(description="One of apparent_fire, apparent_smoke, no_clear_fire, or uncertain")
+    summary_en: str = Field(description="Short visual observation in English, without inferring location or cause")
+    summary_km: str = Field(description="Short Khmer translation of the visual observation")
+    confidence: str = Field(description="One of low, medium, high")
+
+
+async def review_fire_media(raw: bytes, mime_type: str) -> Dict[str, str]:
+    """Gemini visual triage; never presents the result as a forecast or confirmed fire."""
+    settings = get_settings()
+    if not settings.gemini_api_key.strip():
+        return {"classification": "uncertain", "summary_en": "Gemini is not configured; manual review required.",
+                "summary_km": "មិនទាន់កំណត់ Gemini ទេ។ ត្រូវពិនិត្យដោយមនុស្ស។", "confidence": "low"}
+
+    def call() -> Dict[str, str]:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=settings.gemini_api_key.strip())
+        part = types.Part.from_bytes(data=raw, mime_type=mime_type)
+        response = client.models.generate_content(
+            model=settings.gemini_model,
+            contents=["Assess only whether this media visibly shows wildfire flame or smoke. Return uncertain if unclear. Do not infer location, cause, danger, or make a forecast. This is a preliminary visual observation for human review.", part],
+            config=types.GenerateContentConfig(temperature=0, response_mime_type="application/json", response_schema=_MediaReviewSchema),
+        )
+        parsed = _MediaReviewSchema(**json.loads((response.text or "").strip()))
+        if parsed.classification not in {"apparent_fire", "apparent_smoke", "no_clear_fire", "uncertain"}:
+            raise ValueError("Unexpected media classification")
+        return parsed.model_dump()
+
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(call), timeout=45)
+    except Exception:
+        return {"classification": "uncertain", "summary_en": "Visual review unavailable; manual review required.",
+                "summary_km": "មិនអាចពិនិត្យរូបភាពបានទេ។ ត្រូវពិនិត្យដោយមនុស្ស។", "confidence": "low"}
+
+
 _RISK_KHMER = {
     "LOW": "កម្រិតទាប (LOW)",
     "MEDIUM": "កម្រិតមធ្យម (MEDIUM)",

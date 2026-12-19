@@ -16,7 +16,7 @@ from app.services import alert_service
 from app.services.audit import log_event
 from app.services.import_service import run_import, run_live_import, run_replay_import
 from app.services.incident_service import rebuild_incidents
-from app.services.report_service import photo_path
+from app.services.report_service import photo_path, video_path
 from app.services.scoring_service import real_detections, score_cells
 from app.services.weather_service import prefetch_weather
 
@@ -312,6 +312,11 @@ def delete_report(report_id: int, db: Session = Depends(get_db), actor: User = D
     if report.photo_filename:
         try:
             photo_path(report.photo_filename).unlink()
+        except FileNotFoundError:
+            pass
+    if report.video_filename:
+        try:
+            video_path(report.video_filename).unlink()
         except FileNotFoundError:
             pass
     log_event(db, actor, "report_deleted", report.incident_id, f"report {report.id}")

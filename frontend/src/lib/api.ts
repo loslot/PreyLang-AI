@@ -307,6 +307,9 @@ export interface Incident {
   risk_level: RiskLevel | null;
   score_status: string;
   protected_area_name: string | null;
+  community_protected_area_name?: string | null;
+  management_zone_name?: string | null;
+  management_zone_category?: string | null;
   satellites: string;
   first_time_utc: string;
   last_time_utc: string;
@@ -687,6 +690,8 @@ export interface FieldReport {
   note: string | null;
   reporter: string | null;
   has_photo: boolean;
+  has_video: boolean;
+  gemini_review: { classification: string; summary_en: string; summary_km: string; confidence: string } | null;
   created_at: string;
   reviewed_at: string | null;
 }
@@ -727,6 +732,8 @@ export interface FireCell {
   score: number | null;
   risk_level: RiskLevel | null;
   areas: string[];
+  management_zone_name?: string | null;
+  management_zone_category?: string | null;
 }
 
 export interface PublicOverview extends Freshness {
