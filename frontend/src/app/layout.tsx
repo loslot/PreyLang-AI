@@ -1,26 +1,42 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Kantumruy_Pro } from "next/font/google";
+import localFont from "next/font/local";
 import { PrefsProvider } from "@/lib/prefs";
 import { Splash } from "@/components/ui/Splash";
 import "./globals.css";
 
-const kantumruy = Kantumruy_Pro({
-  subsets: ["khmer", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-kantumruy",
+/*
+ * Fonts are stored in the repo (app/fonts, variable woff2 files from Google Fonts, SIL OFL) instead of
+ * next/font/google: that one downloads from Google during every build, and the build crashed whenever
+ * Google answered with a font URL without a file extension (failed Vercel deploys).
+ */
+
+// Kantumruy Pro comes in two files (Khmer, Latin). Two families joined in --font-kantumruy (globals.css);
+// the Khmer one has no metric fallback, so Latin letters go on to the Latin file, not to Arial.
+const kantumruyKhmer = localFont({
+  src: "./fonts/KantumruyPro-khmer.woff2",
+  weight: "400 700",
+  variable: "--font-kantumruy-khmer",
+  display: "swap",
+  adjustFontFallback: false,
+});
+
+const kantumruyLatin = localFont({
+  src: "./fonts/KantumruyPro-latin.woff2",
+  weight: "400 700",
+  variable: "--font-kantumruy-latin",
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const inter = localFont({
+  src: "./fonts/Inter-latin.woff2",
+  weight: "400 700",
   variable: "--font-inter",
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const jetbrains = localFont({
+  src: "./fonts/JetBrainsMono-latin.woff2",
+  weight: "400 600",
   variable: "--font-jetbrains",
   display: "swap",
 });
@@ -42,7 +58,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruy.variable} ${jetbrains.variable}`}>
+    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruyKhmer.variable} ${kantumruyLatin.variable} ${jetbrains.variable}`}>
       <head>
         {/* Runs before first paint: skip the logo intro if it already played this session
             ("preylang_splash" = SPLASH_KEY in components/ui/Splash.tsx), and apply the saved theme

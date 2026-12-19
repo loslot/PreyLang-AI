@@ -33,6 +33,8 @@
   --color-fire-high: #f87171;
   --color-fire-critical: #ef4444;
 
+  /* Kantumruy Pro = its Khmer file, then its Latin file (both self-hosted, see app/layout.tsx). */
+  --font-kantumruy: var(--font-kantumruy-khmer), var(--font-kantumruy-latin);
   --font-sans: var(--font-inter), var(--font-kantumruy), system-ui, sans-serif;
   --font-khmer: var(--font-kantumruy), "Noto Sans Khmer", sans-serif;
   --font-mono: var(--font-jetbrains), var(--font-kantumruy), ui-monospace, "SFMono-Regular", monospace;
