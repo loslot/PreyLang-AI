@@ -20,7 +20,10 @@ import {
 import { usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { TEAM, type Developer } from "@/lib/team";
+import { P, SOURCES } from "@/lib/publicStrings";
 import { PublicHeader } from "@/components/public/PublicHeader";
+import { HowItWorks } from "@/components/public/HowItWorks";
+import { SiteFooter } from "@/components/public/SiteFooter";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
 import { DotPattern } from "@/components/ui/motion/DotPattern";
 
@@ -46,12 +49,6 @@ const T = {
     km: "មនុស្សដែលបានសាងសង់ PreyLang-AI។",
     en: "The people who built PreyLang-AI.",
   },
-  simTitle: { km: "សាកល្បងគំរូ", en: "Try the model" },
-  simBody: {
-    km: "ប្តូរអាកាសធាតុ និងថាមពលភ្លើង ហើយមើលពិន្ទុផ្លាស់ប្តូរ។",
-    en: "Change the weather and fire strength and watch the score respond.",
-  },
-  simCta: { km: "បើកម៉ាស៊ីនសាកល្បង", en: "Open the What-If Simulator" },
 };
 
 const PURPOSE: { icon: LucideIcon; title: BiLabel; body: BiLabel }[] = [
@@ -83,7 +80,7 @@ const TECH: { icon: LucideIcon; group: BiLabel; items: string[] }[] = [
 function SectionHeading({ index, children }: { index: string; children: React.ReactNode }) {
   return (
     <div className="mb-6 flex items-center gap-3">
-      <span className="font-mono text-sm text-accent">{index}</span>
+      <span className="text-2xl font-semibold tabular-nums tracking-tight text-accent">{index}</span>
       <h2 className="text-2xl font-semibold tracking-tight text-text">{children}</h2>
       <span aria-hidden className="ml-2 h-px flex-1 bg-gradient-to-r from-edge to-transparent" />
     </div>
@@ -221,6 +218,9 @@ export default function AboutPage() {
           </div>
         </section>
 
+        {/* How it works: satellite → weather → model → patrol priority */}
+        <HowItWorks />
+
         {/* Tech stack */}
         <section>
           <SectionHeading index="02">{t(T.techTitle)}</SectionHeading>
@@ -236,7 +236,7 @@ export default function AboutPage() {
                   </h3>
                   <ul className="mt-4 flex flex-wrap gap-2" lang="en">
                     {items.map((x) => (
-                      <li key={x} className="rounded-lg border border-edge bg-raised/60 px-2.5 py-1 font-mono text-[13px] text-text">
+                      <li key={x} className="rounded-lg border border-edge bg-raised/60 px-2.5 py-1 text-[13px] font-medium text-text">
                         {x}
                       </li>
                     ))}
@@ -263,25 +263,33 @@ export default function AboutPage() {
             ))}
           </div>
         </section>
-
-        {/* Simulator CTA */}
-        <BlurFade>
-          <section className="relative overflow-hidden rounded-card border border-accent/30 bg-gradient-to-br from-accent/20 via-panel to-secondary-soft p-8 md:p-10">
-            <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div>
-                <h2 className="text-2xl font-semibold text-text">{t(T.simTitle)}</h2>
-                <p className="mt-1 text-muted">{t(T.simBody)}</p>
-              </div>
-              <Link
-                href="/#simulator"
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-accent px-5 py-2.5 font-medium text-on-accent transition hover:brightness-110"
+        {/* Data sources & honest limits */}
+        <section aria-labelledby="sources-title">
+          <SectionHeading index="04"><span id="sources-title">{t(P.sourcesTitle)}</span></SectionHeading>
+          <BlurFade>
+            <p className="max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">
+              {t(P.limitsLead)}
+            </p>
+          </BlurFade>
+          <ul className={`${CARD} mt-8 divide-y divide-edge overflow-hidden`}>
+            {SOURCES.map((s, i) => (
+              <BlurFade
+                key={s.name}
+                as="li"
+                delay={i * 0.05}
+                yOffset={6}
+                className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 transition-colors hover:bg-raised/60 md:px-7"
               >
-                {t(T.simCta)} <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </div>
-          </section>
-        </BlurFade>
+                <a href={s.href} target="_blank" rel="noreferrer" className="text-[15px] font-medium text-text hover:text-accent" lang="en">
+                  {s.name}
+                </a>
+                <span className="shrink-0 text-[14px] text-muted">{t(s.what)}</span>
+              </BlurFade>
+            ))}
+          </ul>
+        </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

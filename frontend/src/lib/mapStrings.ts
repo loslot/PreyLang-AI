@@ -24,6 +24,10 @@ export const M = {
   zoomIn: { km: "ពង្រីក", en: "Zoom in" },
   zoomOut: { km: "បង្រួម", en: "Zoom out" },
   fitCambodia: { km: "បង្ហាញកម្ពុជាទាំងមូល", en: "Show all of Cambodia" },
+  myLocation: { km: "ទីតាំងរបស់ខ្ញុំ", en: "My location" },
+  youAreHere: { km: "អ្នកនៅទីនេះ", en: "You are here" },
+  geoDenied: { km: "មិនបានអនុញ្ញាតទីតាំង។ សូមបើកការអនុញ្ញាតទីតាំងក្នុងកម្មវិធីរុករក។", en: "Location permission was denied. Allow location in your browser to see your position." },
+  geoNone: { km: "កម្មវិធីរុករកនេះមិនអាចរកទីតាំងបានទេ។", en: "This browser cannot find your location." },
   tilesFailed: {
     km: "ផែនទីផ្ទៃខាងក្រោយផ្ទុកមិនបាន។ កំពុងបង្ហាញតែព្រំដែនកម្ពុជា។",
     en: "Map tiles could not load. Showing the Cambodia outline only.",

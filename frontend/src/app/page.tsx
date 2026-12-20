@@ -59,6 +59,8 @@ function MapScreen() {
   const [playing, setPlaying] = useState(false);
   const [focus, setFocus] = useState<(Focus & { key: number }) | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  /** Position from "Is anything near me?", shown on the map as "you are here" (never sent anywhere). */
+  const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
   const [sheet, setSheet] = useState(near);
   const [wide, setWide] = useState<boolean | null>(null);
 
@@ -169,6 +171,7 @@ function MapScreen() {
       <section className={card}>
         <NearMeLive detections={detections} autoFocus={near}
           onHere={(h) => {
+            setHere({ lat: h.lat, lon: h.lon });
             if (h.nearest) setSelected(h.nearest.id);
             else focusOn({ lat: h.lat, lon: h.lon, zoom: 9 });
             if (wide === false) setSheet(false);
@@ -235,6 +238,7 @@ function MapScreen() {
             focus={focus}
             selectedId={selected}
             onSelect={(d) => setSelected(d?.id ?? null)}
+            here={here}
             padding={wide === false ? { top: 72, bottom: 160, left: 16, right: 16 } : { top: 40, bottom: 140, left: 40, right: 80 }}
           />
           {wide === false && (

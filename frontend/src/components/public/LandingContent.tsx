@@ -1,13 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import {
-  ArrowRight,
   BarChart3,
   Flame,
   MapPin,
-  Send,
-  Trees,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -20,14 +16,13 @@ import {
   type Summary,
 } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { LD, P, SOURCES } from "@/lib/publicStrings";
-import { cambodiaTime } from "@/lib/time";
+import { LD, P } from "@/lib/publicStrings";
 import { useNow } from "@/lib/useOnline";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
 import { Ticker } from "@/components/public/Ticker";
+import { SiteFooter } from "@/components/public/SiteFooter";
 import {
   ActivityTable,
-  CARD,
   Delta,
   MiniBars,
   Sparkline,
@@ -35,36 +30,14 @@ import {
   StrongestFires,
   type DayPoint,
 } from "@/components/public/LandingParts";
-import {
-  BantengStatue,
-  DurianMonument,
-  ElephantTigers,
-  HighlandCouple,
-  PursatUrn,
-  StungTrengSign,
-  SvayRiengSpire,
-  VattanacTower,
-  FarmerCouple,
-  HookStatue,
-  HorseArcher,
-  IndependenceMonument,
-  RoyalCouple,
-  SugarPalms,
-  WaterCarrier,
-  GarudaNagaMonument,
-  KratieGaruda,
-  LokeshvaraStatue,
-} from "@/components/public/Landmarks";
-import { Logo } from "@/components/ui/TopBar";
 import RiskSimulator from "@/components/RiskSimulator";
-import { HowItWorks } from "@/components/public/HowItWorks";
 import { ModelResults } from "@/components/public/ModelResults";
 
 const HOUR = 3_600_000;
 
 /** The former landing page, shown under the live map on the home page (/). */
 export function LandingContent() {
-  const { t, lang } = usePrefs();
+  const { t } = usePrefs();
   const now = useNow();
   const [ov, setOv] = useState<PublicOverview | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -104,11 +77,6 @@ export function LandingContent() {
 
   const lastUpdate =
     summary?.last_import_utc ?? ov?.last_import_finished_at ?? null;
-  const telegramHref =
-    ov?.telegram_channel_url || ov?.telegram_bot_url || "/";
-  const telegramExternal = Boolean(
-    ov?.telegram_channel_url || ov?.telegram_bot_url,
-  );
 
   // ---- Figures derived only from data already loaded ----
   const ref = now || (lastUpdate ? Date.parse(lastUpdate) : 0);
@@ -228,154 +196,18 @@ export function LandingContent() {
             </BlurFade>
           </div>
 
-          {/* Call to action */}
-          <BlurFade className="mt-8">
-            <section className="group flex flex-col items-center justify-center rounded-card border border-edge bg-raised px-8 py-12 text-center transition-colors hover:border-accent/50">
-              <span
-                aria-hidden
-                className="grid h-20 w-20 place-items-center rounded-2xl bg-panel text-accent shadow-card transition-transform duration-500 ease-forest group-hover:-rotate-6 group-hover:scale-110"
-              >
-                <Trees className="h-10 w-10" strokeWidth={1.8} />
-              </span>
-              <h2 className="mt-7 text-[28px] font-semibold tracking-tight text-text">
-                {t(LD.protectTitle)}
-              </h2>
-              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted">
-                {t(LD.protectBody)}
-              </p>
-              <Link
-                href="/about"
-                className="mt-9 inline-flex min-h-13 items-center gap-2 rounded-xl bg-accent px-8 text-[17px] font-medium text-on-accent transition-[filter] hover:brightness-110"
-              >
-                {t(LD.learnMore)} <ArrowRight aria-hidden className="h-4 w-4" />
-              </Link>
-            </section>
-          </BlurFade>
-
           {/* What-If simulator (moved here from /about) */}
           <BlurFade yOffset={16}>
             <RiskSimulator />
           </BlurFade>
 
-          {/* How it works */}
-          <HowItWorks />
-
           {/* Model test results (moved here from /about) */}
           <ModelResults />
-
-          {/* Data sources & honest limits */}
-          <section className="mt-20 md:mt-24" aria-labelledby="sources-title">
-            <BlurFade>
-              <h2
-                id="sources-title"
-                className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]"
-              >
-                {t(P.sourcesTitle)}
-              </h2>
-              <p className="mt-4 max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">
-                {t(P.limitsLead)}
-              </p>
-            </BlurFade>
-            <ul className={`${CARD} mt-8 divide-y divide-edge overflow-hidden`}>
-              {SOURCES.map((s, i) => (
-                <BlurFade
-                  key={s.name}
-                  as="li"
-                  delay={i * 0.05}
-                  yOffset={6}
-                  className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 transition-colors hover:bg-raised/60 md:px-7"
-                >
-                  <a
-                    href={s.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[15px] font-medium text-text hover:text-accent"
-                    lang="en"
-                  >
-                    {s.name}
-                  </a>
-                  <span className="shrink-0 text-[14px] text-muted">
-                    {t(s.what)}
-                  </span>
-                </BlurFade>
-              ))}
-            </ul>
-          </section>
         </main>
 
-      {/* Cambodia skyline above the footer: the 18 landmarks not in the hero skyline */}
-      <BlurFade yOffset={24}>
-      <section aria-hidden className="relative overflow-hidden">
-        {/* Same city-skyline treatment as the hero: every landmark the same height, packed shoulder to shoulder
-            (slightly overlapping, one solid colour so overlaps merge) on the ground line. Centred; on narrow screens
-            the two ends run off the edges like a panorama. */}
-        <div className="mx-auto flex max-w-[1440px] items-end justify-center px-5 pt-6 md:px-10 [&>svg]:-ml-3 [&>svg]:block [&>svg]:h-[84px] [&>svg]:w-auto [&>svg]:shrink-0 [&>svg]:text-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))] md:[&>svg]:h-[96px] xl:[&>svg]:h-[108px] [&>svg:first-child]:ml-0">
-          <SugarPalms />
-          <IndependenceMonument />
-          <VattanacTower />
-          <BantengStatue />
-          <HookStatue />
-          <DurianMonument />
-          <HorseArcher />
-          <FarmerCouple />
-          <SvayRiengSpire />
-          <ElephantTigers />
-          <WaterCarrier />
-          <PursatUrn />
-          <GarudaNagaMonument />
-          <HighlandCouple />
-          <LokeshvaraStatue />
-          <KratieGaruda />
-          <StungTrengSign />
-          <RoyalCouple />
-        </div>
-        <div aria-hidden className="h-[3px] bg-[color:color-mix(in_srgb,var(--color-accent)_16%,var(--color-bg))]" />
-      </section>
-      </BlurFade>
       </div>
 
-      <footer className="relative overflow-hidden border-t border-edge bg-panel">
-        <BlurFade className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-5 px-5 py-8 md:px-10">
-          <Link href="/" className="flex items-center gap-2.5">
-            <Logo className="h-8 w-8" />
-            <span className="text-[16px] font-semibold text-text" lang="en">
-              PreyLang-AI
-            </span>
-          </Link>
-          <span aria-hidden className="hidden h-8 w-px bg-edge md:block" />
-          <p className="min-w-0 flex-1 text-[13px] text-muted" lang="en">
-            {t(LD.footerData)}: NASA FIRMS · NOAA-20 &amp; NOAA-21 VIIRS ·
-            Open-Meteo · ODC · geoBoundaries
-          </p>
-          <p className="flex items-center gap-2 text-[13px] text-muted">
-            <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-            {t(LD.lastUpdate)}:{" "}
-            <span className="num text-text">
-              {lastUpdate ? `${cambodiaTime(lastUpdate, lang)} ICT` : "—"}
-            </span>
-          </p>
-          <nav aria-label="Footer" className="flex items-center gap-1">
-            <Link
-              href="/about"
-              className="inline-flex min-h-10 items-center rounded-lg px-3 text-[14px] text-muted hover:bg-raised hover:text-text"
-            >
-              {t(P.about)}
-            </Link>
-            {telegramExternal && (
-              <a
-                href={telegramHref}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t(P.followTelegram)}
-                title={t(P.followTelegram)}
-                className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-raised hover:text-text"
-              >
-                <Send aria-hidden className="h-[18px] w-[18px]" />
-              </a>
-            )}
-          </nav>
-        </BlurFade>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

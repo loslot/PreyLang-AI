@@ -50,11 +50,25 @@
 
 :root {
   color-scheme: dark;
+  /* Footer forest (natural greens, not the accent). Dark: a night forest of deep silhouettes. */
+  --forest-deep: #0a1510;
+  --forest-mid: #10231a;
+  --forest-lit: #2c5440;
+  --forest-leaf: #24361f;
+  --forest-mist: #33463d; /* moonlit mist, a little lighter than the page so the rows separate */
+  --forest-text: #dfe9e3;
 }
 
 /* Theme tokens stay stable for Tailwind utilities while the user switches surfaces. */
 html[data-theme="light"] {
   color-scheme: light;
+  /* Footer forest by day: spruce greens with a few yellow-green broadleaf crowns. */
+  --forest-deep: #183424;
+  --forest-mid: #22432d;
+  --forest-lit: #3f6a45;
+  --forest-leaf: #5a7a36;
+  --forest-mist: #f7faf8;
+  --forest-text: #f1f6f3;
   --color-bg: #f7faf8;
   --color-panel: #ffffff;
   --color-raised: #e8f2ec;
@@ -1082,3 +1096,19 @@ a:hover > .space-logo { transform: rotate(-6deg) scale(1.04); border-color: rgba
   100% { opacity: 0; transform: rotate(var(--angle)) translateX(420px) scaleX(1); }
 }
 
+
+/* Map: "you are here" pin (FireMap My location button / Is anything near me?). Blue so it never reads as a fire.
+   The marker is anchored at its bottom, so the pin's tip sits on the position; the halo pulses on the ground. */
+.me-marker { position: relative; width: 30px; height: 40px; }
+.me-marker-pin {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  fill: #2563eb; stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+}
+.me-marker-halo {
+  position: absolute; left: 50%; bottom: -6px; width: 26px; height: 12px; margin-left: -13px;
+  border-radius: 9999px; background: rgb(37 99 235 / 0.35);
+  animation: me-pulse 2.4s ease-out infinite;
+}
+@keyframes me-pulse { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me-marker-halo { animation: none; } }
+html[data-reduce-motion="true"] .me-marker-halo { animation: none; }

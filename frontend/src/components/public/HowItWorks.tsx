@@ -103,17 +103,15 @@ const STEPS: StepItem[] = [
 ];
 
 const COPY = {
-  eyebrow: { en: "SYSTEM PIPELINE · 01 — 04", km: "ដំណើរការប្រព័ន្ធ · ០១ — ០៤" },
   headlinePre: { en: "From satellite orbit to", km: "ពីផ្កាយរណប" },
   headlineAccent: { en: "ranger patrol", km: "ទៅដល់ដៃក្រុមល្បាត" },
   lead: {
     en: "Every thermal detection from NASA is verified against Cambodia's border, enriched with live fire weather and protected-area boundaries, scored by machine learning, and ranked for rapid response.",
     km: "រាល់ការរកឃើញកម្តៅពី NASA ត្រូវបានផ្ទៀងផ្ទាត់តាមព្រំដែនកម្ពុជា បន្ថែមអាកាសធាតុ និងតំបន់ការពារ វាយតម្លៃដោយគំរូ AI និងតម្រៀបអាទិភាពសម្រាប់ការឆ្លើយតបទាន់ពេលវេលា។",
   },
-  methodology: { en: "Methodology & model", km: "វិធីសាស្ត្រ និងគំរូ" },
 } satisfies Record<string, BiLabel>;
 
-/** Landing: minimalist editorial four-step vertical timeline, satellite → context → model → ranked patrol list. */
+/** About page (under Mission & vision): four-step vertical timeline, satellite → context → model → ranked patrol list. */
 export function HowItWorks() {
   const { t, lang, reduceMotion } = usePrefs();
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -126,7 +124,7 @@ export function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="mt-20 scroll-mt-24 border-t border-edge pt-16 md:mt-28 md:pt-24"
+      className="scroll-mt-24"
       aria-labelledby="how-title"
     >
       {/* Editorial header */}
@@ -137,14 +135,9 @@ export function HowItWorks() {
         transition={{ duration: DUR.page, ease: EASE }}
         className="mx-auto max-w-3xl text-left md:text-center"
       >
-        <p className={`inline-flex items-center gap-2 text-[11px] font-semibold text-secondary sm:text-[12px] ${lang === "en" ? "uppercase tracking-[0.2em]" : ""}`}>
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-          {t(COPY.eyebrow)}
-        </p>
-
         <h2
           id="how-title"
-          className="mt-4 text-[30px] font-semibold leading-[1.15] tracking-tight text-text sm:text-[38px] md:text-[44px] [&:lang(km)]:leading-[1.4]"
+          className="text-[30px] font-semibold leading-[1.15] tracking-tight text-text sm:text-[38px] md:text-[44px] [&:lang(km)]:leading-[1.4]"
         >
           {t(COPY.headlinePre)}{" "}
           <span className="text-accent">
@@ -164,12 +157,6 @@ export function HowItWorks() {
             <MapIcon aria-hidden className="h-4 w-4" />
             {t(P.openMap)}
             <ArrowRight aria-hidden className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/about"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent bg-panel px-5 text-[14px] font-medium text-accent transition-colors duration-200 ease-forest hover:bg-raised active:scale-[0.98]"
-          >
-            {t(COPY.methodology)}
           </Link>
         </div>
       </motion.div>

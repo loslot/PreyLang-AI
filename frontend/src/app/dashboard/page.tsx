@@ -130,6 +130,8 @@ export default function UserDashboard() {
   const [playing, setPlaying] = useState(false);
   const [focus, setFocus] = useState<(Focus & { key: number }) | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  /** Position from the near-me check, shown on the map as "you are here" (never sent anywhere). */
+  const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
   const framed = useRef(false);
   const [wide, setWide] = useState<boolean | null>(null);
@@ -245,6 +247,7 @@ export default function UserDashboard() {
         focus={focus}
         selectedId={selected}
         onSelect={(d) => setSelected(d?.id ?? null)}
+        here={here}
         padding={{ top: 60, bottom: 120, left: 30, right: 70 }}
       />
       <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-edge bg-panel/90 px-3 py-1.5 text-[13px] text-text shadow-card backdrop-blur">
@@ -417,7 +420,7 @@ export default function UserDashboard() {
             <NearMe
               cells={cells}
               date={cellDate}
-              onHere={(h) => { if (h) { focusOn({ lat: h.lat, lon: h.lon, zoom: 9 }); scrollToMap(); } }}
+              onHere={(h) => { setHere(h); if (h) { focusOn({ lat: h.lat, lon: h.lon, zoom: 9 }); scrollToMap(); } }}
             />
           </section>
           <div className={`${CARD} p-5`}>

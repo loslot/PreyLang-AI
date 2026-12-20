@@ -4,7 +4,7 @@ import { num } from "@/lib/format";
 import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 import type * as GeoJSON from "geojson"; // explicit, so the editor always finds these types
 import { RISK_MAP_COLORS } from "./riskColors";
-import { Box, Globe2, Layers, Maximize, Minus, Plus } from "lucide-react";
+import { Box, Globe2, Layers, LocateFixed, Maximize, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
 import { M } from "@/lib/mapStrings";
@@ -54,6 +54,8 @@ export interface FireMapProps {
   controlsClassName?: string;
   /** Keep the view in the URL hash (#zoom/lat/lon) so it can be shared. */
   hash?: boolean;
+  /** A position the page already has (e.g. from "Is anything near me?"), shown as the "you are here" point. */
+  here?: { lat: number; lon: number } | null;
 }
 
 function hasWebGL(): boolean {
@@ -411,6 +413,7 @@ export default function FireMap({
   interactive = true,
   hash = false,
   controlsClassName = "bottom-10 right-3",
+  here = null,
 }: FireMapProps) {
   const { t, lang, reduceMotion } = usePrefs();
   const box = useRef<HTMLDivElement>(null);
@@ -433,6 +436,13 @@ export default function FireMap({
   const [route, setRoute] = useState<Route | null>(null);
   const pickingRef = useRef(false);
   pickingRef.current = picking;
+  // "You are here": live position from the My location button. Stays in the browser, never sent anywhere.
+  const [me, setMe] = useState<{ lat: number; lon: number; acc: number } | null>(null);
+  const [tracking, setTracking] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  const watchId = useRef<number | null>(null);
+  const flyToMe = useRef(false);
+  const meMarker = useRef<maplibregl.Marker | null>(null);
   const seen = useRef<Set<number> | null>(null);
   const freshIds = useRef<Set<number>>(new Set());
   const byId = useMemo(() => new Map(detections.map((d) => [d.id, d])), [detections]);
@@ -687,6 +697,45 @@ export default function FireMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, ready, lang]);
 
+  // Show the "you are here" point: the live position wins over one the page passed in.
+  const point = me ?? here;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    if (!point) {
+      meMarker.current?.remove();
+      meMarker.current = null;
+      return;
+    }
+    if (!meMarker.current) {
+      const el = document.createElement("div");
+      el.className = "me-marker";
+      el.setAttribute("role", "img");
+      // Teardrop location pin (like Font Awesome's location-pin), its tip on the position.
+      el.innerHTML =
+        '<span class="me-marker-halo"></span>' +
+        '<svg class="me-marker-pin" viewBox="0 0 24 32" aria-hidden="true">' +
+        '<path d="M12 1C5.9 1 1 5.9 1 12c0 7.9 9.6 17.8 10.1 18.3a1.3 1.3 0 0 0 1.8 0C13.4 29.8 23 19.9 23 12 23 5.9 18.1 1 12 1z"/>' +
+        "</svg>";
+      meMarker.current = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([point.lon, point.lat]).addTo(map);
+    } else {
+      meMarker.current.setLngLat([point.lon, point.lat]);
+    }
+    meMarker.current.getElement().setAttribute("aria-label", t(M.youAreHere));
+    meMarker.current.getElement().title = t(M.youAreHere);
+    if (me && flyToMe.current) {
+      flyToMe.current = false;
+      map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 12), duration: reduceMotion ? 0 : 900, padding });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [point?.lat, point?.lon, ready, lang]);
+
+  // Stop following the position when the map goes away.
+  useEffect(() => () => {
+    if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+    meMarker.current?.remove();
+  }, []);
+
   // External focus (search box, "largest fire", province list).
   useEffect(() => {
     const map = mapRef.current;
@@ -770,9 +819,40 @@ export default function FireMap({
 
   const btn = "grid h-11 w-11 place-items-center text-text transition-colors hover:bg-raised focus-visible:outline-2";
 
+  const locate = () => {
+    setGeoMsg(null);
+    if (!("geolocation" in navigator)) {
+      setGeoMsg(t(M.geoNone));
+      return;
+    }
+    flyToMe.current = true;
+    if (me) {
+      // Already following: just bring the point back into view.
+      mapRef.current?.flyTo({ center: [me.lon, me.lat], zoom: Math.max(mapRef.current.getZoom(), 12), duration: reduceMotion ? 0 : 900, padding });
+      flyToMe.current = false;
+    }
+    if (watchId.current !== null) return;
+    setTracking(true);
+    watchId.current = navigator.geolocation.watchPosition(
+      (pos) => setMe({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy }),
+      (err) => {
+        setGeoMsg(err.code === err.PERMISSION_DENIED ? t(M.geoDenied) : t(M.geoNone));
+        if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+        watchId.current = null;
+        setTracking(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
+    );
+  };
+
   return (
     <div className={`isolate overflow-hidden ${className || "relative h-full w-full"}`}>
       <div ref={box} className="h-full w-full" data-base={tilesFailed ? "outline" : mode} />
+      {geoMsg && (
+        <p role="status" className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-xl border border-edge bg-panel/95 px-3 py-2 text-[14px] text-text shadow-(--shadow-card)">
+          {geoMsg}
+        </p>
+      )}
       {tilesFailed && (
         <p role="status" className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-xl border border-edge bg-panel/95 px-3 py-2 text-[14px] text-muted shadow-(--shadow-card)">
           {t(M.tilesFailed)}
@@ -830,6 +910,9 @@ export default function FireMap({
             </button>
             <button type="button" className={`${btn} border-t border-edge`} aria-label={t(M.zoomOut)} title={t(M.zoomOut)} onClick={() => mapRef.current?.zoomOut()}>
               <Minus aria-hidden className="h-4 w-4" />
+            </button>
+            <button type="button" className={`${btn} border-t border-edge ${tracking ? "text-accent" : ""}`} aria-pressed={tracking} aria-label={t(M.myLocation)} title={t(M.myLocation)} onClick={locate}>
+              <LocateFixed aria-hidden className="h-4 w-4" />
             </button>
             <button type="button" className={`${btn} border-t border-edge`} aria-label={t(M.fitCambodia)} title={t(M.fitCambodia)}
               onClick={() => mapRef.current?.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: reduceMotion ? 0 : 900 })}>

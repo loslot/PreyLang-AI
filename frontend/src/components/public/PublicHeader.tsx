@@ -6,14 +6,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { Bot, ChevronDown, ChevronRight, ExternalLink, Info, LayoutDashboard, LogOut, Map as MapIcon, Send, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
-import { fetchMe, fetchPublicOverview, logout as apiLogout, type Me } from "@/lib/api";
+import { fetchMe, logout as apiLogout, type Me } from "@/lib/api";
+import { useTelegramLinks } from "@/lib/social";
 import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
-
-// Used until /public/overview answers (or if it cannot be reached); the backend's TELEGRAM_PUBLIC_URL and
-// TELEGRAM_BOT_USERNAME replace them as soon as it does.
-const FALLBACK_CHANNEL = "https://t.me/preylangAI_alert";
-const FALLBACK_BOT = "https://t.me/preylang_alerts_bot";
 
 const TG = {
   menu: { km: "តេឡេក្រាម", en: "Telegram" },
@@ -30,7 +26,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
   const [user, setUser] = useState<Me | null>(null);
   const [tgOpen, setTgOpen] = useState(false);
   const tgRef = useRef<HTMLDivElement>(null);
-  const [tgLinks, setTgLinks] = useState({ channel: FALLBACK_CHANNEL, bot: FALLBACK_BOT });
+  const tgLinks = useTelegramLinks();
   const mapLink = { href: "/", label: t(P.map), Icon: MapIcon, active: path === "/" };
   const aboutLink = { href: "/about", label: t(P.about), Icon: Info, active: path === "/about" };
   const links: { href: string; label: string; Icon: LucideIcon; active: boolean }[] = [mapLink, aboutLink];
@@ -38,17 +34,6 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
     { href: tgLinks.channel, label: t(TG.channel), sub: t(TG.channelSub), Icon: Send },
     { href: `${tgLinks.bot}?start=website`, label: t(TG.bot), sub: t(TG.botSub), Icon: Bot },
   ];
-
-  useEffect(() => {
-    let active = true;
-    fetchPublicOverview()
-      .then((ov) => active && setTgLinks({
-        channel: ov.telegram_channel_url || FALLBACK_CHANNEL,
-        bot: ov.telegram_bot_url || FALLBACK_BOT,
-      }))
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
 
   // Close the Telegram menu on an outside click or Escape.
   useEffect(() => {
@@ -121,7 +106,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
           <span className="hidden text-[16px] font-semibold tracking-[-0.02em] text-text sm:inline" lang="en">PreyLang-AI</span>
         </Link>
 
-        <nav aria-label="Main" className="hidden h-10 min-w-0 items-center gap-1 rounded-xl border border-edge/80 bg-bg/35 p-1 md:ml-1 md:flex">
+        <nav aria-label="Main" className="hidden h-10 min-w-0 items-center gap-1 md:ml-1 md:flex">
           {[mapLink, "telegram" as const, aboutLink].map((item) => {
             const pill = "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200";
             if (item === "telegram") {
@@ -180,7 +165,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`${pill} ${active ? "bg-raised font-semibold text-accent shadow-sm ring-1 ring-edge/80" : "text-muted hover:bg-raised/70 hover:text-text"}`}
+                className={`${pill} ${active ? "bg-raised font-semibold text-accent" : "text-muted hover:bg-raised/70 hover:text-text"}`}
               >
                 <Icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
                 <span>{label}</span>

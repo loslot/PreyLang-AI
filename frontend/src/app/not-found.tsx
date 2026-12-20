@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Compass, Home, Info, LayoutDashboard, Map, type LucideIcon } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { PublicHeader } from "@/components/public/PublicHeader";
+import { SiteFooter } from "@/components/public/SiteFooter";
 
 // Khmer strings: NEEDS REVIEW BY A NATIVE SPEAKER.
 const T = {
@@ -97,6 +98,7 @@ export default function NotFound() {
           </ul>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
