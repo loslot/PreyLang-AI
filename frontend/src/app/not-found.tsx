@@ -29,7 +29,7 @@ export default function NotFound() {
   const { t } = usePrefs();
   const router = useRouter();
   const tiles: { href: string; Icon: LucideIcon; title: string; sub: string }[] = [
-    { href: "/map", Icon: Map, title: t(T.map), sub: t(T.mapSub) },
+    { href: "/", Icon: Map, title: t(T.map), sub: t(T.mapSub) },
     { href: "/dashboard", Icon: LayoutDashboard, title: t(T.dash), sub: t(T.dashSub) },
     { href: "/about", Icon: Info, title: t(T.about), sub: t(T.aboutSub) },
   ];

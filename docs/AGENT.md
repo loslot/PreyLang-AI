@@ -64,7 +64,7 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
   **Never retrain or overwrite it from the app.** Its library versions are pinned in `models/requirements_model.txt`.
 
 ## Frontend layout (`frontend/src/`)
-- Pages (`app/`): `/` landing, `/map` public live map, `/about`, `/access`, `/login`, `/register`, `/forgot-password`, `/reset-password`,
+- Pages (`app/`): `/` = public live map on top (full screen) + the former landing page below it (`components/public/LandingContent.tsx`); `/map` redirects to `/` (next.config, keeps `?fire=` / `?near=`), `/about`, `/access`, `/login`, `/register`, `/forgot-password`, `/reset-password`,
   `/dashboard` (+`/profile`) for users, `/admin/login`, `/admin/{dashboard,incidents,alerts,areas,teams,users,reports,system,settings}`, `/r/[token]` ranger report.
 - `middleware.ts`: page guard. It calls `/api/v1/auth/me` with `X-Auth-Scope`. There are separate cookies `pl_user_session` / `pl_admin_session`.
 - `lib/api.ts`: typed API client and shared types. `lib/auth.tsx`: session. `lib/prefs.tsx`: language (`km` default / `en`), theme, reduce-motion.

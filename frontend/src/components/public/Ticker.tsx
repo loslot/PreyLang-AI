@@ -53,7 +53,7 @@ export function Ticker({ items }: { items: Detection[] }) {
       aria-label={t(P.tickerLabel)}
       className="ticker group relative flex h-12 items-center overflow-hidden border-y border-edge bg-panel"
     >
-      <Link href="/map" className="label-caps z-10 flex h-full shrink-0 items-center border-r border-edge bg-panel px-4 hover:text-accent">
+      <Link href="/" className="label-caps z-10 flex h-full shrink-0 items-center border-r border-edge bg-panel px-4 hover:text-accent">
         {t(P.tickerLabel)}
       </Link>
       {reduceMotion ? (

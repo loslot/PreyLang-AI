@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // The live map is the home page now; old /map links (and their ?fire= / ?near= query) still work.
+      { source: "/map", destination: "/", permanent: false },
       { source: "/manager", destination: "/admin", permanent: false },
       { source: "/manager/:path*", destination: "/admin/:path*", permanent: false },
     ];

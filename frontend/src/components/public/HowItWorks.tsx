@@ -158,7 +158,7 @@ export function HowItWorks() {
 
         <div className="mt-7 flex flex-wrap items-center gap-3 md:justify-center">
           <Link
-            href="/map"
+            href="/"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-medium text-on-accent transition-[background-color,filter,transform] duration-200 ease-forest hover:brightness-110 active:scale-[0.98]"
           >
             <MapIcon aria-hidden className="h-4 w-4" />

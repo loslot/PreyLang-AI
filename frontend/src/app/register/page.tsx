@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2, Mail, MapPin, UserPlus, UserRound } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, Mail, MapPin, UserRound } from "lucide-react";
 import { useState } from "react";
 import { register } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { AuthFrame } from "@/components/auth/AuthFrame";
-import { AuthCard3D } from "@/components/auth/AuthCard3D";
-import { AuthHeading } from "@/components/auth/AuthHeading";
+import { SpaceAuthLayout } from "@/components/auth/SpaceAuthLayout";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { Req, RequiredLegend } from "@/components/ui/Required";
@@ -67,74 +65,72 @@ export default function RegisterPage() {
     }
   }
 
-  const input =
-    "min-h-12 w-full rounded-xl border border-edge bg-bg px-3 text-text placeholder:text-faint transition focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15";
-  const iconCls = "pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint";
-  const label = "text-sm font-medium text-text";
-  const link = "font-medium text-accent underline-offset-4 hover:underline";
+  const label = "text-[13px] font-medium text-[#cbd5e1]";
   return (
-    <AuthFrame>
-      <AuthCard3D>
-        <AuthHeading icon={UserPlus} title={t(T.title)} subtitle={t(T.lead)} />
-        <SocialAuthButtons />
-        <form onSubmit={submit} className="flex flex-col gap-5">
-          <RequiredLegend />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="name" className={label}>{t(T.name)}<Req /></label>
-            <div className="relative">
-              <UserRound aria-hidden className={iconCls} />
-              <input id="name" required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={`${input} pl-11`} />
-            </div>
+    <SpaceAuthLayout>
+      <div className="space-stagger mb-7">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#38bdf8]">{t({ km: "គណនីថ្មី", en: "New account" })}</p>
+        <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-tight text-white">{t(T.title)}</h1>
+        <p className="mt-2 text-[15px] text-[#94a3b8]">{t(T.lead)}</p>
+      </div>
+      <SocialAuthButtons space />
+      <form onSubmit={submit} className="space-stagger flex flex-col gap-5" aria-busy={busy}>
+        <div className="text-[13px] text-[#94a3b8]"><RequiredLegend /></div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="name" className={label}>{t(T.name)}<Req /></label>
+          <div className="space-field">
+            <UserRound aria-hidden className="space-field-icon" />
+            <input id="name" required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="email" className={label}>{t(T.email)}<Req /></label>
-            <div className="relative">
-              <Mail aria-hidden className={iconCls} />
-              <input id="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@example.com" value={email}
-                onChange={(e) => setEmail(e.target.value)} className={`${input} pl-11`} />
-            </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="email" className={label}>{t(T.email)}<Req /></label>
+          <div className="space-field">
+            <Mail aria-hidden className="space-field-icon" />
+            <input id="email" type="email" inputMode="email" required maxLength={254} autoComplete="email" placeholder="name@example.com" value={email}
+              onChange={(e) => setEmail(e.target.value)} />
           </div>
+        </div>
 
-          <fieldset className="rounded-2xl border border-edge bg-raised/40 p-4">
-            <legend className="flex items-center gap-1.5 px-1.5 text-sm font-medium text-text">
-              <MapPin aria-hidden className="h-4 w-4 text-accent" /> {t(T.where)}
-            </legend>
-            <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-              {(["village", "commune", "district", "province"] as const).map((key, index) => (
-                <label key={key} className="flex flex-col gap-1.5 text-[13px] text-muted">
-                  <span>{t(T[key])}<Req /></span>
+        <fieldset className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <legend className="flex items-center gap-1.5 px-1.5 text-[13px] font-medium text-[#cbd5e1]">
+            <MapPin aria-hidden className="h-4 w-4 text-[#38bdf8]" /> {t(T.where)}
+          </legend>
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+            {(["village", "commune", "district", "province"] as const).map((key, index) => (
+              <label key={key} className="flex flex-col gap-1.5 text-[13px] text-[#94a3b8]">
+                <span>{t(T[key])}<Req /></span>
+                <span className="space-field">
                   <input required maxLength={100} value={location[key]} onChange={(e) => setLocation((old) => ({ ...old, [key]: e.target.value }))}
-                    className={`${input} min-h-11`}
+                    style={{ paddingLeft: 14, minHeight: 46 }}
                     autoComplete={(["address-line2", "address-level3", "address-level2", "address-level1"] as const)[index]} />
-                </label>
-              ))}
-            </div>
-          </fieldset>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
-          <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="new-password" minLength={10} hint={t(T.hint)} icon />
-          <PasswordField id="confirm" label={t(T.confirm)} value={confirm} onChange={setConfirm} autoComplete="new-password" minLength={10} icon
-            error={confirm && confirm !== password ? t(T.mismatch) : null} />
+        <PasswordField id="password" label={t(T.password)} value={password} onChange={setPassword} autoComplete="new-password" minLength={10} hint={t(T.hint)} space />
+        <PasswordField id="confirm" label={t(T.confirm)} value={confirm} onChange={setConfirm} autoComplete="new-password" minLength={10} space
+          error={confirm && confirm !== password ? t(T.mismatch) : null} />
 
-          {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-3 text-sm text-text">
-              <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" /> {error}
-            </p>
-          )}
-
-          <button
-            type="submit" disabled={busy || password.length < 10 || confirm !== password}
-            className="auth3d-key group mt-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl font-semibold text-on-accent focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60"
-          >
-            {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
-            {t(T.submit)}
-            {!busy && <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
-          </button>
-
-          <p className="rounded-xl border border-edge bg-panel px-4 py-3 text-center text-sm text-muted">
-            {t(T.have)} <Link href="/login" className={link}>{t(T.login)}</Link>
+        {error && (
+          <p role="alert" className="space-alert">
+            <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[#f87171]" />
+            <span>{error}</span>
           </p>
-        </form>
-      </AuthCard3D>
-    </AuthFrame>
+        )}
+
+        <button type="submit" disabled={busy || password.length < 10 || confirm !== password} className="space-btn group mt-1">
+          {busy ? <Loader2 aria-hidden className="h-[18px] w-[18px] animate-spin" /> : null}
+          <span>{t(T.submit)}</span>
+          {!busy && <ArrowRight aria-hidden className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-1" />}
+        </button>
+
+        <p className="text-center text-[14px] text-[#94a3b8]">
+          {t(T.have)} <Link href="/login" className="space-link font-medium">{t(T.login)}</Link>
+        </p>
+      </form>
+    </SpaceAuthLayout>
   );
 }

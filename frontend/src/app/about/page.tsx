@@ -185,7 +185,7 @@ export default function AboutPage() {
           <BlurFade delay={0.2}>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
-                href="/map"
+                href="/"
                 className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 font-medium text-on-accent transition hover:brightness-110"
               >
                 {t(T.openMap)} <ArrowRight className="h-4 w-4" aria-hidden />

@@ -2,10 +2,10 @@
 
 import { num } from "@/lib/format";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Flame, Minus, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { Detection } from "@/lib/api";
-import { formatDay, usePrefs } from "@/lib/prefs";
+import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
 import { ageText, cambodiaTime } from "@/lib/time";
 import { RollingNumber } from "@/components/ui/RollingNumber";
@@ -26,19 +26,6 @@ export function placeOf(d: Detection, outside: string): string {
 }
 
 export const CARD = "rounded-card border border-edge bg-panel shadow-card";
-
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
-}
 
 export function LevelChip({ frp }: { frp: number }) {
   const { t } = usePrefs();
@@ -180,7 +167,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
   return (
     <section className={`${CARD} flex min-w-0 flex-col overflow-hidden`} aria-labelledby="recent-activity">
       <div className="pb-5">
-        <CardTitle icon={Flame} title={t(LD.recentActivity)} action={<ViewAll href="/map" />} />
+        <CardTitle icon={Flame} title={t(LD.recentActivity)} action={<ViewAll href="/" />} />
       </div>
 
       {/* Mobile: compact card list */}
@@ -197,7 +184,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
         ) : (
           items.map((d, i) => (
             <li key={d.id} className="min-w-0">
-              <Link href={`/map?fire=${d.id}`} className="flex min-w-0 items-start justify-between gap-3 px-5 py-4 transition-colors active:bg-raised/40">
+              <Link href={`/?fire=${d.id}`} className="flex min-w-0 items-start justify-between gap-3 px-5 py-4 transition-colors active:bg-raised/40">
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-baseline gap-2">
                     <span className="num shrink-0 text-[13px] text-muted">{i + 1}</span>
@@ -247,7 +234,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                   <tr key={d.id} className="border-t border-edge transition-colors hover:bg-raised/40">
                     <td className={`${TD} num text-muted`}>{i + 1}</td>
                     <td className={`${TD} max-w-[260px]`}>
-                      <Link href={`/map?fire=${d.id}`} className="block truncate font-medium text-text hover:text-accent" lang="en">
+                      <Link href={`/?fire=${d.id}`} className="block truncate font-medium text-text hover:text-accent" lang="en">
                         {placeOf(d, t(P.outside))}
                       </Link>
                     </td>
@@ -279,7 +266,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
   const { t, lang } = usePrefs();
   return (
     <section className={`${CARD} flex min-w-0 flex-col overflow-hidden`} aria-label={t(LD.strongest)}>
-      <CardTitle icon={TriangleAlert} title={t(LD.strongest)} action={<ViewAll href="/map" />} />
+      <CardTitle icon={TriangleAlert} title={t(LD.strongest)} action={<ViewAll href="/" />} />
       <ul className="mt-4 min-w-0 flex-1 divide-y divide-edge px-5 pb-3 sm:px-6 md:px-7">
         {stale && (
           <li className="flex items-start gap-3 py-4 text-[14px] text-text">
@@ -291,7 +278,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
           const lv = fireLevel(d.frp);
           return (
             <li key={d.id} className="min-w-0">
-              <Link href={`/map?fire=${d.id}`} className="group flex min-w-0 items-start gap-3.5 py-4 sm:gap-4">
+              <Link href={`/?fire=${d.id}`} className="group flex min-w-0 items-start gap-3.5 py-4 sm:gap-4">
                 <span
                   aria-hidden
                   className="mt-5 grid h-11 w-11 shrink-0 place-items-center rounded-xl"
@@ -314,162 +301,6 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
         })}
         {!items.length && !stale && <li className="py-10 text-center text-[14px] text-muted">{t(LD.noRecent)}</li>}
       </ul>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------- daily chart */
-
-/**
- * One-series area/line chart of real daily detections (public /days endpoint).
- * 2px line, recessive grid, crosshair + tooltip on hover/focus, screen-reader table.
- */
-export function DailyChart({ days, width }: { days: DayPoint[] | null; width: number }) {
-  const { t, lang } = usePrefs();
-  const [hover, setHover] = useState<number | null>(null);
-  const H = 240;
-  const pad = { l: 40, r: 12, t: 12, b: 28 };
-
-  const pts = useMemo(() => (days ?? []).filter((d) => d.detections !== null) as { date: string; detections: number }[], [days]);
-  const known = pts.map((d) => d.detections);
-  const total = known.reduce((a, b) => a + b, 0);
-  const peak = pts.reduce<{ date: string; detections: number } | null>((a, b) => (!a || b.detections > a.detections ? b : a), null);
-
-  if (days === null) return <div className="h-[240px] animate-pulse rounded-xl bg-raised/60" />;
-  if (pts.length < 2) return <p className="grid h-[240px] place-items-center text-[14px] text-muted">{t(P.noData)}</p>;
-
-  // Start at the first day that has data, so an empty history is not drawn as a long blank stretch.
-  const first = days.findIndex((d) => d.detections !== null);
-  const all = days.slice(Math.max(0, first));
-  const w = Math.max(280, width);
-  const max = Math.max(1, ...known);
-  const niceMax = (() => {
-    const p = Math.pow(10, Math.floor(Math.log10(max)));
-    const n = [1, 2, 2.5, 5, 10].find((m) => m * p >= max) ?? 10;
-    return n * p;
-  })();
-  const iw = w - pad.l - pad.r;
-  const ih = H - pad.t - pad.b;
-  const x = (i: number) => pad.l + (all.length === 1 ? 0 : (i / (all.length - 1)) * iw);
-  const y = (v: number) => pad.t + ih - (v / niceMax) * ih;
-
-  // Line breaks at missing days instead of inventing values.
-  let line = "";
-  let area = "";
-  let runStart: number | null = null;
-  all.forEach((d, i) => {
-    if (d.detections === null) {
-      if (runStart !== null) area += `L${x(i - 1)},${pad.t + ih}L${x(runStart)},${pad.t + ih}Z`;
-      runStart = null;
-      return;
-    }
-    const cmd = runStart === null ? "M" : "L";
-    if (runStart === null) runStart = i;
-    line += `${cmd}${x(i).toFixed(1)},${y(d.detections).toFixed(1)}`;
-    area += `${cmd}${x(i).toFixed(1)},${y(d.detections).toFixed(1)}`;
-  });
-  if (runStart !== null) area += `L${x(all.length - 1)},${pad.t + ih}L${x(runStart)},${pad.t + ih}Z`;
-
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax);
-  const xLabelIdx = [0, Math.round((all.length - 1) / 3), Math.round(((all.length - 1) * 2) / 3), all.length - 1];
-
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    const i = Math.round(((px - pad.l) / iw) * (all.length - 1));
-    setHover(Math.max(0, Math.min(all.length - 1, i)));
-  };
-  const h = hover !== null ? all[hover] : null;
-
-  return (
-    <div>
-      <dl className="mb-6 grid grid-cols-3 gap-4">
-        {[
-          [t(LD.total30), total.toLocaleString("en-US")],
-          [t(LD.dailyAvg), Math.round(total / pts.length).toLocaleString("en-US")],
-          [t(LD.peakDay), peak ? `${peak.detections.toLocaleString("en-US")}` : "—"],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-[15px] text-muted">{k}</dt>
-            <dd className="num mt-1 text-[28px] font-semibold tracking-tight text-text">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="relative">
-        <svg
-          width={w}
-          height={H}
-          role="img"
-          aria-label={t(LD.dailyTitle)}
-          className="block max-w-full touch-pan-y text-accent"
-          onPointerMove={onMove}
-          onPointerLeave={() => setHover(null)}
-        >
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--color-edge)" strokeWidth={1} strokeDasharray={v === 0 ? undefined : "3 4"} />
-              <text x={pad.l - 10} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-[var(--color-faint)] text-[13px]">
-                {Math.round(v)}
-              </text>
-            </g>
-          ))}
-          {xLabelIdx.map((i) => (
-            <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} className="fill-[var(--color-faint)] text-[13px]">
-              {formatDay(all[i].date, lang, "tiny")}
-            </text>
-          ))}
-          <path d={area} fill="currentColor" opacity={0.1} />
-          <path d={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          {h && h.detections !== null && hover !== null && (
-            <g>
-              <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke="var(--color-muted)" strokeWidth={1} />
-              <circle cx={x(hover)} cy={y(h.detections)} r={5} fill="currentColor" stroke="var(--color-panel)" strokeWidth={2} />
-            </g>
-          )}
-        </svg>
-        {h && hover !== null && (
-          <div
-            className="pointer-events-none absolute top-2 z-10 rounded-xl border border-edge bg-panel px-3 py-2 text-[13px] shadow-card"
-            style={{ left: Math.min(Math.max(x(hover) - 70, 0), w - 150), width: 150 }}
-          >
-            <p className="text-muted">{formatDay(h.date, lang, "short")}</p>
-            <p className="num font-semibold text-text">
-              {h.detections === null ? t(P.noData) : `${h.detections.toLocaleString("en-US")} ${t(P.detections)}`}
-            </p>
-          </div>
-        )}
-      </div>
-      <table className="sr-only">
-        <caption>{t(LD.chartTable)}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t(LD.date)}</th>
-            <th scope="col">{t(P.detections)}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {all.map((d) => (
-            <tr key={d.date}>
-              <td>{d.date}</td>
-              <td>{d.detections ?? "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function AnalyticsCard({ days }: { days: DayPoint[] | null }) {
-  const { t } = usePrefs();
-  const [ref, width] = useWidth<HTMLDivElement>();
-  return (
-    <section id="analytics" className={`${CARD} scroll-mt-24 p-6 md:p-7`} aria-labelledby="analytics-title">
-      <h2 id="analytics-title" className="text-[24px] font-semibold tracking-tight text-text">{t(LD.analyticsTitle)}</h2>
-      <p className="mb-7 mt-1.5 text-[16px] text-muted">{t(LD.dailyTitle)}</p>
-      <div ref={ref}>
-        <DailyChart days={days} width={width} />
-      </div>
     </section>
   );
 }

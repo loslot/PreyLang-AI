@@ -3,22 +3,69 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight, Info, LayoutDashboard, LogOut, Map as MapIcon, UserRound, X, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bot, ChevronDown, ChevronRight, ExternalLink, Info, LayoutDashboard, LogOut, Map as MapIcon, Send, UserRound, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
-import { fetchMe, logout as apiLogout, type Me } from "@/lib/api";
+import { fetchMe, fetchPublicOverview, logout as apiLogout, type Me } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
+
+// Used until /public/overview answers (or if it cannot be reached); the backend's TELEGRAM_PUBLIC_URL and
+// TELEGRAM_BOT_USERNAME replace them as soon as it does.
+const FALLBACK_CHANNEL = "https://t.me/preylangAI_alert";
+const FALLBACK_BOT = "https://t.me/preylang_alerts_bot";
+
+const TG = {
+  menu: { km: "តេឡេក្រាម", en: "Telegram" },
+  channel: { km: "តាមដានឆានែល Telegram", en: "Follow Telegram channel" },
+  channelSub: { km: "ការជូនដំណឹងភ្លើងជាភាសាខ្មែរ និងអង់គ្លេស", en: "Fire alerts in Khmer and English" },
+  bot: { km: "ជជែកឯកជនជាមួយ Bot", en: "Chat privately with bot" },
+  botSub: { km: "សួរថាមានភ្លើងនៅជិតអ្នកឬទេ", en: "Ask about fires near you" },
+};
 
 export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
   const { lang, setLang, t } = usePrefs();
   const path = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [user, setUser] = useState<Me | null>(null);
-  const links: { href: string; label: string; Icon: LucideIcon; active: boolean }[] = [
-    { href: "/map", label: t(P.map), Icon: MapIcon, active: path === "/map" },
-    { href: "/about", label: t(P.about), Icon: Info, active: path === "/about" },
+  const [tgOpen, setTgOpen] = useState(false);
+  const tgRef = useRef<HTMLDivElement>(null);
+  const [tgLinks, setTgLinks] = useState({ channel: FALLBACK_CHANNEL, bot: FALLBACK_BOT });
+  const mapLink = { href: "/", label: t(P.map), Icon: MapIcon, active: path === "/" };
+  const aboutLink = { href: "/about", label: t(P.about), Icon: Info, active: path === "/about" };
+  const links: { href: string; label: string; Icon: LucideIcon; active: boolean }[] = [mapLink, aboutLink];
+  const telegramItems = [
+    { href: tgLinks.channel, label: t(TG.channel), sub: t(TG.channelSub), Icon: Send },
+    { href: `${tgLinks.bot}?start=website`, label: t(TG.bot), sub: t(TG.botSub), Icon: Bot },
   ];
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicOverview()
+      .then((ov) => active && setTgLinks({
+        channel: ov.telegram_channel_url || FALLBACK_CHANNEL,
+        bot: ov.telegram_bot_url || FALLBACK_BOT,
+      }))
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  // Close the Telegram menu on an outside click or Escape.
+  useEffect(() => {
+    if (!tgOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!tgRef.current?.contains(e.target as Node)) setTgOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTgOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [tgOpen]);
 
   useEffect(() => {
     let active = true;
@@ -48,13 +95,13 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
     await apiLogout().catch(() => undefined);
     setUser(null);
     setDrawerOpen(false);
-    window.location.assign("/map");
+    window.location.assign("/");
   };
 
   return (
     <>
       <header
-        className={`relative z-30 flex h-16 shrink-0 items-center gap-2 px-3 shadow-sm backdrop-blur-xl md:px-10 ${
+        className={`${overlay ? "" : "sticky top-0"} z-40 flex h-16 shrink-0 items-center gap-2 px-3 shadow-sm backdrop-blur-xl md:px-10 ${
           overlay ? "absolute inset-x-0 top-0 border-b border-edge/70 bg-bg/75" : "border-b border-edge/80 bg-panel/90"
         }`}
       >
@@ -75,19 +122,71 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
         </Link>
 
         <nav aria-label="Main" className="hidden h-10 min-w-0 items-center gap-1 rounded-xl border border-edge/80 bg-bg/35 p-1 md:ml-1 md:flex">
-          {links.map(({ href, label, Icon, active }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={`relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200 ${
-                active ? "bg-raised font-semibold text-accent shadow-sm ring-1 ring-edge/80" : "text-muted hover:bg-raised/70 hover:text-text"
-              }`}
-            >
-              <Icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
-              <span>{label}</span>
-            </Link>
-          ))}
+          {[mapLink, "telegram" as const, aboutLink].map((item) => {
+            const pill = "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200";
+            if (item === "telegram") {
+              return (
+                <div key="telegram" ref={tgRef} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={tgOpen}
+                    onClick={() => setTgOpen((o) => !o)}
+                    className={`${pill} ${tgOpen ? "bg-raised text-text" : "text-muted hover:bg-raised/70 hover:text-text"}`}
+                  >
+                    <Send aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                    <span>{t(TG.menu)}</span>
+                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-200 ${tgOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  <AnimatePresence>
+                    {tgOpen && (
+                      <motion.div
+                        role="menu"
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute left-0 top-[calc(100%+8px)] z-50 w-72 rounded-xl border border-edge bg-panel p-1.5 shadow-xl"
+                      >
+                        {telegramItems.map(({ href, label, sub, Icon }) => (
+                          <a
+                            key={label}
+                            role="menuitem"
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => setTgOpen(false)}
+                            className="group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-raised"
+                          >
+                            <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">
+                              <Icon aria-hidden className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[14px] font-medium text-text">{label}</span>
+                              <span className="block text-[12px] text-muted">{sub}</span>
+                            </span>
+                            <ExternalLink aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0 text-faint group-hover:text-muted" />
+                          </a>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            }
+            const { href, label, Icon, active } = item;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`${pill} ${active ? "bg-raised font-semibold text-accent shadow-sm ring-1 ring-edge/80" : "text-muted hover:bg-raised/70 hover:text-text"}`}
+              >
+                <Icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -174,6 +273,26 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
                   </Link>
                 ))}
               </nav>
+
+              <section aria-label={t(TG.menu)} className="mt-7">
+                <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t(TG.menu)}</p>
+                <div className="space-y-2">
+                  {telegramItems.map(({ href, label, Icon }) => (
+                    <a
+                      key={label}
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={closeDrawer}
+                      className="group flex min-h-12 items-center gap-3 rounded-xl border border-transparent px-3.5 text-text transition-colors hover:border-edge hover:bg-raised/70"
+                    >
+                      <Icon aria-hidden className="h-5 w-5 text-accent" strokeWidth={1.9} />
+                      <span className="flex-1 font-medium">{label}</span>
+                      <ExternalLink aria-hidden className="h-4 w-4 text-muted" />
+                    </a>
+                  ))}
+                </div>
+              </section>
 
               <section aria-label={languageLabel} className="mt-7">
                 <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted">{languageLabel}</p>
