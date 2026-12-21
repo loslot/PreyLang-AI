@@ -22,11 +22,16 @@ function when(iso: string | null) {
 
 function Avatar({ u, size = "md" }: { u: UserRow; size?: "md" | "lg" }) {
   const color = AVATAR_COLORS[u.id % AVATAR_COLORS.length];
+  const dims = size === "lg" ? "h-16 w-16 text-2xl" : "h-[34px] w-[34px] text-sm";
+  const [failed, setFailed] = useState<string | null>(null);
+  if (u.photo_url && failed !== u.photo_url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- private, cookie-authenticated image; next/image would proxy it
+      <img src={u.photo_url} alt="" loading="lazy" onError={() => setFailed(u.photo_url)} className={`shrink-0 rounded-full object-cover ${dims}`} />
+    );
+  }
   return (
-    <span
-      aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-semibold ${color} ${size === "lg" ? "h-16 w-16 text-2xl" : "h-[34px] w-[34px] text-sm"}`}
-    >
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold ${color} ${dims}`}>
       {(u.name.trim()[0] ?? "?").toUpperCase()}
     </span>
   );

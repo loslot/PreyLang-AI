@@ -91,3 +91,20 @@ def test_deleting_account_removes_photo():
     assert c.post("/api/v1/auth/delete-account", json={"password": "correct-horse-battery"}).status_code == 204
     with SessionLocal() as db:
         assert db.query(UserPhoto).count() == 0
+
+
+def test_admin_sees_user_photos_but_users_cannot(client):
+    c = _user_client("seen@example.org")
+    c.put("/api/v1/auth/me/photo", files={"file": ("me.png", _image(), "image/png")})
+    rows = {r["email"]: r for r in client.get("/api/v1/admin/users", params={"q": "seen@"}).json()["items"]}
+    url = rows["seen@example.org"]["photo_url"]
+    assert url and url.startswith("/api/v1/admin/users/")
+    r = client.get(url)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    # A normal user cannot read other people's photos through the admin route.
+    assert c.get(url).status_code in (401, 403)
+    assert new_client().get(url).status_code == 401
+    c.delete("/api/v1/auth/me/photo")
+    rows = {r["email"]: r for r in client.get("/api/v1/admin/users", params={"q": "seen@"}).json()["items"]}
+    assert rows["seen@example.org"]["photo_url"] is None
+    assert client.get(url).status_code == 404

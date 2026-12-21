@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
@@ -27,12 +27,13 @@ from app.models import (
     ROLE_USER,
     Team,
     User,
+    UserPhoto,
     UserSession,
     WildfireHotspot,
 )
 from app.routers.incidents import incident_out
 from app.schemas import IncidentOut
-from app.security import end_all_sessions, require_admin, role_label
+from app.security import aware, end_all_sessions, require_admin, role_label
 from app.services.area_service import latest_data_date
 from app.services.audit import log_event
 from app.services.firms_service import protected_area_geometry
@@ -470,6 +471,8 @@ class UserRow(BaseModel):
     created_at: datetime
     last_login_at: Optional[datetime] = None
     followed_areas: int
+    # Admin-only path of the user's profile photo; null = no photo (show initials).
+    photo_url: Optional[str] = None
 
 
 class UserPage(BaseModel):
@@ -501,9 +504,23 @@ def list_users(
     return UserPage(total=total, items=[
         UserRow(id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
                 is_blocked=u.is_blocked, created_at=u.created_at, last_login_at=u.last_login_at,
-                followed_areas=len(u.followed_areas))
+                followed_areas=len(u.followed_areas), photo_url=_admin_photo_url(u))
         for u in rows
     ])
+
+
+def _admin_photo_url(u: User) -> Optional[str]:
+    stamp = aware(u.photo_updated_at)
+    return f"/api/v1/admin/users/{u.id}/photo?v={int(stamp.timestamp() * 1000)}" if stamp else None
+
+
+@router.get("/users/{user_id}/photo")
+def user_photo(user_id: int, db: Session = Depends(get_db)) -> Response:
+    """A user's profile photo, for the admin Users page (admins only, via the router guard)."""
+    photo = db.get(UserPhoto, user_id)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="No profile photo.")
+    return Response(photo.data, media_type="image/jpeg")
 
 
 def _set_blocked(db: Session, actor: User, user_id: int, blocked: bool) -> Dict[str, Any]:

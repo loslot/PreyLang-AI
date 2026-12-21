@@ -662,6 +662,8 @@ export interface UserRow {
   created_at: string;
   last_login_at: string | null;
   followed_areas: number;
+  /** Admin-only path of the user's profile photo; null = show initials. */
+  photo_url: string | null;
 }
 
 export const fetchAdminOverview = (days = 7) => get<AdminOverview>(`/api/v1/admin/overview?days=${days}`);
