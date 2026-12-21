@@ -226,53 +226,57 @@ export function HowItWorks() {
                   </p>
                 </div>
 
-                {/* Content card */}
+                {/* Content card: business-card style, deep green panel with layered curved edges. */}
                 <article
-                  className={`min-w-0 rounded-xl border border-edge bg-panel p-5 transition-colors duration-200 ease-forest group-hover:border-accent/55 sm:p-6 md:p-7 ${
+                  className={`relative flex min-w-0 overflow-hidden rounded-2xl border border-edge bg-panel shadow-lg transition-[border-color,box-shadow] duration-200 ease-forest group-hover:border-accent/55 group-hover:shadow-xl ${
                     leftCard
                       ? "md:col-start-1 md:row-start-1 md:mr-4"
                       : "md:col-start-3 md:row-start-1 md:ml-4"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-edge bg-raised text-accent transition-colors duration-200 group-hover:border-accent/40 group-hover:text-secondary">
-                        <Icon aria-hidden className="h-5 w-5" strokeWidth={1.85} />
+                  {/* Left panel and its curved paper layers */}
+                  <div aria-hidden className="relative w-20 shrink-0 sm:w-28">
+                    <span className="absolute -inset-y-6 left-0 w-[calc(100%+42px)] rounded-r-[50%] bg-raised/40 shadow-[4px_0_10px_rgba(0,0,0,0.08)]" />
+                    <span className="absolute -inset-y-6 left-0 w-[calc(100%+28px)] rounded-r-[50%] bg-raised/70 shadow-[4px_0_10px_rgba(0,0,0,0.08)]" />
+                    <span className="absolute -inset-y-6 left-0 w-[calc(100%+14px)] rounded-r-[50%] bg-raised shadow-[4px_0_10px_rgba(0,0,0,0.10)]" />
+                    <span className="absolute -inset-y-6 left-0 w-full rounded-r-[50%] bg-linear-to-b from-[#17634a] to-[#0d3f2e] shadow-[4px_0_12px_rgba(0,0,0,0.18)]" />
+                    <div className="relative flex h-full flex-col items-center justify-center gap-2 pr-2 text-white">
+                      <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white/80 sm:h-14 sm:w-14">
+                        <Icon className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.85} />
                       </span>
-                      <span className={`truncate text-[11px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.16em]" : ""}`}>
-                        {t(step.kicker)}
-                      </span>
+                      <span className="num text-[15px] font-semibold tracking-[0.12em] sm:text-lg">{step.num}</span>
                     </div>
-                    <span className="num shrink-0 text-[13px] font-medium text-faint md:hidden">
-                      {step.num}
-                    </span>
                   </div>
 
-                  <h3 className="mt-4 text-[20px] font-semibold leading-snug tracking-tight text-text sm:text-[22px]">
-                    {t(step.title)}{" "}
-                    <span className="text-accent">
-                      {t(step.editorialWord)}
+                  <div className="relative min-w-0 flex-1 py-5 pl-12 pr-5 sm:py-6 sm:pl-14 sm:pr-6 md:py-7">
+                    <span className={`block text-[11px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.16em]" : ""}`}>
+                      {t(step.kicker)}
                     </span>
-                  </h3>
 
-                  <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-                    {t(step.body)}
-                  </p>
+                    <h3 className="mt-2 text-[20px] font-semibold leading-snug tracking-tight text-text sm:text-[22px]">
+                      {t(step.title)}{" "}
+                      <span className="text-accent">
+                        {t(step.editorialWord)}
+                      </span>
+                    </h3>
+                    <span aria-hidden className="mt-2 block h-0.5 w-16 rounded-full bg-text/70" />
 
-                  <ul className="mt-5 flex flex-wrap gap-2 border-t border-edge pt-4">
-                    {step.tags.map((tag, idx) => (
-                      <li
-                        key={tag.en}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-bg px-2.5 py-1 text-[12px] font-medium text-muted"
-                      >
-                        <span
-                          aria-hidden
-                          className={`h-1.5 w-1.5 rounded-full ${idx % 2 === 0 ? "bg-accent" : "bg-secondary"}`}
-                        />
-                        {t(tag)}
-                      </li>
-                    ))}
-                  </ul>
+                    <p className="mt-3 text-[15px] leading-relaxed text-muted">
+                      {t(step.body)}
+                    </p>
+
+                    <ul className="mt-4 space-y-1.5">
+                      {step.tags.map((tag, idx) => (
+                        <li key={tag.en} className="flex items-center gap-2.5 text-[13px] font-medium text-text/80">
+                          <span
+                            aria-hidden
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${idx % 2 === 0 ? "bg-accent" : "bg-secondary"}`}
+                          />
+                          {t(tag)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </article>
               </motion.li>
             );

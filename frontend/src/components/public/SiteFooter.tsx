@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Facebook, Send } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
-import { LD, P } from "@/lib/publicStrings";
+import { P } from "@/lib/publicStrings";
 import { FACEBOOK_URL, useTelegramLinks } from "@/lib/social";
 
 const T = {
@@ -13,6 +13,7 @@ const T = {
     km: "ការពារព្រៃឈើកម្ពុជា តាមរយៈបច្ចេកវិទ្យាឆ្លាតវៃ។",
   },
   telegram: { en: "Telegram channel", km: "ឆានែល Telegram" },
+  telegramNav: { en: "Telegram", km: "តេឡេក្រាម" },
   facebook: { en: "Facebook page", km: "ទំព័រ Facebook" },
   footerNav: { en: "Footer", km: "បាតទំព័រ" },
 };
@@ -159,8 +160,8 @@ export function SiteFooter() {
   if (HIDDEN.some((p) => path === p || path.startsWith(`${p}/`))) return null;
 
   const links = [
-    { href: "/", label: t(LD.home) },
     { href: "/map", label: t(P.map) },
+    { href: tg.channel, label: t(T.telegramNav), external: true },
     { href: "/about", label: t(P.about) },
   ];
   const socials = [
@@ -220,15 +221,19 @@ export function SiteFooter() {
         </div>
 
         <nav aria-label={t(T.footerNav)} className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
-          {links.map((l) => (
-            <Link
-              key={l.label}
-              href={l.href}
-              className="inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium underline-offset-4 transition-colors hover:bg-black/10 hover:underline focus-visible:outline-2 focus-visible:outline-current"
-            >
-              {l.label}
-            </Link>
-          ))}
+          {links.map((l) => {
+            const cls =
+              "inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium underline-offset-4 transition-colors hover:bg-black/10 hover:underline focus-visible:outline-2 focus-visible:outline-current";
+            return "external" in l ? (
+              <a key={l.label} href={l.href} target="_blank" rel="noreferrer" className={cls}>
+                {l.label}
+              </a>
+            ) : (
+              <Link key={l.label} href={l.href} className={cls}>
+                {l.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center justify-center gap-2 md:justify-end">
