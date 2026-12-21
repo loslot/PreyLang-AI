@@ -250,7 +250,7 @@ def clean_db(client):  # noqa: ARG001
         tables = WildfireHotspot.metadata.tables
         for name in ("ai_advisories", "field_reports", "alerts", "wildfire_hotspots", "incidents",
                      "weather_observations", "import_runs", "audit_events", "followed_areas",
-                     "password_resets", "teams"):
+                     "password_resets", "teams", "user_photos"):
             db.execute(tables[name].delete())
         users = tables["users"]
         keep = db.execute(users.select().where(users.c.email == ADMIN_EMAIL)).first()

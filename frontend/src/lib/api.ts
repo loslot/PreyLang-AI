@@ -564,7 +564,19 @@ export interface Me {
   district: string | null;
   province: string | null;
   home: "/admin" | "/dashboard";
+  /** Path of the profile photo (changes when the photo changes); null = no photo. */
+  photo_url: string | null;
 }
+
+/** <img> cannot send X-Auth-Scope, so the photo URL names this area's session in ?scope=. */
+export const profilePhotoSrc = (me: Pick<Me, "photo_url"> | null | undefined): string | null =>
+  me?.photo_url ? `${API_BASE}${me.photo_url}&scope=${authScope()}` : null;
+export const uploadProfilePhoto = (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return send<Me>("PUT", "/api/v1/auth/me/photo", form);
+};
+export const deleteProfilePhoto = () => send<Me>("DELETE", "/api/v1/auth/me/photo");
 
 export const fetchMe = () => get<Me>("/api/v1/auth/me");
 export const login = (email: string, password: string) => send<Me>("POST", "/api/v1/auth/login", { email, password });

@@ -28,6 +28,7 @@ import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { LangSwitch, ThemeSwitch } from "@/components/ui/TopBar";
 import { AdminNotificationBell } from "@/components/ui/NotificationBell";
+import { Avatar } from "@/components/ui/Avatar";
 import { ToastProvider } from "./ui";
 
 interface NavItem {
@@ -131,9 +132,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
         <div className="flex items-center gap-3 border-t border-edge p-4 md:flex-col lg:flex-row">
           {me && (
             <>
-              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent font-semibold text-on-accent">
-                {(me.name.trim()[0] ?? "A").toUpperCase()}
-              </span>
+              <Avatar me={me} className="h-9 w-9" />
               <div className="hidden min-w-0 flex-1 lg:block">
                 <p className="truncate text-sm font-semibold text-text">{me.name}</p>
                 <p className="truncate text-[14px] text-muted">{me.email}</p>

@@ -53,6 +53,19 @@ def clean_photo(raw: bytes) -> bytes:
         raise PhotoError("File is not a valid image.") from exc
 
 
+AVATAR_SIDE = 512
+
+
+def clean_avatar(raw: bytes) -> bytes:
+    """Profile photo: centre-cropped square JPEG, no metadata. Raises PhotoError if not a valid image."""
+    jpeg = clean_photo(raw)  # checks size, format and decompression bombs; strips EXIF/GPS
+    with Image.open(io.BytesIO(jpeg)) as img:
+        square = ImageOps.fit(img.convert("RGB"), (AVATAR_SIDE, AVATAR_SIDE), method=Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        square.save(out, format="JPEG", quality=85, optimize=True)
+        return out.getvalue()
+
+
 def save_photo(clean_jpeg: bytes) -> str:
     name = f"{secrets.token_hex(12)}.jpg"
     (upload_dir() / name).write_bytes(clean_jpeg)

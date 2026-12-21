@@ -8,6 +8,7 @@ import { usePrefs } from "@/lib/prefs";
 import { U } from "@/lib/userStrings";
 import { A } from "@/lib/adminStrings";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
+import { Avatar } from "@/components/ui/Avatar";
 
 const NAV = [
   { href: "/dashboard", label: U.myAreas, Icon: Home },
@@ -39,7 +40,12 @@ export function UserShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {me && <span className="hidden max-w-[12rem] truncate text-sm text-muted lg:inline">{me.name}</span>}
+          {me && (
+            <Link href="/dashboard/profile" title={me.name} className="flex items-center gap-2 rounded-full">
+              <Avatar me={me} className="h-8 w-8 text-[13px]" />
+              <span className="hidden max-w-[12rem] truncate text-sm text-muted lg:inline">{me.name}</span>
+            </Link>
+          )}
           <ThemeSwitch />
           <LangSwitch />
           <button type="button" onClick={logout} title={t(A.logout)} className="surface hidden min-h-10 items-center gap-2 rounded-md px-3 text-sm text-muted md:inline-flex">

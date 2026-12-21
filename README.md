@@ -47,7 +47,7 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
   - Create your admin (the admin username is their email; asks for email + password, nothing is stored in Git):
     `cd backend && source .venv/bin/activate && python -m scripts.create_admin`
   - Users register themselves at `/register` (always role USER) and land on `/dashboard`.
-  - Registration collects village, commune, district, and province. Users and admins can edit their own name, email, password, and location in account settings; changing email requires the current password.
+  - Registration collects village, commune, district, and province. Users and admins can edit their own name, email, password, and location in account settings; changing email requires the current password. Both can add, change, or remove a profile photo there (JPEG, PNG or WebP up to 8 MB; stored in the database as a 512×512 JPEG with all metadata, including GPS, removed).
   - User sign-in and registration also support Google and Facebook when the corresponding client ID and secret are set in `backend/.env`. Configure each provider's callback as `http://localhost:3000/api/v1/auth/oauth/google/callback` or `/api/v1/auth/oauth/facebook/callback` (replace the origin in production).
   - User password recovery is at `/forgot-password`. Configure SMTP settings in `backend/.env` for reset emails to be delivered; the reset endpoint gives the same response whether or not the email matches an account.
   - Admins can permanently delete user accounts from **Admin → Users**. Other admin accounts and the current admin account cannot be deleted there.

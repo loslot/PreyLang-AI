@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -259,10 +259,25 @@ class User(Base):
     # Previous visit, for "new since your last visit" on the user dashboard.
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    # Set while the account has a profile photo (the bytes are in user_photos); also busts the browser cache.
+    photo_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     followed_areas: Mapped[List["FollowedArea"]] = relationship(
         "FollowedArea", cascade="all, delete-orphan", order_by="FollowedArea.area_name"
     )
+    # Loaded only when used, so ordinary user queries never carry the image bytes.
+    photo: Mapped[Optional["UserPhoto"]] = relationship("UserPhoto", cascade="all, delete-orphan", uselist=False)
+
+
+class UserPhoto(Base):
+    """Profile photo: a metadata-free square JPEG. Kept in the database because the API host's disk
+    is not persistent (files would vanish on each deploy)."""
+
+    __tablename__ = "user_photos"
+
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
 class UserSession(Base):

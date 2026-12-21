@@ -1,9 +1,10 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, KeyRound, Languages, Loader2, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { Camera, CheckCircle2, CircleAlert, KeyRound, Languages, Loader2, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { changePassword, deleteAccount, updateProfile } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { changePassword, deleteAccount, deleteProfilePhoto, updateProfile, uploadProfilePhoto } from "@/lib/api";
+import { Avatar } from "@/components/ui/Avatar";
 import { useAuth } from "@/lib/auth";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { PasswordField } from "@/components/auth/PasswordField";
@@ -13,6 +14,14 @@ import { CARD } from "@/components/public/LandingParts";
 
 const T = {
   title: { km: "ការកំណត់គណនី", en: "Account settings" },
+  addPhoto: { km: "បញ្ចូលរូបថត", en: "Add photo" },
+  changePhoto: { km: "ប្តូររូបថត", en: "Change photo" },
+  removePhoto: { km: "លុបរូបថត", en: "Remove photo" },
+  photoHint: { km: "JPEG, PNG ឬ WebP មិនលើស ៨ MB", en: "JPEG, PNG or WebP, up to 8 MB" },
+  photoSaved: { km: "បានរក្សាទុករូបថត", en: "Photo saved" },
+  photoRemoved: { km: "បានលុបរូបថត", en: "Photo removed" },
+  photoTooBig: { km: "រូបថតធំជាង ៨ MB", en: "The photo is larger than 8 MB" },
+  photoConfirm: { km: "លុបរូបថតប្រវត្តិរូបរបស់អ្នក?", en: "Remove your profile photo?" },
   profile: { km: "ព័ត៌មានផ្ទាល់ខ្លួន", en: "Profile" },
   locationTitle: { km: "ទីតាំងរបស់អ្នក", en: "Your location" },
   confirmPw: { km: "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី", en: "Confirm new password" },
@@ -61,6 +70,8 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
   const [delPw, setDelPw] = useState("");
   const [delMsg, setDelMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [photoMsg, setPhotoMsg] = useState<Msg>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (me) {
@@ -103,7 +114,6 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
       </div>
     </div>
   );
-  const initials = (me?.name || me?.email || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const emailChanging = email.trim().toLowerCase() !== me?.email;
 
   return (
@@ -111,20 +121,73 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
       <h1 className="text-2xl font-semibold tracking-tight text-text md:text-[28px]">{t(T.title)}</h1>
 
       {/* Who is signed in */}
-      <div className={`${CARD} mt-5 flex items-center gap-4 p-5`}>
-        <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-lg font-semibold text-on-accent">
-          {initials}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold text-text">{me?.name ?? "…"}</p>
-          <p className="truncate font-mono text-sm text-muted">{me?.email}</p>
+      <div className={`${CARD} mt-5 flex flex-col gap-4 p-5`}>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => photoInput.current?.click()}
+            disabled={busy === "photo"}
+            title={t(me?.photo_url ? T.changePhoto : T.addPhoto)}
+            className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <Avatar me={me} className="h-20 w-20 text-2xl" />
+            <span aria-hidden className="absolute -bottom-0.5 -right-0.5 grid h-8 w-8 place-items-center rounded-full border-2 border-panel bg-text text-panel transition-transform group-hover:scale-105">
+              {busy === "photo" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            </span>
+            <span className="sr-only">{t(me?.photo_url ? T.changePhoto : T.addPhoto)}</span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base font-semibold text-text">{me?.name ?? "…"}</p>
+            <p className="truncate font-mono text-sm text-muted">{me?.email}</p>
+          </div>
+          {me?.role_label && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[14px] font-medium text-text">
+              <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-accent" />
+              {me.role_label}
+            </span>
+          )}
         </div>
-        {me?.role_label && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[14px] font-medium text-text">
-            <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-accent" />
-            {me.role_label}
-          </span>
-        )}
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ""; // choosing the same file again still fires
+            if (!file) return;
+            if (file.size > 8 * 1024 * 1024) return setPhotoMsg({ ok: false, text: t(T.photoTooBig) });
+            run("photo", async () => {
+              await uploadProfilePhoto(file);
+              await refresh();
+              setPhotoMsg({ ok: true, text: t(T.photoSaved) });
+            }, setPhotoMsg);
+          }}
+        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-4">
+          <button type="button" onClick={() => photoInput.current?.click()} disabled={busy === "photo"} className={`${btn} surface border border-edge text-text`}>
+            <Camera aria-hidden className="h-4 w-4" /> {t(me?.photo_url ? T.changePhoto : T.addPhoto)}
+          </button>
+          {me?.photo_url && (
+            <button
+              type="button"
+              disabled={busy === "photo"}
+              onClick={() => {
+                if (!window.confirm(t(T.photoConfirm))) return;
+                run("photo", async () => {
+                  await deleteProfilePhoto();
+                  await refresh();
+                  setPhotoMsg({ ok: true, text: t(T.photoRemoved) });
+                }, setPhotoMsg);
+              }}
+              className={`${btn} text-danger hover:bg-danger-soft`}
+            >
+              <Trash2 aria-hidden className="h-4 w-4" /> {t(T.removePhoto)}
+            </button>
+          )}
+          <span className="text-[14px] text-muted">{t(T.photoHint)}</span>
+          <div className="basis-full empty:hidden">{msg(photoMsg)}</div>
+        </div>
       </div>
 
       {/* Profile */}

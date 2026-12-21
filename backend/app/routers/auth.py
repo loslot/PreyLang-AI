@@ -10,14 +10,14 @@ from email.message import EmailMessage
 from datetime import timedelta
 from typing import Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import ROLE_MANAGER, ROLE_USER, PasswordReset, User
+from app.models import ROLE_MANAGER, ROLE_USER, PasswordReset, User, UserPhoto
 from app.services import geography_service
 from app.security import (
     LIMIT_AUTH,
@@ -41,6 +41,7 @@ from app.security import (
     verify_password,
 )
 from app.services.audit import log_event
+from app.services.report_service import PhotoError, clean_avatar
 
 router = APIRouter(prefix="/api/v1/auth", tags=["accounts"])
 
@@ -220,10 +221,17 @@ class MeOut(BaseModel):
     district: Optional[str] = None
     province: Optional[str] = None
     home: str
+    # Same-origin path of the profile photo (changes when the photo changes); null = no photo.
+    photo_url: Optional[str] = None
+
+
+def _photo_url(u: User) -> Optional[str]:
+    stamp = aware(u.photo_updated_at)
+    return f"/api/v1/auth/me/photo?v={int(stamp.timestamp() * 1000)}" if stamp else None
 
 
 def me_out(u: User) -> MeOut:
-    return MeOut(id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
+    return MeOut(photo_url=_photo_url(u), id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
                  language=u.language, onboarded=u.onboarded,
                  village=u.village, commune=u.commune, district=u.district, province=u.province,
                  home="/admin" if u.role == ROLE_MANAGER else "/dashboard")
@@ -340,6 +348,49 @@ def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session =
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="This email cannot be used.")
+    return me_out(user)
+
+
+# --------------------------------------------------------------------------- profile photo
+
+LIMIT_PHOTO = "20/minute"
+
+
+@router.get("/me/photo")
+def my_photo(user: User = Depends(current_user)) -> Response:
+    """The signed-in account's own photo. Images are opened as <img>, so the scope comes from ?scope=."""
+    if user.photo is None:
+        raise HTTPException(status_code=404, detail="No profile photo.")
+    return Response(user.photo.data, media_type="image/jpeg")
+
+
+@router.put("/me/photo", response_model=MeOut)
+@limiter.limit(LIMIT_PHOTO)
+async def upload_my_photo(request: Request, file: UploadFile = File(...), user: User = Depends(current_user),
+                          db: Session = Depends(get_db)) -> MeOut:
+    """Add or replace the profile photo: JPEG, PNG or WebP, stored as a 512x512 JPEG without metadata."""
+    limit = get_settings().max_photo_mb * 1024 * 1024
+    raw = await file.read(limit + 1)
+    try:
+        jpeg = clean_avatar(raw)  # rejects files over the limit, non-images and decompression bombs
+    except PhotoError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    now = utcnow()
+    if user.photo is None:
+        user.photo = UserPhoto(data=jpeg, updated_at=now)
+    else:
+        user.photo.data, user.photo.updated_at = jpeg, now
+    user.photo_updated_at = now
+    db.commit()
+    return me_out(user)
+
+
+@router.delete("/me/photo", response_model=MeOut)
+@limiter.limit(LIMIT_PHOTO)
+def delete_my_photo(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeOut:
+    user.photo = None
+    user.photo_updated_at = None
+    db.commit()
     return me_out(user)
 
 
