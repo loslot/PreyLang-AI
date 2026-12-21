@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /** sessionStorage key: the splash plays once per browser session. Also read by the inline script in app/layout.tsx. */
@@ -20,7 +21,12 @@ const WORD = "PreyLang";
  * layout sets html[data-splash-seen] before paint when it already played, and CSS hides it.
  * Click or any key skips straight to the flight.
  */
+/** The Telegram Mini App has its own welcome screen with the mascot. */
 export function Splash() {
+  return usePathname().startsWith("/mini") ? null : <SplashIntro />;
+}
+
+function SplashIntro() {
   const [done, setDone] = useState(false);
   const lockup = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLImageElement>(null);

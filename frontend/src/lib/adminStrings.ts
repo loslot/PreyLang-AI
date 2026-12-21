@@ -61,6 +61,7 @@ export const A = {
   teamSection: { km: "ក្រុមទទួលបន្ទុក", en: "Team assignment" },
   alertSection: { km: "ការប្រកាស", en: "Alert" },
   reportSection: { km: "របាយការណ៍ពីទីវាល", en: "Field report" },
+  miniApp: { km: "កម្មវិធី Telegram", en: "Telegram App" },
   manageTeams: { km: "គ្រប់គ្រងក្រុម", en: "Manage teams" },
   openAlerts: { km: "បើកក្នុងទំព័រការប្រកាស", en: "Open in Alerts" },
   discardDraft: { km: "បោះបង់សេចក្តីព្រាង", en: "Discard draft" },
@@ -184,6 +185,12 @@ export function statusLabel(s: string): BiLabel {
 
 /** Plain wording for activity events. */
 export const ACTIVITY_LABELS: Record<string, BiLabel> = {
+  mini_observation_review: { km: "បានពិនិត្យការសង្កេតពី Mini App", en: "Mini App observation reviewed" },
+  mini_observation_delete: { km: "បានលុបការសង្កេតពី Mini App", en: "Mini App observation deleted" },
+  mini_lesson_save: { km: "បានរក្សាទុកមេរៀន", en: "Lesson saved" },
+  mini_lesson_delete: { km: "បានលុបមេរៀន", en: "Lesson deleted" },
+  mini_question_save: { km: "បានរក្សាទុកសំណួរ", en: "Quiz question saved" },
+  mini_question_delete: { km: "បានលុបសំណួរ", en: "Quiz question deleted" },
   import_ok: { km: "បាននាំចូលទិន្នន័យ NASA", en: "NASA data imported" },
   import_error: { km: "ការនាំចូលបរាជ័យ", en: "Import failed" },
   import_running: { km: "កំពុងនាំចូល", en: "Import running" },

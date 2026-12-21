@@ -1,3 +1,5 @@
+import type { Lesson, Observation, ObservationStatus } from "@/lib/mini/api";
+
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 /** The model score means: chance that NASA detects fire in the same 0.25° cell tomorrow. */
@@ -896,3 +898,54 @@ export const fetchDetections = (f: { hours?: number; from?: string; to?: string;
 
 export const fetchWind = (date?: string | null) =>
   get<{ date: string | null; cells: WindCell[]; source: string }>(`/api/v1/public/wind${date ? `?date=${date}` : ""}`);
+
+// --------------------------------------------------------------------------- Telegram Mini App admin
+
+export interface MiniStats {
+  users: number;
+  active_7d: number;
+  lessons_completed: number;
+  quizzes_taken: number;
+  quiz_average: number | null;
+  observations: number;
+  to_review: number;
+  notifications_on: number;
+}
+export interface MiniLessonForm {
+  slug: string;
+  category: "detection" | "education" | "reporting";
+  icon: string;
+  title_en: string;
+  title_km: string;
+  content_en: string;
+  content_km: string;
+  sort: number;
+  published: boolean;
+}
+export interface MiniQuestionForm {
+  question_en: string;
+  question_km: string;
+  options_en: string[];
+  options_km: string[];
+  correct_index: number;
+  explanation_en: string;
+  explanation_km: string;
+  sort: number;
+  published: boolean;
+}
+export type MiniQuestionRow = MiniQuestionForm & { id: number };
+
+const MINI = "/api/v1/admin/mini";
+export const miniAdmin = {
+  stats: () => get<MiniStats>(`${MINI}/stats`),
+  observations: () => get<Observation[]>(`${MINI}/observations`),
+  review: (id: number, status: ObservationStatus, admin_note: string) => send<Observation>("PUT", `${MINI}/observations/${id}`, { status, admin_note }),
+  removeObservation: (id: number) => send<void>("DELETE", `${MINI}/observations/${id}`),
+  photoUrl: (id: number) => `${MINI}/observations/${id}/photo`,
+  lessons: () => get<Lesson[]>(`${MINI}/lessons`),
+  saveLesson: (id: number | null, f: MiniLessonForm) => send<Lesson>(id === null ? "POST" : "PUT", `${MINI}/lessons${id === null ? "" : `/${id}`}`, f),
+  removeLesson: (id: number) => send<void>("DELETE", `${MINI}/lessons/${id}`),
+  questions: () => get<MiniQuestionRow[]>(`${MINI}/questions`),
+  saveQuestion: (id: number | null, f: MiniQuestionForm) => send<MiniQuestionRow>(id === null ? "POST" : "PUT", `${MINI}/questions${id === null ? "" : `/${id}`}`, f),
+  removeQuestion: (id: number) => send<void>("DELETE", `${MINI}/questions/${id}`),
+};

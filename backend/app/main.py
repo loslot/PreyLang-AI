@@ -11,7 +11,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
 from app.database import check_db_health, init_db
-from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, oauth, predict, public, ranger, telegram
+from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me, mini, oauth, predict, public, ranger, telegram
 from app.schemas import HealthResponse
 from app.models import ROLE_MANAGER, User
 from app.database import SessionLocal
@@ -25,6 +25,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    from app.services.mini_content import seed_mini_content
+
+    with SessionLocal() as db:
+        seed_mini_content(db)
     tasks = []
     s = get_settings()
     if s.live_import_enabled:
@@ -62,7 +66,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token", "X-Auth-Scope"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "X-Auth-Scope", "Authorization"],
 )
 
 app.include_router(hotspots.router)
@@ -77,6 +81,8 @@ app.include_router(me.router)
 app.include_router(public.router)
 app.include_router(ranger.router)
 app.include_router(telegram.router)
+app.include_router(mini.router)
+app.include_router(mini.admin_router)
 
 
 def _admin_exists() -> bool:

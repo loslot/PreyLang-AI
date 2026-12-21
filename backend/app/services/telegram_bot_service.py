@@ -207,6 +207,10 @@ def _msg_start(lang: str) -> Tuple[str, Dict[str, Any]]:
             {"text": "English", "callback_data": "lang:en"},
         ]]
     }
+    mini_url = get_settings().mini_app_url
+    if mini_url:
+        label = "🚀 បើកកម្មវិធី PreyLang AI" if lang == "km" else "🚀 Open PreyLang AI App"
+        markup["inline_keyboard"].insert(0, [{"text": label, "web_app": {"url": mini_url}}])
     return text, markup
 
 

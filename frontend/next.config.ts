@@ -23,12 +23,14 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Nobody may put this site in a frame, except Telegram Web, which shows the Mini App (/mini) in one.
+      { source: "/((?!mini$|mini/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/mini", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org" }] },
       {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
         ],
       },

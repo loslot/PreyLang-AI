@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { PrefsProvider } from "@/lib/prefs";
+import { SiteAssistant } from "@/components/mini/SiteAssistant";
 import { Splash } from "@/components/ui/Splash";
 import "./globals.css";
 
@@ -74,7 +75,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body suppressHydrationWarning className="min-h-dvh antialiased">
         <Splash />
-        <PrefsProvider>{children}</PrefsProvider>
+        <PrefsProvider>
+          {children}
+          <SiteAssistant />
+        </PrefsProvider>
       </body>
     </html>
   );

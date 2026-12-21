@@ -13,6 +13,10 @@ class Base(DeclarativeBase):
 def _build_engine():
     settings = get_settings()
     url = settings.database_url
+    # Hosting sites (Render, Neon, Supabase ...) give postgres:// or postgresql://; this project uses psycopg 3.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url[len(prefix):]
     connect_args = {}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}

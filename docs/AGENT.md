@@ -149,3 +149,9 @@ cd frontend && npx next dev -p 3100        # run in the background; stop it afte
 
 ## Git
 - Repo: github.com/loslot/PreyLang-AI. Main branch: `main`. This user works on `Dev_Vandeth`. Other branches: `Los`, `Dev_Raksa`, `piseth`.
+
+## Telegram Mini App (`/mini`)
+- Frontend: `frontend/src/components/mini/` (screens), `frontend/src/lib/mini/` (API client, Telegram SDK, all text), styles in `app/mini/mini.css`.
+- Backend: `routers/mini.py`, `services/mini_auth.py` (initData check), `services/mini_chat_service.py` (chatbot), `services/mini_content.py` (first lessons and quiz). Tables `mini_*`, migration 0011.
+- Identity is Telegram's signed initData on every request (`Authorization: tma ...`). No cookies, no CSRF token.
+- Observations are private and can never become "confirmed". Admin: `/admin/mini-app`. Guide: `docs/MINI_APP.md`.
