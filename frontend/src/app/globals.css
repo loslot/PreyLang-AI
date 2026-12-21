@@ -1165,6 +1165,14 @@ html[data-theme="light"] .tech-stack {
 .tech-stack .ts-heading {
   letter-spacing: -0.02em;
 }
+.tech-stack { --ts-track: rgb(255 255 255 / 0.08); }
+html[data-theme="light"] .tech-stack { --ts-track: #e4ece7; }
+/* Usage bars grow in once; skipped when the user asks for less motion. */
+@keyframes ts-bar-grow { from { transform: scaleX(0); } }
+.tech-stack .ts-bar { transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .tech-stack .ts-bar { animation: ts-bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
 /* Khmer never takes letter-spacing (see body rules above). */
 :lang(km) .tech-stack .ts-heading {
   letter-spacing: 0;

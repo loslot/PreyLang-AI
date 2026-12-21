@@ -1,6 +1,6 @@
 "use client";
 
-import { BrainCircuit, PanelsTopLeft, Satellite, Server, type LucideIcon } from "lucide-react";
+import Image from "next/image";
 import {
   siDocker,
   siFastapi,
@@ -27,60 +27,62 @@ import { BlurFade } from "@/components/ui/motion/BlurFade";
 
 /** A tool's mark: an official Simple Icons logo, or a lettered badge where no official icon exists. */
 type Logo = { icon: SimpleIcon } | { letter: string; bg: string; fg: string };
-type Tool = { name: string; logo: Logo };
+/** `use`: share (%) of the layer's source files that reference the tool — see USAGE_NOTE. */
+type Tool = { name: string; logo: Logo; use: number };
 type Tone = "mint" | "blue" | "lavender" | "peach";
 
 const badge = (letter: string, bg: string, fg = "#ffffff"): Logo => ({ letter, bg, fg });
 
-const GROUPS: { icon: LucideIcon; tone: Tone; title: BiLabel; tools: Tool[] }[] = [
+/** `art`: transparent illustration in /public/about/stack (background removed from the source art). */
+const GROUPS: { art: string; tone: Tone; title: BiLabel; tools: Tool[] }[] = [
   {
-    icon: PanelsTopLeft,
+    art: "/about/stack/frontend.png",
     tone: "mint",
     title: { en: "Frontend", km: "Frontend" },
     tools: [
-      { name: "Next.js 15", logo: { icon: siNextdotjs } },
-      { name: "React 19", logo: { icon: siReact } },
-      { name: "TypeScript", logo: { icon: siTypescript } },
-      { name: "Tailwind CSS 4", logo: { icon: siTailwindcss } },
-      { name: "MapLibre GL", logo: { icon: siMaplibre } },
-      { name: "Motion", logo: badge("M", "#111111", "#fff42b") },
+      { name: "Next.js 15", logo: { icon: siNextdotjs }, use: 28 },
+      { name: "React 19", logo: { icon: siReact }, use: 80 },
+      { name: "TypeScript", logo: { icon: siTypescript }, use: 100 },
+      { name: "Tailwind CSS 4", logo: { icon: siTailwindcss }, use: 71 },
+      { name: "MapLibre GL", logo: { icon: siMaplibre }, use: 5 },
+      { name: "Motion", logo: badge("M", "#111111", "#fff42b"), use: 19 },
     ],
   },
   {
-    icon: Server,
+    art: "/about/stack/backend.png",
     tone: "blue",
     title: { en: "Backend", km: "Backend" },
     tools: [
-      { name: "Python", logo: { icon: siPython } },
-      { name: "FastAPI", logo: { icon: siFastapi } },
-      { name: "Pydantic", logo: { icon: siPydantic } },
-      { name: "SQLAlchemy", logo: { icon: siSqlalchemy } },
-      { name: "Alembic", logo: badge("A", "#6b4f2a") },
-      { name: "PostgreSQL 16", logo: { icon: siPostgresql } },
+      { name: "Python", logo: { icon: siPython }, use: 100 },
+      { name: "FastAPI", logo: { icon: siFastapi }, use: 26 },
+      { name: "Pydantic", logo: { icon: siPydantic }, use: 12 },
+      { name: "SQLAlchemy", logo: { icon: siSqlalchemy }, use: 51 },
+      { name: "Alembic", logo: badge("A", "#6b4f2a"), use: 18 },
+      { name: "PostgreSQL 16", logo: { icon: siPostgresql }, use: 11 },
     ],
   },
   {
-    icon: BrainCircuit,
+    art: "/about/stack/ai-data.png",
     tone: "lavender",
     title: { en: "AI & data", km: "AI និងទិន្នន័យ" },
     tools: [
-      { name: "XGBoost", logo: badge("X", "#1a6fb0") },
-      { name: "scikit-learn", logo: { icon: siScikitlearn } },
-      { name: "pandas", logo: { icon: siPandas } },
-      { name: "NumPy", logo: { icon: siNumpy } },
-      { name: "Shapely", logo: badge("S", "#2f7d4a") },
-      { name: "Google Gemini", logo: { icon: siGooglegemini } },
+      { name: "XGBoost", logo: badge("X", "#1a6fb0"), use: 3 },
+      { name: "scikit-learn", logo: { icon: siScikitlearn }, use: 3 },
+      { name: "pandas", logo: { icon: siPandas }, use: 5 },
+      { name: "NumPy", logo: { icon: siNumpy }, use: 3 },
+      { name: "Shapely", logo: badge("S", "#2f7d4a"), use: 9 },
+      { name: "Google Gemini", logo: { icon: siGooglegemini }, use: 23 },
     ],
   },
   {
-    icon: Satellite,
+    art: "/about/stack/data-delivery.png",
     tone: "peach",
     title: { en: "Data & delivery", km: "ទិន្នន័យ និងការផ្សព្វផ្សាយ" },
     tools: [
-      { name: "NASA FIRMS", logo: { icon: siNasa } },
-      { name: "Open-Meteo", logo: badge("O", "#e8710a") },
-      { name: "Telegram Bot API", logo: { icon: siTelegram } },
-      { name: "Docker", logo: { icon: siDocker } },
+      { name: "NASA FIRMS", logo: { icon: siNasa }, use: 45 },
+      { name: "Open-Meteo", logo: badge("O", "#e8710a"), use: 20 },
+      { name: "Telegram Bot API", logo: { icon: siTelegram }, use: 34 },
+      { name: "Docker", logo: { icon: siDocker }, use: 100 },
     ],
   },
 ];
@@ -93,9 +95,27 @@ const TONE: Record<Tone, string> = {
   peach: "bg-(--ts-peach) text-(--ts-peach-fg)",
 };
 
+// Usage bars: the top tool in each card gets the strong tone, the rest a lighter one.
+const BAR_TOP: Record<Tone, string> = {
+  mint: "bg-(--ts-mint-fg)",
+  blue: "bg-(--ts-blue-fg)",
+  lavender: "bg-(--ts-lavender-fg)",
+  peach: "bg-(--ts-peach-fg)",
+};
+const BAR: Record<Tone, string> = {
+  mint: "bg-(--ts-mint-fg)/60",
+  blue: "bg-(--ts-blue-fg)/60",
+  lavender: "bg-(--ts-lavender-fg)/60",
+  peach: "bg-(--ts-peach-fg)/60",
+};
+
 const T = {
   title: { km: "បច្ចេកវិទ្យាដែលប្រើ", en: "Tech stack" },
   tools: { km: "ឧបករណ៍", en: "tools" },
+  note: {
+    en: "% = share of source files in that layer that use the tool (119 frontend TS/TSX files, 65 backend Python files). Docker: share of services containerized.",
+    km: "% = ភាគរយនៃឯកសារកូដក្នុងផ្នែកនោះដែលប្រើឧបករណ៍ (Frontend ១១៩ ឯកសារ, Backend ៦៥ ឯកសារ)។ Docker៖ ភាគរយនៃសេវាកម្មដែលដំណើរការក្នុង container។",
+  },
 };
 
 function ToolLogo({ logo }: { logo: Logo }) {
@@ -140,12 +160,12 @@ export function TechStack({ index = "02" }: { index?: string }) {
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        {GROUPS.map(({ icon: Icon, tone, title, tools }, i) => (
+        {GROUPS.map(({ art, tone, title, tools }, i) => (
           <BlurFade key={title.en} delay={i * 0.05} className="h-full">
             <article className="ts-card h-full rounded-[20px] border border-(--ts-border) bg-(--ts-card) p-6 motion-safe:transition motion-safe:duration-300 motion-safe:ease-forest motion-safe:hover:-translate-y-0.5">
               <header className="flex items-center gap-3">
-                <span aria-hidden className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${TONE[tone]}`}>
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
+                <span aria-hidden className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl p-1 ${TONE[tone]}`}>
+                  <Image src={art} alt="" width={48} height={48} className="h-12 w-12 object-contain" />
                 </span>
                 <h3 className="ts-heading flex-1 font-display text-lg font-semibold text-(--ts-text)">{t(title)}</h3>
                 <span className="rounded-full border border-(--ts-border) bg-(--ts-chip) px-2.5 py-0.5 font-mono text-xs font-semibold text-(--ts-accent)">
@@ -154,21 +174,43 @@ export function TechStack({ index = "02" }: { index?: string }) {
                 </span>
               </header>
 
-              <ul className="mt-5 flex flex-wrap gap-2" lang="en">
-                {tools.map(({ name, logo }) => (
-                  <li
-                    key={name}
-                    className="flex items-center gap-2 rounded-full border border-(--ts-border) bg-(--ts-chip) py-1 pl-1 pr-3.5 text-[13.5px] font-medium text-(--ts-text) hover:border-(--ts-border-strong) hover:bg-(--ts-chip-hover) motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-px"
-                  >
-                    <ToolLogo logo={logo} />
-                    {name}
-                  </li>
-                ))}
-              </ul>
+              <ol className="mt-5 grid gap-2" lang="en">
+                {[...tools]
+                  .sort((a, b) => b.use - a.use)
+                  .map(({ name, logo, use }, rank) => (
+                    <li
+                      key={name}
+                      className="rounded-xl border border-(--ts-border) bg-(--ts-chip) px-3 py-2.5 hover:border-(--ts-border-strong) hover:bg-(--ts-chip-hover) motion-safe:transition motion-safe:duration-200"
+                    >
+                      <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-(--ts-text)">
+                        <ToolLogo logo={logo} />
+                        <span className="flex-1">
+                          {rank + 1}. {name}
+                        </span>
+                        <span className="font-mono text-xs font-semibold tabular-nums">{use}%</span>
+                      </div>
+                      <div
+                        role="meter"
+                        aria-label={`${name} usage`}
+                        aria-valuenow={use}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--ts-track)"
+                      >
+                        <div
+                          className={`ts-bar h-full rounded-full ${rank === 0 ? BAR_TOP[tone] : BAR[tone]}`}
+                          style={{ width: `${Math.max(use, 2)}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+              </ol>
             </article>
           </BlurFade>
         ))}
       </div>
+
+      <p className="mt-4 text-xs text-(--ts-text) opacity-60">{t(T.note)}</p>
     </section>
   );
 }
