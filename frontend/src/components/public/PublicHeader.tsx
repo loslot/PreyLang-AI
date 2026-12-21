@@ -86,6 +86,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
   return (
     <>
       <header
+        // Fixed at the top while the page scrolls (sticky keeps its place in the layout, so nothing jumps).
         className={`${overlay ? "" : "sticky top-0"} z-40 flex h-16 shrink-0 items-center gap-2 px-3 shadow-sm backdrop-blur-xl md:px-10 ${
           overlay ? "absolute inset-x-0 top-0 border-b border-edge/70 bg-bg/75" : "border-b border-edge/80 bg-panel/90"
         }`}
