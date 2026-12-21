@@ -4,13 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  Github,
-  Linkedin,
-  Mail,
-  Quote,
+  BadgeCheck,
   Send,
   Sparkles,
-  type LucideIcon,
 } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useTelegramLinks } from "@/lib/social";
@@ -86,57 +82,48 @@ function initials(name: string) {
     .join("");
 }
 
+/**
+ * Profile card: full-bleed portrait, glowing frame, and name / role / description
+ * sitting on a deep forest-green fade at the bottom. No stats or follow row.
+ */
 function DeveloperCard({ dev }: { dev: Developer }) {
   const { t } = usePrefs();
   const name = t(dev.name);
-  const links: { href: string; label: string; icon: LucideIcon }[] = [
-    dev.github && { href: dev.github, label: "GitHub", icon: Github },
-    dev.linkedin && { href: dev.linkedin, label: "LinkedIn", icon: Linkedin },
-    dev.email && { href: `mailto:${dev.email}`, label: "Email", icon: Mail },
-  ].filter(Boolean) as { href: string; label: string; icon: LucideIcon }[];
 
   return (
-    <article
-      className={`${CARD} group relative flex h-full flex-col items-center overflow-hidden px-6 pb-6 pt-8 text-center transition duration-300 ease-forest hover:-translate-y-1 hover:border-accent/50`}
-    >
-      <div aria-hidden className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-accent/15 to-transparent" />
-      <div className="relative">
-        <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-accent to-secondary opacity-70 blur-[2px] transition group-hover:opacity-100" />
-        <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-panel bg-raised">
-          {dev.photo ? (
-            <Image src={dev.photo} alt={name} fill sizes="112px" className="object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-3xl font-semibold text-accent">
-              {initials(dev.name.en)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <h3 className="mt-5 text-lg font-semibold text-text">{name}</h3>
-      <p className="mt-0.5 text-sm font-medium text-accent">{t(dev.role)}</p>
-
-      <blockquote className="relative mt-5 flex-1 rounded-xl bg-raised/60 px-4 pb-4 pt-6 text-sm italic leading-relaxed text-muted">
-        <Quote aria-hidden className="absolute -top-3 left-4 h-6 w-6 rounded-full bg-panel p-1 text-accent" />
-        “{t(dev.quote)}”
-      </blockquote>
-
-      {links.length > 0 && (
-        <div className="mt-5 flex gap-2">
-          {links.map(({ href, label, icon: Icon }) => (
-            <a
-              key={label}
-              href={href}
-              target={href.startsWith("mailto:") ? undefined : "_blank"}
-              rel="noreferrer"
-              aria-label={`${name} · ${label}`}
-              className="rounded-full border border-edge p-2 text-muted transition hover:border-accent hover:text-accent"
-            >
-              <Icon className="h-4 w-4" />
-            </a>
-          ))}
+    <article className="group relative aspect-[308/446] w-full overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0e2a1c] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55),0_0_0_1px_rgba(61,187,126,0.25),0_-6px_24px_-8px_rgba(61,187,126,0.55)] transition duration-300 ease-forest hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.6),0_0_0_1px_rgba(61,187,126,0.45),0_-8px_30px_-6px_rgba(61,187,126,0.75)]">
+      {/* Portrait, or initials on a soft gradient when there is no photo yet. */}
+      {dev.photo ? (
+        <Image
+          src={dev.photo}
+          alt={name}
+          fill
+          sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+          className="object-cover transition duration-500 ease-forest group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-start justify-center bg-gradient-to-b from-[#cfd8d3] via-[#9fb5a9] to-[#2f6b4c] pt-[22%]">
+          <span className="text-7xl font-semibold tracking-tight text-white/85 drop-shadow">{initials(dev.name.en)}</span>
         </div>
       )}
+
+      {/* Glow line along the top edge. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent" />
+
+      {/* Bottom fade that the text sits on. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-b from-transparent via-[#17603C]/80 to-[#0b3a24]"
+      />
+
+      <div className="absolute inset-x-0 bottom-0 p-5 text-left">
+        <h3 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight text-white">
+          {name}
+          <BadgeCheck aria-label="Verified" className="h-5 w-5 shrink-0 fill-white text-[#17603C]" />
+        </h3>
+        <p className="mt-1.5 text-sm font-medium text-white/90">{t(dev.role)}</p>
+        <p className="mt-1 line-clamp-2 text-sm leading-snug text-white/75">{t(dev.bio)}</p>
+      </div>
     </article>
   );
 }
@@ -264,12 +251,15 @@ export default function AboutPage() {
         <section id="team" className="scroll-mt-20">
           <SectionHeading index="03">{t(T.teamTitle)}</SectionHeading>
           <p className="-mt-3 mb-8 text-muted">{t(T.teamIntro)}</p>
-          <div className="flex flex-wrap justify-center gap-6">
+          {/* Wide screens: 2 cards centred on the first row, 3 below (6-column grid, each card spans 2). */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-4 lg:-mx-12 lg:grid-cols-6">
             {TEAM.map((dev, i) => (
               <BlurFade
                 key={dev.name.en}
                 delay={i * 0.06}
-                className="w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+                className={`w-full max-w-[350px] justify-self-center sm:col-span-2 ${
+                  i === 0 ? "lg:col-start-2" : ""
+                } ${i === TEAM.length - 1 && TEAM.length % 2 === 1 ? "sm:col-start-2 lg:col-start-auto" : ""}`}
               >
                 <DeveloperCard dev={dev} />
               </BlurFade>

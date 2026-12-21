@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowRight, BrainCircuit, CloudSun, ListOrdered, Map as MapIcon, Satellite, type LucideIcon } from "lucide-react";
+import { ArrowRight, Map as MapIcon } from "lucide-react";
 import { useRef } from "react";
 import { DUR, EASE, usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
@@ -10,7 +11,10 @@ import type { BiLabel } from "@/lib/scoreLabels";
 
 interface StepItem {
   num: string;
-  icon: LucideIcon;
+  /** Transparent PNG in /public/about/steps. */
+  image: string;
+  /** Single-colour artwork: shown in white so it reads on the green panel. */
+  mono?: boolean;
   kicker: BiLabel;
   title: BiLabel;
   editorialWord: BiLabel;
@@ -22,7 +26,7 @@ interface StepItem {
 const STEPS: StepItem[] = [
   {
     num: "01",
-    icon: Satellite,
+    image: "/about/steps/satellite.png",
     kicker: { en: "STAGE 01 · SATELLITE INGEST", km: "ដំណាក់កាល ០១ · ទិន្នន័យផ្កាយរណប" },
     title: { en: "Detect active fires", km: "រកឃើញភ្លើងសកម្ម" },
     editorialWord: { en: "from orbit", km: "ពីផ្កាយរណប" },
@@ -42,7 +46,7 @@ const STEPS: StepItem[] = [
   },
   {
     num: "02",
-    icon: CloudSun,
+    image: "/about/steps/weather.png",
     kicker: { en: "STAGE 02 · CONTEXT ENRICHMENT", km: "ដំណាក់កាល ០២ · បន្ថែមបរិបទ" },
     title: { en: "Add weather & land context", km: "បន្ថែមបរិបទអាកាសធាតុ និងដី" },
     editorialWord: { en: "per 0.25° cell", km: "តាមក្រឡា 0.25°" },
@@ -62,7 +66,8 @@ const STEPS: StepItem[] = [
   },
   {
     num: "03",
-    icon: BrainCircuit,
+    image: "/about/steps/ai.png",
+    mono: true,
     kicker: { en: "STAGE 03 · RISK PREDICTION", km: "ដំណាក់កាល ០៣ · ព្យាករណ៍ហានិភ័យ" },
     title: { en: "Predict next-day fire risk", km: "ព្យាករណ៍ឱកាសភ្លើងថ្ងៃស្អែក" },
     editorialWord: { en: "with XGBoost", km: "ដោយគំរូ XGBoost" },
@@ -82,7 +87,8 @@ const STEPS: StepItem[] = [
   },
   {
     num: "04",
-    icon: ListOrdered,
+    image: "/about/steps/priority.png",
+    mono: true,
     kicker: { en: "STAGE 04 · PATROL PRIORITY", km: "ដំណាក់កាល ០៤ · កំណត់អាទិភាព" },
     title: { en: "Prioritise field response", km: "កំណត់អាទិភាពការឆ្លើយតប" },
     editorialWord: { en: "for rangers", km: "សម្រាប់ក្រុមល្បាត" },
@@ -185,7 +191,6 @@ export function HowItWorks() {
 
         <ol className="relative flex flex-col gap-8 md:gap-14">
           {STEPS.map((step, i) => {
-            const Icon = step.icon;
             const leftCard = i % 2 === 0;
 
             return (
@@ -241,9 +246,15 @@ export function HowItWorks() {
                     <span className="absolute -inset-y-6 left-0 w-[calc(100%+14px)] rounded-r-[50%] bg-raised shadow-[4px_0_10px_rgba(0,0,0,0.10)]" />
                     <span className="absolute -inset-y-6 left-0 w-full rounded-r-[50%] bg-linear-to-b from-[#17634a] to-[#0d3f2e] shadow-[4px_0_12px_rgba(0,0,0,0.18)]" />
                     <div className="relative flex h-full flex-col items-center justify-center gap-2 pr-2 text-white">
-                      <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white/80 sm:h-14 sm:w-14">
-                        <Icon className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.85} />
-                      </span>
+                      <Image
+                        src={step.image}
+                        alt=""
+                        width={64}
+                        height={64}
+                        className={`h-12 w-12 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.25)] transition-transform duration-200 ease-forest group-hover:scale-105 sm:h-16 sm:w-16 ${
+                          step.mono ? "brightness-0 invert" : ""
+                        }`}
+                      />
                       <span className="num text-[15px] font-semibold tracking-[0.12em] sm:text-lg">{step.num}</span>
                     </div>
                   </div>
