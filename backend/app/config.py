@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     auto_assign_max_km: float = 150.0  # incidents farther than this from every team stay unassigned
     auto_assign_max_per_run: int = 20
 
+    # Telegram Mini App (/mini). Sign-in data from Telegram is accepted for this many hours.
+    mini_auth_max_age_hours: int = 24
+    # Local testing in a normal browser without Telegram. Ignored when ENVIRONMENT=production.
+    mini_dev_login: bool = False
+
     # Field reports
     upload_dir: str = str(BASE_DIR / "uploads")
     max_photo_mb: int = 8
@@ -119,6 +124,16 @@ class Settings(BaseSettings):
     @property
     def cookie_secure(self) -> bool:
         return self.environment.lower() == "production" or self.cookie_secure_override
+
+    @property
+    def mini_dev_login_allowed(self) -> bool:
+        return self.mini_dev_login and self.environment.lower() == "development"
+
+    @property
+    def mini_app_url(self) -> str:
+        """Telegram only opens Mini Apps over HTTPS; empty = do not offer the button."""
+        base = self.public_web_url.strip().rstrip("/")
+        return f"{base}/mini" if base.startswith("https://") else ""
 
     @property
     def firms_source_list(self) -> List[str]:

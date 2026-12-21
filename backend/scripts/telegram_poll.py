@@ -7,7 +7,7 @@ import httpx
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.services.telegram_bot_service import dispatch_telegram_action, handle_update
+from app.services.telegram_bot_service import dispatch_telegram_action, handle_update, register_bot_commands
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger("telegram-poll")
@@ -22,6 +22,8 @@ async def main() -> None:
     timeout = httpx.Timeout(40.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         logger.info("Telegram long polling started; ensure no webhook is configured")
+        if not await register_bot_commands(client, token):
+            logger.warning("Could not update the bot's command list")
         while True:
             try:
                 response = await client.get(

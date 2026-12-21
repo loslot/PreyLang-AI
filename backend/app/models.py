@@ -379,3 +379,111 @@ class TelegramQuestionLog(Base):
     writer: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # ok | fallback | failed
     error_reason: Mapped[Optional[str]] = mapped_column(String(240), nullable=True)
+
+
+# --------------------------------------------------------------------------- Telegram Mini App (/mini)
+
+
+class MiniUser(Base):
+    """A person who opened the Mini App. Identity comes only from Telegram's signed initData."""
+
+    __tablename__ = "mini_users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_id: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    photo_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="km", server_default="km")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class MiniLesson(Base):
+    """One bilingual lesson. Edited in /admin/mini-app."""
+
+    __tablename__ = "mini_lessons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    category: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # detection | education | reporting
+    icon: Mapped[str] = mapped_column(String(16), nullable=False, default="📘")
+    title_en: Mapped[str] = mapped_column(String(160), nullable=False)
+    title_km: Mapped[str] = mapped_column(String(160), nullable=False)
+    content_en: Mapped[str] = mapped_column(Text, nullable=False)
+    content_km: Mapped[str] = mapped_column(Text, nullable=False)
+    sort: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class MiniLessonProgress(Base):
+    __tablename__ = "mini_lesson_progress"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("mini_users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lesson_id: Mapped[int] = mapped_column(Integer, ForeignKey("mini_lessons.id", ondelete="CASCADE"), nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "lesson_id", name="uq_mini_progress_user_lesson"),)
+
+
+class MiniQuizQuestion(Base):
+    """The quiz is all published questions, in order."""
+
+    __tablename__ = "mini_quiz_questions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    question_en: Mapped[str] = mapped_column(String(400), nullable=False)
+    question_km: Mapped[str] = mapped_column(String(400), nullable=False)
+    options_en: Mapped[List[str]] = mapped_column(JSON_VARIANT, nullable=False)
+    options_km: Mapped[List[str]] = mapped_column(JSON_VARIANT, nullable=False)
+    correct_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    explanation_en: Mapped[str] = mapped_column(String(600), nullable=False)
+    explanation_km: Mapped[str] = mapped_column(String(600), nullable=False)
+    sort: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class MiniQuizResult(Base):
+    __tablename__ = "mini_quiz_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("mini_users.id", ondelete="CASCADE"), nullable=False, index=True)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class MiniObservation(Base):
+    """A community observation. Private: only its author and admins can read it. Never an alert or incident."""
+
+    __tablename__ = "mini_observations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("mini_users.id", ondelete="CASCADE"), nullable=False, index=True)
+    province: Mapped[str] = mapped_column(String(64), nullable=False)
+    district: Mapped[str] = mapped_column(String(64), nullable=False)
+    place: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # smoke | flames | burnt | other
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # only with explicit consent
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    photo_filename: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # unverified | in_review | reviewed | rejected. No "confirmed": this app has no authority to confirm a fire.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="unverified", server_default="unverified", index=True)
+    admin_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MiniNotificationPref(Base):
+    """Opt-in choice. When on, the province is also put in telegram_subscribers, which the alert sender reads."""
+
+    __tablename__ = "mini_notification_prefs"
+
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("mini_users.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    province: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="km")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)

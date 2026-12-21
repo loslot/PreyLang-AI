@@ -4,6 +4,8 @@
 
 Full-stack environmental early-warning application that ingests NASA FIRMS wildfire hotspots filtered to Cambodia (`10.0°–14.8°N`, `102.3°–107.7°E`), enriches each grid cell with Open-Meteo fire-weather & soil moisture telemetry, overlays Open Development Cambodia (ODC) protected area polygons, scores risk via a scikit-learn ML pipeline, generates structured **Khmer (`ភាសាខ្មែរ`) & English** community alerts using Google's Gemini API, persists records in PostgreSQL, and visualizes everything on an interactive Next.js + MapLibre satellite map dashboard (Khmer / English).
 
+**Telegram Mini App:** the guided Khmer / English app with the PLAI robot is at `/mini`. Setup, BotFather steps and deployment: [docs/MINI_APP.md](docs/MINI_APP.md).
+
 ---
 
 ## Start Backend and Frontend (exact commands)
@@ -17,7 +19,7 @@ docker compose up -d postgres
 
 **Terminal 2 – Backend** (FastAPI on http://localhost:8002):
 ```bash
-cd ~/PreyLangAI/backend
+cd /d/competition/PreyLang-AI/backend
 source .venv/bin/activate
 uvicorn app.main:app --reload --port 8002
 ```
@@ -25,6 +27,12 @@ uvicorn app.main:app --reload --port 8002
 **Terminal 3 – Frontend** (Next.js on http://localhost:3000):
 ```bash
 cd frontend && npm run dev
+```
+**Terminal 4 – telegram** (http://localhost:3000/mini)
+```bash
+ cd /d/competition/PreyLang-AI/backend
+ source .venv/Scripts/activate
+ python -m scripts.telegram_poll
 ```
 
 The optional Telegram long-poll worker runs separately in another terminal with

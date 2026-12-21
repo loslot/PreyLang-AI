@@ -1,0 +1,26 @@
+# Render blueprint: FastAPI backend + PostgreSQL. The Next.js website is deployed on Vercel (see docs/MINI_APP.md).
+# Values marked "sync: false" are asked for in the Render dashboard and are never stored in Git.
+services:
+  - type: web
+    name: preylang-api
+    runtime: docker
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - { key: PORT, value: "8000" }
+      - { key: ENVIRONMENT, value: production }
+      - key: DATABASE_URL
+        fromDatabase: { name: preylang-db, property: connectionString }
+      - { key: PUBLIC_WEB_URL, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: GEMINI_MODEL, sync: false }
+      - { key: TELEGRAM_BOT_TOKEN, sync: false }
+      - { key: TELEGRAM_BOT_USERNAME, sync: false }
+      - { key: TELEGRAM_PUBLIC_URL, sync: false }
+      - { key: TELEGRAM_WEBHOOK_SECRET, generateValue: true }
+databases:
+  - name: preylang-db
+    region: singapore

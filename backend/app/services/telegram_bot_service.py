@@ -193,21 +193,101 @@ def _msg_start(lang: str) -> Tuple[str, Dict[str, Any]]:
     text = (
         "🛰️ សូមស្វាគមន៍មកកាន់ PreyLang-AI!\n"
         "ប្រព័ន្ធព័ត៌មានភ្លើងព្រៃកម្ពុជាពីផ្កាយរណប NASA (NOAA-20 / NOAA-21)។\n"
-        "សូមជ្រើសរើសភាសាខាងក្រោម ឬប្រើ /help ដើម្បីមើលពាក្យបញ្ជា។\n\n"
-        "Welcome to PreyLang-AI! Choose your language below or type /help."
+        "ខ្ញុំអាច៖\n"
+        "🔥 ប្រាប់ភ្លើងព្រៃថ្ងៃនេះ\n"
+        "📍 ពិនិត្យភ្លើងជិតអ្នក\n"
+        "🔔 ជូនដំណឹងពីខេត្តដែលអ្នកតាមដាន\n\n"
+        "សូមចុចប៊ូតុងខាងក្រោម 👇"
         if lang == "km"
         else
         "🛰️ Welcome to PreyLang-AI!\n"
         "Cambodia wildfire updates from NASA satellites (NOAA-20 / NOAA-21).\n"
-        "Choose your language below, ask a question, or type /help for commands."
+        "Here is what I can do:\n"
+        "🔥 Show today's wildfires\n"
+        "📍 Check fires near you\n"
+        "🔔 Notify you about provinces you follow\n\n"
+        "Tap a button below, or just ask a question 👇"
     )
-    markup = {
-        "inline_keyboard": [[
-            {"text": "ភាសាខ្មែរ", "callback_data": "lang:km"},
-            {"text": "English", "callback_data": "lang:en"},
-        ]]
-    }
+    markup = {"inline_keyboard": [_LANG_ROW, *_menu_markup(lang)["inline_keyboard"]]}
+    mini_url = get_settings().mini_app_url
+    if mini_url:
+        label = "🚀 បើកកម្មវិធី PreyLang AI" if lang == "km" else "🚀 Open PreyLang AI App"
+        markup["inline_keyboard"].insert(0, [{"text": label, "web_app": {"url": mini_url}}])
     return text, markup
+
+
+# --------------------------------------------------------------------------- tap-to-use buttons
+
+_LANG_ROW = [
+    {"text": "🇰🇭 ភាសាខ្មែរ", "callback_data": "lang:km"},
+    {"text": "🇬🇧 English", "callback_data": "lang:en"},
+]
+
+# (command, emoji, Khmer label, English label); two buttons per row.
+_MENU: List[List[Tuple[str, str, str, str]]] = [
+    [("today", "🔥", "ភ្លើងថ្ងៃនេះ", "Today's fires"), ("status", "📊", "ស្ថានភាព", "Status")],
+    [("forecast7d", "🔮", "ព្យាករណ៍", "Forecast"), ("alerts", "🚨", "ការប្រកាស", "Alerts")],
+    [("province", "🗺️", "តាមខេត្ត", "By province"), ("area", "🌳", "តំបន់ការពារ", "Protected area")],
+    [("near", "📍", "ភ្លើងជិតខ្ញុំ", "Fires near me"), ("subscribe", "🔔", "តាមដាន", "Subscribe")],
+    [("safety", "🛡️", "សុវត្ថិភាព", "Safety tips"), ("about", "ℹ️", "អំពី", "About")],
+    [("language", "🌐", "ភាសា", "Language"), ("help", "❓", "ជំនួយ", "Help")],
+]
+
+# Well-known protected areas offered as buttons; any other area can still be typed with /area <name>.
+_FEATURED_AREAS = ["Prey Lang", "Kulen Prom Tep", "Keo Seima", "Central Cardamom", "Virachey", "Phnom Kulen"]
+
+# Commands shown in Telegram's "/" list (setMyCommands).
+BOT_COMMANDS: Dict[str, List[Tuple[str, str]]] = {
+    "en": [
+        ("start", "🏠 Main menu"), ("today", "🔥 Today's fires (24 h)"), ("status", "📊 Status and top provinces"),
+        ("forecast7d", "🔮 Model forecast status"), ("alerts", "🚨 Latest alerts"),
+        ("province", "🗺️ Fires in a province"), ("area", "🌳 Fires in a protected area"),
+        ("near", "📍 Fires within 50 km of you"), ("subscribe", "🔔 Follow a province or area"),
+        ("unsubscribe", "🔕 Stop following"), ("safety", "🛡️ Wildfire safety tips"),
+        ("about", "ℹ️ Data sources and AI notice"), ("help", "❓ All commands"),
+        ("delete", "🗑️ Delete my data"),
+    ],
+    "km": [
+        ("start", "🏠 ម៉ឺនុយដើម"), ("today", "🔥 ភ្លើងថ្ងៃនេះ (២៤ ម៉ោង)"), ("status", "📊 ស្ថានភាព និងខេត្តកំពូល"),
+        ("forecast7d", "🔮 ស្ថានភាពម៉ូដែលព្យាករណ៍"), ("alerts", "🚨 ការប្រកាសថ្មីៗ"),
+        ("province", "🗺️ ភ្លើងតាមខេត្ត"), ("area", "🌳 ភ្លើងក្នុងតំបន់ការពារ"),
+        ("near", "📍 ភ្លើងក្នុងចម្ងាយ 50 គ.ម"), ("subscribe", "🔔 តាមដានខេត្ត ឬតំបន់"),
+        ("unsubscribe", "🔕 ឈប់តាមដាន"), ("safety", "🛡️ ការណែនាំសុវត្ថិភាព"),
+        ("about", "ℹ️ ប្រភពទិន្នន័យ និង AI"), ("help", "❓ ពាក្យបញ្ជាទាំងអស់"),
+        ("delete", "🗑️ លុបទិន្នន័យរបស់ខ្ញុំ"),
+    ],
+}
+
+
+def _menu_markup(lang: str) -> Dict[str, Any]:
+    return {"inline_keyboard": [
+        [{"text": f"{emo} {km if lang == 'km' else en}", "callback_data": f"cmd:{cmd}"} for cmd, emo, km, en in row]
+        for row in _MENU
+    ]}
+
+
+def _back_markup(lang: str) -> Dict[str, Any]:
+    return {"inline_keyboard": [[{"text": "🏠 ម៉ឺនុយ" if lang == "km" else "🏠 Menu", "callback_data": "menu"}]]}
+
+
+def _place_picker(kind: str, lang: str) -> Tuple[str, Dict[str, Any]]:
+    """Buttons to pick a province (kind prov/sub) or a featured protected area (kind area)."""
+    known = _known_places()
+    if kind == "area":
+        names = [n for n in (_match_place(a, known["areas"]) for a in _FEATURED_AREAS) if n]
+        pool, per_row = known["areas"], 1
+        text = ("🌳 សូមជ្រើសរើសតំបន់ការពារ ឬវាយ /area <ឈ្មោះ>" if lang == "km"
+                else "🌳 Choose a protected area, or type /area <name>")
+    else:
+        names, pool, per_row = known["provinces"], known["provinces"], 3
+        text = (("🗺️ សូមជ្រើសរើសខេត្ត" if kind == "prov" else "🔔 សូមជ្រើសរើសខេត្តដែលចង់តាមដាន")
+                if lang == "km" else
+                ("🗺️ Choose a province" if kind == "prov" else "🔔 Choose a province to follow"))
+    # callback_data is capped at 64 bytes, so send the place's index, not its name.
+    buttons = [{"text": n, "callback_data": f"{kind}:{pool.index(n)}"} for n in dict.fromkeys(names)]
+    rows = [buttons[i:i + per_row] for i in range(0, len(buttons), per_row)]
+    rows.append(_back_markup(lang)["inline_keyboard"][0])
+    return text, {"inline_keyboard": rows}
 
 
 def _msg_help(lang: str) -> str:
@@ -489,7 +569,7 @@ def _is_off_topic(text: str, matched_place: Optional[str]) -> bool:
 # --------------------------------------------------------------------------- main dispatcher
 
 
-async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool = False) -> Optional[Dict[str, Any]]:
     """Process one Telegram Update and return payload for sendMessage / answerCallbackQuery."""
     settings = get_settings()
 
@@ -500,16 +580,53 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
         data = str(cq.get("data", ""))
         chat_id = str(cq.get("message", {}).get("chat", {}).get("id") or user_id)
         if not user_id or not check_rate_limit(user_id):
-            return None
+            return {"callback_query_id": cq.get("id")} if cq.get("id") else None
+        sub = db.query(TelegramSubscriber).filter(TelegramSubscriber.telegram_user_id == user_id).first()
+        lang = sub.language if sub else "km"
+
+        def reply(text: str, markup: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+            return {"method": "sendMessage", "chat_id": chat_id, "text": text,
+                    "reply_markup": markup or _back_markup(lang), "callback_query_id": cq.get("id")}
+
         if data in ("lang:km", "lang:en"):
             lang = data.split(":")[1]
             sub = _get_or_create_sub(db, user_id)
             sub.language = lang
             sub.updated_at = datetime.now(timezone.utc)
             db.commit()
-            confirm = "ភាសាខ្មែរត្រូវបានជ្រើសរើស។ សូមប្រើ /today ឬ /help។" if lang == "km" else "English selected. Try /today or /help."
-            return {"method": "sendMessage", "chat_id": chat_id, "text": confirm, "callback_query_id": cq.get("id")}
-        return {"callback_query_id": cq.get("id")}
+            confirm = ("✅ ភាសាខ្មែរត្រូវបានជ្រើសរើស។ សូមចុចប៊ូតុងខាងក្រោម។" if lang == "km"
+                       else "✅ English selected. Tap a button below.")
+            return reply(confirm, _menu_markup(lang))
+        if data in ("menu", "cmd:help"):
+            return reply(_msg_help(lang), _menu_markup(lang))
+        if data == "cmd:language":
+            return reply("🌐 សូមជ្រើសរើសភាសា / Choose your language", {"inline_keyboard": [_LANG_ROW]})
+        if data in ("cmd:province", "cmd:subscribe", "cmd:area"):
+            kind = {"cmd:province": "prov", "cmd:subscribe": "sub", "cmd:area": "area"}[data]
+            return reply(*_place_picker(kind, lang))
+
+        command: Optional[str] = None
+        if data.startswith("cmd:") and data[4:] in {c for row in _MENU for c, *_ in row}:
+            command = "/" + data[4:]
+        else:
+            kind, _, idx = data.partition(":")
+            known = _known_places()
+            pool = known["areas"] if kind == "area" else known["provinces"]
+            if kind in ("prov", "sub", "area") and idx.isdigit() and int(idx) < len(pool):
+                verb = {"prov": "/province", "sub": "/subscribe", "area": "/area"}[kind]
+                command = f"{verb} {pool[int(idx)]}"
+        if command is None:
+            return {"callback_query_id": cq.get("id")}
+        # Run the button as if the user typed the command; the rate limit was already counted above.
+        action = await handle_update(db, {"message": {
+            "from": cq.get("from", {}), "chat": cq.get("message", {}).get("chat") or {"id": chat_id, "type": "private"},
+            "text": command,
+        }}, _from_button=True)
+        if not action:
+            return {"callback_query_id": cq.get("id")}
+        action["callback_query_id"] = cq.get("id")
+        action.setdefault("reply_markup", _back_markup(lang))
+        return action
 
     msg = update.get("message") or update.get("edited_message")
     if not msg:
@@ -536,7 +653,7 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
     sub = db.query(TelegramSubscriber).filter(TelegramSubscriber.telegram_user_id == user_id).first()
     user_lang = sub.language if sub else "km"
 
-    if not check_rate_limit(user_id):
+    if not _from_button and not check_rate_limit(user_id):
         txt = "សូមរង់ចាំបន្តិច មុននឹងផ្ញើសារម្តងទៀត។" if user_lang == "km" else "Please wait a moment before sending more messages."
         return {"method": "sendMessage", "chat_id": chat_id, "text": txt}
 
@@ -671,7 +788,7 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
         if cmd == "/help":
             _log_question(db, lang=lang, kind="command", question_text="/help", writer="command", status="ok")
             db.commit()
-            return {"method": "sendMessage", "chat_id": chat_id, "text": _msg_help(lang)}
+            return {"method": "sendMessage", "chat_id": chat_id, "text": _msg_help(lang), "reply_markup": _menu_markup(lang)}
 
         if cmd == "/safety":
             _log_question(db, lang=lang, kind="command", question_text="/safety", writer="command", status="ok")
@@ -826,7 +943,7 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
         # Unknown command -> point to /help
         _log_question(db, lang=lang, kind="command", question_text=cmd, writer="command", status="ok")
         db.commit()
-        return {"method": "sendMessage", "chat_id": chat_id, "text": _msg_help(lang)}
+        return {"method": "sendMessage", "chat_id": chat_id, "text": _msg_help(lang), "reply_markup": _menu_markup(lang)}
 
     # Free-text question
     q_lang = detect_lang(text, user_lang)
@@ -886,6 +1003,21 @@ async def handle_update(db: Session, update: Dict[str, Any]) -> Optional[Dict[st
     )
     db.commit()
     return {"method": "sendMessage", "chat_id": chat_id, "text": reply_text}
+
+
+async def register_bot_commands(client: httpx.AsyncClient, token: str) -> bool:
+    """Fill Telegram's "/" command list: English by default, Khmer for Khmer-language Telegram apps."""
+    ok = True
+    for lang, code in (("en", None), ("km", "km")):
+        payload: Dict[str, Any] = {"commands": [{"command": c, "description": d} for c, d in BOT_COMMANDS[lang]]}
+        if code:
+            payload["language_code"] = code
+        try:
+            r = await client.post(f"https://api.telegram.org/bot{token}/setMyCommands", json=payload)
+            ok = bool(r.json().get("ok")) and ok
+        except (httpx.HTTPError, ValueError):
+            ok = False
+    return ok
 
 
 async def dispatch_telegram_action(action: Dict[str, Any]) -> None:
