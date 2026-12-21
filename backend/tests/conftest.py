@@ -173,7 +173,7 @@ def mock_open_meteo(monkeypatch):
     async def fake(lat_grid, lon_grid, obs_date):  # noqa: ARG001
         return dict(SAMPLE_WEATHER)
 
-    async def fake_batch(cells, start, end, archive):
+    async def fake_batch(cells, start, end, archive, wait_on_minute_limit=False):  # noqa: ARG001
         return fake_batch_payload(cells, start, end, archive)
 
     monkeypatch.setattr(weather_service, "_query_open_meteo", fake)

@@ -15,7 +15,7 @@ from app.routers import admin, admin_ops, auth, hotspots, incidents, layers, me,
 from app.schemas import HealthResponse
 from app.models import ROLE_MANAGER, User
 from app.database import SessionLocal
-from app.security import CSRFMiddleware, limiter
+from app.security import CSRFMiddleware, SecurityHeadersMiddleware, limiter
 from app.services.firms_service import border_filter_status, load_protected_areas
 from app.services.ml_service import SCORE_MEANING, ml_service
 
@@ -46,6 +46,15 @@ async def lifespan(_: FastAPI):
 
 settings = get_settings()
 
+if settings.is_production:
+    _log = logging.getLogger("preylang.startup")
+    if not settings.public_web_url.startswith("https://"):
+        _log.warning("ENVIRONMENT=production but PUBLIC_WEB_URL is not https; links in emails and Telegram will be insecure.")
+    if any("localhost" in o or "127.0.0.1" in o for o in settings.cors_origin_list):
+        _log.warning("ENVIRONMENT=production but CORS_ORIGINS still lists localhost; set it to the real web origin.")
+    if settings.trusted_proxy_hops <= 0:
+        _log.warning("TRUSTED_PROXY_HOPS is 0: behind a proxy every visitor shares one rate limit.")
+
 app = FastAPI(
     title="PreyLang-AI API",
     version=settings.app_version,
@@ -54,12 +63,16 @@ app = FastAPI(
         "Cambodian rangers should go first. Score = " + SCORE_MEANING + "."
     ),
     lifespan=lifespan,
+    docs_url="/docs" if settings.api_docs_on else None,
+    redoc_url="/redoc" if settings.api_docs_on else None,
+    openapi_url="/openapi.json" if settings.api_docs_on else None,
 )
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(CSRFMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 # The web app calls the API through its own /api proxy (same origin), so CORS is only for tools.
 app.add_middleware(
     CORSMiddleware,

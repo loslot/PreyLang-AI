@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(self)" },
+          // Browsers ignore this on plain-http localhost; in production it keeps visitors on HTTPS.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          // No plugins, and no <base> tag that could send relative links elsewhere.
+          { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'" },
         ],
       },
     ];

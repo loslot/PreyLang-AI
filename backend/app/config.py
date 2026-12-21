@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
     open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
+    # Optional paid Open-Meteo key. The free API limits calls per IP, and cloud hosts share outgoing IPs,
+    # so imports can hit "429 Too Many Requests". With a key, requests go to the customer-* hosts.
+    open_meteo_api_key: str = ""
 
     model_path: str = str(BASE_DIR / "models" / "preylangai_model.pkl")
     metrics_path: str = str(BASE_DIR / "models" / "metrics.json")
@@ -38,6 +41,11 @@ class Settings(BaseSettings):
     environment: str = "development"
     cookie_secure_override: bool = False  # env COOKIE_SECURE_OVERRIDE=true forces Secure cookies
     session_hours: int = 24 * 7
+    # Proxies in front of the API that append to X-Forwarded-For (Vercel rewrite + Render = 2).
+    # Used to find each visitor's IP for rate limits. 0 = use the connecting address (local runs).
+    trusted_proxy_hops: int = 0
+    # Interactive API docs (/docs, /redoc, /openapi.json). Off in production unless API_DOCS_ENABLED=true.
+    api_docs_enabled: Optional[bool] = None
     reset_link_minutes: int = 30
     google_client_id: str = ""
     google_client_secret: str = ""
@@ -125,6 +133,23 @@ class Settings(BaseSettings):
     @property
     def cookie_secure(self) -> bool:
         return self.environment.lower() == "production" or self.cookie_secure_override
+
+    @property
+    def weather_urls(self) -> tuple:
+        """(forecast_url, archive_url); the customer-* hosts when OPEN_METEO_API_KEY is set."""
+        if not self.open_meteo_api_key.strip():
+            return self.open_meteo_base_url, self.open_meteo_archive_url
+        swap = lambda u: u.replace("://api.open-meteo.com", "://customer-api.open-meteo.com").replace(  # noqa: E731
+            "://archive-api.open-meteo.com", "://customer-archive-api.open-meteo.com")
+        return swap(self.open_meteo_base_url), swap(self.open_meteo_archive_url)
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() == "production"
+
+    @property
+    def api_docs_on(self) -> bool:
+        return (not self.is_production) if self.api_docs_enabled is None else self.api_docs_enabled
 
     @property
     def mini_dev_login_allowed(self) -> bool:

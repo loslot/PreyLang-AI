@@ -140,7 +140,8 @@ async def run_import(
         inserted, updated, ids = upsert_detections(db, parsed.records)
         keys: Set[CellKey] = {(r["acq_date"], r["lat_grid"], r["lon_grid"]) for r in parsed.records}
 
-        weather_stats = await prefetch_weather(db, keys)
+        # Background imports can wait out Open-Meteo's per-minute limit; an admin clicking should not.
+        weather_stats = await prefetch_weather(db, keys, wait_on_minute_limit=(trigger == "schedule"))
         if use_snapshot:
             load_weather_snapshot(db, keys)
         status_counts, weather_by_cell = await score_cells(db, keys, allow_fetch=False)

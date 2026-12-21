@@ -28,7 +28,7 @@ from app.models import (
     TelegramSubscriber,
     User,
 )
-from app.security import aware, require_admin, utcnow
+from app.security import aware, client_ip, require_admin, utcnow
 from app.services import mini_chat_service
 from app.services.audit import log_event
 from app.services.mini_auth import mini_user, mini_user_optional
@@ -54,7 +54,7 @@ _HITS: Dict[str, Deque[float]] = defaultdict(deque)
 def _limit(request: Request, user: Optional[MiniUser], bucket: str, per_minute: int, guest_per_minute: int) -> None:
     if not get_settings().rate_limit_enabled:
         return
-    who = f"u{user.id}" if user else f"ip{request.client.host if request.client else ''}"
+    who = f"u{user.id}" if user else f"ip{client_ip(request)}"
     q, now = _HITS[f"{bucket}:{who}"], time.monotonic()
     while q and now - q[0] > 60:
         q.popleft()

@@ -11,6 +11,7 @@
 
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -19,7 +20,6 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, Response, status
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -28,8 +28,34 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import ROLE_MANAGER, ROLE_USER, User, UserSession
 
+_logger = logging.getLogger("preylang.security")
+_proxy_logged = False
+
+
+def client_ip(request: Request) -> str:
+    """The caller's IP, for rate limits.
+
+    Behind proxies the connecting address is the proxy's, so every visitor would share one limit.
+    TRUSTED_PROXY_HOPS says how many proxies in front of the API append to X-Forwarded-For
+    (Vercel rewrite + Render = 2); the client is that many entries from the right.
+    0 (the default, for local use) ignores the header, which a client could otherwise forge.
+    """
+    global _proxy_logged
+    peer = request.client.host if request.client else ""
+    hops = get_settings().trusted_proxy_hops
+    if hops <= 0:
+        return peer
+    chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
+    ip = chain[-hops] if len(chain) >= hops else peer
+    if not _proxy_logged:
+        _proxy_logged = True
+        _logger.info("Rate limits key on %s (X-Forwarded-For has %d entries, TRUSTED_PROXY_HOPS=%d, peer %s).",
+                     ip, len(chain), hops, peer)
+    return ip or peer
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_ip,
     default_limits=["300/minute"],
     enabled=get_settings().rate_limit_enabled,
 )
@@ -153,6 +179,34 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                 if not cookie or not header or not hmac.compare_digest(cookie, header):
                     return JSONResponse({"detail": "CSRF check failed. Reload the page and try again."}, status_code=403)
         return await call_next(request)
+
+
+# --------------------------------------------------------------------------- response headers
+
+# Account and private data must never be kept by browsers or shared caches.
+_NO_STORE_PREFIXES = ("/api/v1/auth", "/api/v1/me", "/api/v1/admin", "/api/v1/ranger", "/api/v1/mini",
+                      "/api/v1/reports", "/api/v1/hotspots", "/api/v1/incidents")
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Headers for API responses, including when the API is reached directly rather than through the web app."""
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("Referrer-Policy", "no-referrer")
+        h.setdefault("Cross-Origin-Resource-Policy", "same-site")
+        media = h.get("content-type", "").startswith(("image/", "video/", "audio/"))
+        if not media and not request.url.path.startswith(("/docs", "/redoc")):
+            # JSON and files need no scripts, styles or frames; this blocks them if a response is ever rendered.
+            h.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox")
+        if get_settings().is_production:
+            h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        if request.url.path.startswith(_NO_STORE_PREFIXES):
+            h.setdefault("Cache-Control", "private, no-store")
+        return response
 
 
 # --------------------------------------------------------------------------- dependencies

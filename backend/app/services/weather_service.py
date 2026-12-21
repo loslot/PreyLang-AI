@@ -4,6 +4,7 @@ There is no invented fallback. If Open-Meteo cannot be reached or returns no val
 variable, that variable stays None and nothing is cached, so a later import can retry.
 """
 
+import asyncio
 import logging
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
@@ -15,6 +16,42 @@ from app.config import get_settings
 from app.models import WeatherObservation
 
 logger = logging.getLogger(__name__)
+
+# Open-Meteo answers 429 with a JSON reason. Minutely limits clear quickly; hourly/daily ones do not.
+_MINUTE_WAIT_S = 65
+
+
+class OpenMeteoLimitError(Exception):
+    """Open-Meteo refused because an hourly or daily limit is used up; retrying now is pointless."""
+
+
+def _limit_reason(resp: httpx.Response) -> str:
+    try:
+        return str(resp.json().get("reason") or "")
+    except ValueError:
+        return ""
+
+
+async def _get(url: str, params: Dict[str, Any], timeout: float, wait_on_minute_limit: bool = False) -> Any:
+    """GET with the API key (if any). On a per-minute 429, background imports wait once and retry;
+    requests a person is waiting for fail at once instead."""
+    key = get_settings().open_meteo_api_key.strip()
+    if key:
+        params = {**params, "apikey": key}
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        for attempt in (1, 2):
+            resp = await client.get(url, params=params)
+            if resp.status_code != 429:
+                resp.raise_for_status()
+                return resp.json()
+            reason = _limit_reason(resp)
+            if wait_on_minute_limit and attempt == 1 and "minut" in reason.lower():
+                logger.info("Open-Meteo per-minute limit reached; retrying in %ds.", _MINUTE_WAIT_S)
+                await asyncio.sleep(_MINUTE_WAIT_S)
+                continue
+            raise OpenMeteoLimitError(reason or "429 Too Many Requests")
+    raise OpenMeteoLimitError("429 Too Many Requests")
+
 
 WEATHER_FIELDS = ("temp_max_c", "wind_speed_kmh", "wind_direction_deg", "precip_mm", "soil_moisture")
 
@@ -51,7 +88,8 @@ async def _query_open_meteo(lat_grid: float, lon_grid: float, obs_date: date) ->
     settings = get_settings()
     today = date.today()
     use_archive = obs_date < (today - timedelta(days=5))
-    base_url = settings.open_meteo_archive_url if use_archive else settings.open_meteo_base_url
+    forecast_url, archive_url = settings.weather_urls
+    base_url = archive_url if use_archive else forecast_url
 
     daily_vars = [
         "temperature_2m_max",
@@ -73,10 +111,7 @@ async def _query_open_meteo(lat_grid: float, lon_grid: float, obs_date: date) ->
     if not use_archive:
         params["hourly"] = "soil_moisture_0_to_7cm"
 
-    async with httpx.AsyncClient(timeout=8.0) as client:
-        resp = await client.get(base_url, params=params)
-        resp.raise_for_status()
-        payload = resp.json()
+    payload = await _get(base_url, params, timeout=8.0)
 
     daily = payload.get("daily") or {}
     soil = _first(daily.get("soil_moisture_0_to_7cm_mean"))
@@ -157,7 +192,8 @@ def _uses_archive(obs_date: date) -> bool:
     return obs_date < (date.today() - timedelta(days=5))
 
 
-async def _fetch_batch(cells: List[tuple], start: date, end: date, archive: bool) -> List[Dict[str, Any]]:
+async def _fetch_batch(cells: List[tuple], start: date, end: date, archive: bool,
+                       wait_on_minute_limit: bool = False) -> List[Dict[str, Any]]:
     settings = get_settings()
     daily_vars = ["temperature_2m_max", "wind_speed_10m_max", "wind_direction_10m_dominant", "precipitation_sum"]
     if archive:
@@ -172,11 +208,9 @@ async def _fetch_batch(cells: List[tuple], start: date, end: date, archive: bool
     }
     if not archive:
         params["hourly"] = "soil_moisture_0_to_7cm"
-    url = settings.open_meteo_archive_url if archive else settings.open_meteo_base_url
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.get(url, params=params)
-        resp.raise_for_status()
-        payload = resp.json()
+    forecast_url, archive_url = settings.weather_urls
+    payload = await _get(archive_url if archive else forecast_url, params, timeout=30.0,
+                         wait_on_minute_limit=wait_on_minute_limit)
     return payload if isinstance(payload, list) else [payload]
 
 
@@ -241,7 +275,7 @@ def _is_complete(row: Optional[WeatherObservation]) -> bool:
     return row is not None and all(getattr(row, f) is not None for f in WEATHER_FIELDS)
 
 
-async def prefetch_weather(db: Session, keys) -> Dict[str, int]:
+async def prefetch_weather(db: Session, keys, wait_on_minute_limit: bool = False) -> Dict[str, int]:
     """Fetch weather for all (date, lat_grid, lon_grid) keys not yet complete in the cache.
 
     Returns counts: {"cached", "fetched", "failed_requests"}.
@@ -267,7 +301,14 @@ async def prefetch_weather(db: Session, keys) -> Dict[str, int]:
         for i in range(0, len(cells), _BATCH):
             chunk = cells[i:i + _BATCH]
             try:
-                payloads = await _fetch_batch(chunk, start, end, archive)
+                payloads = await _fetch_batch(chunk, start, end, archive, wait_on_minute_limit)
+            except OpenMeteoLimitError as exc:
+                # Hourly/daily limit: the remaining batches would fail too. Missing cells are retried next import.
+                left = (len(cells) - i + _BATCH - 1) // _BATCH
+                logger.warning("Open-Meteo limit reached (%s); skipping %d batch(es) until the next import. "
+                               "Set OPEN_METEO_API_KEY for a dedicated limit.", exc, left)
+                stats["failed_requests"] += left
+                break
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Open-Meteo batch failed (%d cells): %s", len(chunk), exc)
                 stats["failed_requests"] += 1

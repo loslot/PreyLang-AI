@@ -171,7 +171,7 @@ Open **http://localhost:3000**:
 - `/dashboard`: private user dashboard; `/admin/dashboard`: private admin dashboard
 - Admin accounts are created by the backend script. Admin sign-in uses the admin email as the username; public registration always creates a User account.
 - The browser keeps independent `pl_user_session` and `pl_admin_session` cookies, so a user tab and an admin tab can be signed in at once.
-  - **Web security:** Backend passwords use Argon2id; sessions use random opaque tokens stored as SHA-256 hashes, with role-specific `HttpOnly`, `SameSite=Lax` cookies (`Secure` in production). Mutating requests use role-specific double-submit CSRF tokens, API routes enforce roles server-side, login attempts are rate-limited and locked after repeated failures, and login errors do not reveal whether an account exists. OAuth uses one-time state cookies, verified Google email, and stores provider subject IDs without provider access tokens. Password reset links are random, single-use, hashed in the database, and time-limited. Frontend route middleware protects dashboard pages and sends `Cache-Control: private, no-store`; Next.js adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers.
+  - **Web security:** Backend passwords use Argon2id; sessions use random opaque tokens stored as SHA-256 hashes, with role-specific `HttpOnly`, `SameSite=Lax` cookies (`Secure` in production). Mutating requests use role-specific double-submit CSRF tokens, API routes enforce roles server-side, login attempts are rate-limited and locked after repeated failures, and login errors do not reveal whether an account exists. OAuth uses one-time state cookies, verified Google email, and stores provider subject IDs without provider access tokens. Password reset links are random, single-use, hashed in the database, and time-limited. Frontend route middleware protects dashboard pages and sends `Cache-Control: private, no-store`; Next.js adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a base CSP; the API adds its own `nosniff`, frame, CSP, HSTS (production) and `no-store` headers. Rate limits key on each visitor's IP read from `X-Forwarded-For` using `TRUSTED_PROXY_HOPS` (2 for Vercel + Render, 0 locally). `/docs` and `/openapi.json` are off in production unless `API_DOCS_ENABLED=true`.
 - `/register`: create a normal user account
 - API docs: http://localhost:8002/docs
 
@@ -322,4 +322,10 @@ Open **http://localhost:3000**.
 ```bash
 cd backend
 pytest -v
+```
+
+
+Dont run this again
+```
+telegram_poll.py
 ```
