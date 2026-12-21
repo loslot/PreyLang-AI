@@ -76,12 +76,12 @@ export function NearMe({ cells, date, onHere }: {
                 <span className="font-mono">{result.within50}</span> {t(U.within50)}
               </>
             )}
-            {date && <span className="block text-[13px] text-muted">{formatDay(date, lang, "long")}</span>}
+            {date && <span className="block text-[14px] text-muted">{formatDay(date, lang, "long")}</span>}
           </p>
         )}
         {result?.kind === "error" && <p className="text-sm text-text">{result.message}</p>}
       </div>
-      <p className="text-[13px] text-muted">{t(U.nearMeNote)}</p>
+      <p className="text-[14px] text-muted">{t(U.nearMeNote)}</p>
     </div>
   );
 }

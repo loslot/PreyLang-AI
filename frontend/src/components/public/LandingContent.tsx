@@ -155,7 +155,7 @@ export function LandingContent() {
                 label={t(P.inProtected)}
                 loading={loading && !summary}
                 delta={
-                  <p className="mt-2 text-[13px] text-muted">
+                  <p className="mt-2 text-[14px] text-muted">
                     <span className="num font-medium text-text">
                       {summary?.provinces_affected ?? "—"}
                     </span>{" "}

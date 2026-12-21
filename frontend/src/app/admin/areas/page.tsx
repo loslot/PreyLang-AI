@@ -58,7 +58,7 @@ export default function AreasPage() {
         <Kpi
           label={t(A.busiestArea)}
           value={<span title={busiest?.name}>{busiest?.name ?? "—"}</span>}
-          valueClass="!font-sans !text-[15px] sm:!text-base !font-semibold !leading-snug !whitespace-normal line-clamp-2 pr-12 sm:pr-16 mt-1.5 min-h-[2.75em]"
+          valueClass="!font-sans !text-[16px] sm:!text-base !font-semibold !leading-snug !whitespace-normal line-clamp-2 pr-12 sm:pr-16 mt-1.5 min-h-[2.75em]"
           icon={Crosshair}
           loading={loading}
         />
@@ -90,7 +90,7 @@ export default function AreasPage() {
                   <tr key={a.name} className={TR}>
                     <td className={TD}>
                       <span className="font-medium text-text">{a.name}</span>
-                      <span className="block text-[13px] text-muted">{[a.category, a.province].filter(Boolean).join(" · ")}</span>
+                      <span className="block text-[14px] text-muted">{[a.category, a.province].filter(Boolean).join(" · ")}</span>
                     </td>
                     <td className={`${TD} num text-right ${a.incidents_today ? "font-semibold text-fire" : "text-muted"}`}>{a.incidents_today}</td>
                     <td className={`${TD} num text-right text-text`}>{a.incidents_7d}</td>
@@ -109,7 +109,7 @@ export default function AreasPage() {
           </table>
         </div>
         {data && (
-          <p className="border-t border-edge px-4 py-3 text-[13px] text-muted">
+          <p className="border-t border-edge px-4 py-3 text-[14px] text-muted">
             <span className="num">{rows.length}</span> {t(A.of)} <span className="num">{areas.length}</span> {t(A.areasWord)}
           </p>
         )}

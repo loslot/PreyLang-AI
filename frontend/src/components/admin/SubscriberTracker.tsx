@@ -42,7 +42,7 @@ const T = {
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
   return (
     <div className="rounded-[12px] border border-edge bg-bg p-3">
-      <p className="text-[13px] text-muted">{label}</p>
+      <p className="text-[14px] text-muted">{label}</p>
       <p className={`num mt-1 text-[22px] font-semibold ${tone ?? "text-text"}`}>{value}</p>
     </div>
   );
@@ -73,13 +73,13 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
   return (
     <section aria-label={t(T.title)} className="mt-4 rounded-[12px] border border-accent/40 bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[16px] font-semibold text-text">{t(T.title)}</h3>
+        <h3 className="text-[17px] font-semibold text-text">{t(T.title)}</h3>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={load}
             disabled={loading}
-            className="surface inline-flex min-h-10 items-center gap-1.5 rounded-[12px] border border-edge px-3 text-[14px] text-text disabled:opacity-50"
+            className="surface inline-flex min-h-10 items-center gap-1.5 rounded-[12px] border border-edge px-3 text-[15px] text-text disabled:opacity-50"
           >
             {loading ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
             {t(T.refresh)}
@@ -95,14 +95,14 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
         </div>
       </div>
 
-      {error && <p role="alert" className="mt-3 text-[14px] text-fire-critical">{error}</p>}
-      {!data && !error && <p className="mt-3 text-[14px] text-muted">…</p>}
+      {error && <p role="alert" className="mt-3 text-[15px] text-fire-critical">{error}</p>}
+      {!data && !error && <p className="mt-3 text-[15px] text-muted">…</p>}
 
       {s && r && (
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
           {/* Subscribers */}
           <div>
-            <h4 className="flex items-center gap-1.5 text-[15px] font-semibold text-text">
+            <h4 className="flex items-center gap-1.5 text-[16px] font-semibold text-text">
               <Users aria-hidden className="h-4 w-4" /> {t(T.subs)}
             </h4>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -112,7 +112,7 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
               <Stat label={t(T.new30)} value={`+${fmt(s.new_30d)}`} tone="text-success" />
             </div>
 
-            <p className="mt-3 text-[13px] text-muted">{t(T.growth)}</p>
+            <p className="mt-3 text-[14px] text-muted">{t(T.growth)}</p>
             <div className="mt-1 flex h-16 items-end gap-[2px]" role="img" aria-label={t(T.growth)}>
               {s.growth_30d.map((g) => (
                 <div
@@ -124,18 +124,18 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
               ))}
             </div>
 
-            <p className="mt-3 text-[13px] text-muted">
+            <p className="mt-3 text-[14px] text-muted">
               {t(T.lang)}:{" "}
               {Object.entries(s.by_language).length === 0
                 ? "—"
                 : Object.entries(s.by_language).map(([k, v]) => `${k.toUpperCase()} ${fmt(v)}`).join(" · ")}
             </p>
 
-            <p className="mt-3 text-[13px] text-muted">{t(T.topAreas)}</p>
+            <p className="mt-3 text-[14px] text-muted">{t(T.topAreas)}</p>
             {s.top_areas.length === 0 ? (
-              <p className="mt-1 text-[14px] text-muted">{t(T.noAreas)}</p>
+              <p className="mt-1 text-[15px] text-muted">{t(T.noAreas)}</p>
             ) : (
-              <ul className="mt-1 divide-y divide-edge text-[14px]">
+              <ul className="mt-1 divide-y divide-edge text-[15px]">
                 {s.top_areas.map((a) => (
                   <li key={a.area} className="flex justify-between py-1.5">
                     <span className="text-text">{a.area}</span>
@@ -144,29 +144,29 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-[12px] text-faint">{t(T.privacy)}</p>
+            <p className="mt-3 text-[13px] text-faint">{t(T.privacy)}</p>
           </div>
 
           {/* Ranger groups */}
           <div>
             <div className="flex items-center justify-between">
-              <h4 className="flex items-center gap-1.5 text-[15px] font-semibold text-text">
+              <h4 className="flex items-center gap-1.5 text-[16px] font-semibold text-text">
                 <ShieldCheck aria-hidden className="h-4 w-4" /> {t(T.rangers)}
               </h4>
-              <Link href="/admin/teams" className="text-[13px] text-accent hover:underline">{t(T.manage)}</Link>
+              <Link href="/admin/teams" className="text-[14px] text-accent hover:underline">{t(T.manage)}</Link>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Stat label={t(T.total)} value={fmt(r.total)} />
               <Stat label={t(T.active)} value={fmt(r.active)} />
               <Stat label={t(T.linked)} value={fmt(r.telegram_linked)} tone="text-success" />
-              <Stat label={t(T.unlinked)} value={fmt(r.active_unlinked)} tone={r.active_unlinked ? "text-fire-medium" : undefined} />
+              <Stat label={t(T.unlinked)} value={fmt(r.active_unlinked)} tone={r.active_unlinked ? "text-warn" : undefined} />
             </div>
 
             {r.groups.length === 0 ? (
-              <p className="mt-3 text-[14px] text-muted">{t(T.noTeams)}</p>
+              <p className="mt-3 text-[15px] text-muted">{t(T.noTeams)}</p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
+                <table className="w-full text-left text-[14px]">
                   <thead className="text-muted">
                     <tr>
                       <th className="py-1.5 pr-2 font-normal">{t(T.team)}</th>
@@ -182,13 +182,13 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
                         <td className="py-1.5 pr-2 text-text">
                           {g.name}
                           {!g.active && <span className="ml-1 text-muted">({t(T.inactive)})</span>}
-                          {g.base_area && <span className="block text-[12px] text-muted">{g.base_area}</span>}
+                          {g.base_area && <span className="block text-[13px] text-muted">{g.base_area}</span>}
                         </td>
                         <td className="py-1.5 pr-2">
                           {g.telegram_linked ? (
                             <Link2 aria-label={t(T.linked)} className="h-4 w-4 text-success" />
                           ) : (
-                            <Link2Off aria-label={t(T.unlinked)} className="h-4 w-4 text-fire-medium" />
+                            <Link2Off aria-label={t(T.unlinked)} className="h-4 w-4 text-warn" />
                           )}
                         </td>
                         <td className="num py-1.5 pr-2 text-right text-text">{g.open_incidents}</td>

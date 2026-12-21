@@ -53,7 +53,7 @@ function AccessMessage() {
           </button>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-muted">{t("មិនអាចចាកចេញបានទេ។ សូមព្យាយាមម្តងទៀត។", "Could not sign out. Please try again.")}</p>}
-        <p className="mt-5 text-[14px] text-faint">{t("គណនីមួយប្រើផ្ទាំងគ្រប់គ្រងមួយក្នុងមួយវេន។", "One account is active per browser session.")}</p>
+        <p className="mt-5 text-[15px] text-faint">{t("គណនីមួយប្រើផ្ទាំងគ្រប់គ្រងមួយក្នុងមួយវេន។", "One account is active per browser session.")}</p>
       </section>
     </main>
   );

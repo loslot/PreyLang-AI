@@ -11,7 +11,7 @@ export function Req() {
 export function RequiredLegend({ className = "" }: { className?: string }) {
   const { t } = usePrefs();
   return (
-    <p className={`text-[13px] text-muted ${className}`}>
+    <p className={`text-[14px] text-muted ${className}`}>
       <span aria-hidden className="text-danger">*</span> {t({ km: "ត្រូវតែបំពេញ", en: "Required field" })}
     </p>
   );

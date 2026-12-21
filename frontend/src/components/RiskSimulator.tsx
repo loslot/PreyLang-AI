@@ -166,7 +166,7 @@ function RiskScaleBar({ score, baseline }: { score: number; baseline: number | n
           style={{ left: `${pos}%`, background: "var(--color-text)" }}
         />
       </div>
-      <div className="mt-2 flex text-[12px] text-muted">
+      <div className="mt-2 flex text-[13px] text-muted">
         {BANDS.map((b) => (
           <span key={b.level} style={{ flex: b.to - b.from }} className="truncate">
             {t(RISK[b.level].label)}
@@ -189,11 +189,11 @@ function SliderTile({ spec, value, onChange }: { spec: SimulatorInput; value: nu
   return (
     <label className="flex flex-col gap-2.5 rounded-xl border border-edge bg-raised/50 p-4">
       <span className="flex items-start justify-between gap-3">
-        <span className="inline-flex min-w-0 items-center gap-2 text-[14px] text-text">
+        <span className="inline-flex min-w-0 items-center gap-2 text-[15px] text-text">
           <Icon aria-hidden className="h-4 w-4 shrink-0 text-accent" />
           <span>{t(m.label)}</span>
         </span>
-        <span className="num shrink-0 text-[15px] font-semibold text-text">{m.fmt(value)}</span>
+        <span className="num shrink-0 text-[16px] font-semibold text-text">{m.fmt(value)}</span>
       </span>
       <input
         type="range"
@@ -206,7 +206,7 @@ function SliderTile({ spec, value, onChange }: { spec: SimulatorInput; value: nu
         className="h-2 w-full cursor-pointer appearance-none rounded-full accent-[var(--color-accent)]"
         style={{ background: `linear-gradient(to right, var(--color-accent) ${pct}%, var(--color-edge) ${pct}%)` }}
       />
-      <span className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
+      <span className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
         <span>{t(m.help)}</span>
         {effect && <span className={`rounded-full px-2 py-0.5 font-medium ${effect.cls}`}>{t(effect.label)}</span>}
       </span>
@@ -319,13 +319,13 @@ export default function RiskSimulator() {
       <h2 id="sim-title" className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]">
         {t(T.title)}
       </h2>
-      <p className="mt-4 max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">{t(T.intro)}</p>
+      <p className="mt-4 max-w-4xl border-l-2 border-accent pl-4 text-[16px] leading-relaxed text-muted">{t(T.intro)}</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         {/* Inputs */}
         <div className={`${CARD} p-6 md:p-7`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="inline-flex items-center gap-3 text-[18px] font-semibold text-text">
+            <h3 className="inline-flex items-center gap-3 text-[19px] font-semibold text-text">
               <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-raised text-accent">
                 <Sliders className="h-5 w-5" strokeWidth={1.9} />
               </span>
@@ -335,15 +335,15 @@ export default function RiskSimulator() {
               type="button"
               disabled={!cfg}
               onClick={() => cfg && setValues(defaultsOf(cfg))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-edge px-4 text-[14px] text-muted transition-colors hover:border-accent hover:text-text disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-edge px-4 text-[15px] text-muted transition-colors hover:border-accent hover:text-text disabled:opacity-50"
             >
               <RotateCcw aria-hidden className="h-4 w-4" /> {t(T.reset)}
             </button>
           </div>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted">{t(T.inputsHint)}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">{t(T.inputsHint)}</p>
 
           <fieldset className="mt-6">
-            <legend className="mb-3 text-[14px] text-muted">{t(T.location)}</legend>
+            <legend className="mb-3 text-[15px] text-muted">{t(T.location)}</legend>
             <div className="flex flex-wrap gap-2">
               {PRESET_LOCATIONS.map((loc, idx) => (
                 <button
@@ -352,7 +352,7 @@ export default function RiskSimulator() {
                   aria-pressed={presetIdx === idx}
                   onClick={() => setPresetIdx(idx)}
                   title={`${loc.lat}°N, ${loc.lon}°E`}
-                  className={`min-h-10 rounded-full border px-4 text-[14px] transition-colors ${
+                  className={`min-h-10 rounded-full border px-4 text-[15px] transition-colors ${
                     presetIdx === idx ? "border-accent bg-accent text-on-accent" : "border-edge bg-panel text-text hover:border-accent"
                   }`}
                 >
@@ -371,7 +371,7 @@ export default function RiskSimulator() {
           </div>
 
           {shownError && (
-            <p role="alert" className="mt-5 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-[14px] text-text">
+            <p role="alert" className="mt-5 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] text-text">
               {shownError}
             </p>
           )}
@@ -382,9 +382,9 @@ export default function RiskSimulator() {
           {result ? (
             <div className={`flex flex-col gap-5 transition-opacity ${loading ? "opacity-60" : ""}`}>
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-[18px] font-semibold text-text">{t(T.result)}</h3>
+                <h3 className="text-[19px] font-semibold text-text">{t(T.result)}</h3>
                 {loading && (
-                  <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+                  <span className="inline-flex items-center gap-1.5 text-[14px] text-muted">
                     <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> {t(T.updating)}
                   </span>
                 )}
@@ -392,12 +392,12 @@ export default function RiskSimulator() {
               <div className="rounded-xl bg-raised/50 p-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <p className="text-[14px] text-muted">{t(SCORE_MEANING)}</p>
+                    <p className="text-[15px] text-muted">{t(SCORE_MEANING)}</p>
                     <p className="num mt-1 text-[44px] font-semibold leading-none tracking-tight text-text">
                       {Math.round(result.risk_score * 100)}%
                     </p>
                     {diff !== null && (
-                      <p className="num mt-2 text-[13px] text-muted">
+                      <p className="num mt-2 text-[14px] text-muted">
                         {diff === 0 ? "±0" : diff > 0 ? `+${diff}` : `${diff}`} {lang === "km" ? "ពិន្ទុ" : "points"} {t(T.vsTypical)}
                       </p>
                     )}
@@ -410,7 +410,7 @@ export default function RiskSimulator() {
               </div>
 
               {result.outside_training.length > 0 && (
-                <p className="flex gap-2 rounded-xl border border-edge bg-warn-soft px-4 py-3 text-[14px] text-text">
+                <p className="flex gap-2 rounded-xl border border-edge bg-warn-soft px-4 py-3 text-[15px] text-text">
                   <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-fire" />
                   <span>
                     {t(T.untrained)}
@@ -419,7 +419,7 @@ export default function RiskSimulator() {
                 </p>
               )}
 
-              <dl className="grid grid-cols-2 gap-3 text-[14px]">
+              <dl className="grid grid-cols-2 gap-3 text-[15px]">
                 <div className="rounded-xl border border-edge p-3">
                   <dt className="text-muted">{t(T.dryHeat)}</dt>
                   <dd className="num mt-1 font-semibold text-text">{Math.round(result.dry_heat_index * 100)}/100</dd>
@@ -434,26 +434,26 @@ export default function RiskSimulator() {
 
               {result.advisory ? (
                 <div className="flex flex-col gap-2.5 border-t border-edge pt-4">
-                  <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent">
+                  <p className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-accent">
                     <Sparkles aria-hidden className="h-4 w-4" />
                     {t(T.alertText)} ({result.advisory.model_used.startsWith("template") ? t(T.template) : "Gemini"})
                   </p>
-                  <p className="rounded-xl border border-edge bg-raised/50 p-4 text-[15px] leading-relaxed text-text">{result.advisory.alert_khmer}</p>
-                  <p className="text-[14px] leading-relaxed text-muted">{result.advisory.alert_english}</p>
+                  <p className="rounded-xl border border-edge bg-raised/50 p-4 text-[16px] leading-relaxed text-text">{result.advisory.alert_khmer}</p>
+                  <p className="text-[15px] leading-relaxed text-muted">{result.advisory.alert_english}</p>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={writeAlert}
                   disabled={writing || loading}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-[15px] font-medium text-on-accent transition-[filter] hover:brightness-110 disabled:opacity-60"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-[16px] font-medium text-on-accent transition-[filter] hover:brightness-110 disabled:opacity-60"
                 >
                   {writing ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden className="h-4 w-4" />}
                   {t(T.writeAlert)}
                 </button>
               )}
 
-              <p className="text-[13px] text-muted">
+              <p className="text-[14px] text-muted">
                 {t(T.model)}: {result.model_backend}
               </p>
             </div>
@@ -462,7 +462,7 @@ export default function RiskSimulator() {
               <span aria-hidden className="grid h-16 w-16 place-items-center rounded-2xl bg-raised text-accent shadow-card">
                 {shownError ? <TriangleAlert className="h-8 w-8" strokeWidth={1.8} /> : <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.8} />}
               </span>
-              <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-muted">{shownError ?? t(T.updating)}</p>
+              <p className="mt-6 max-w-sm text-[16px] leading-relaxed text-muted">{shownError ?? t(T.updating)}</p>
             </div>
           )}
         </div>

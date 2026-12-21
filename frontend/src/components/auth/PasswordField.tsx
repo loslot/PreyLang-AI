@@ -24,7 +24,7 @@ export function PasswordField({
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={id} className="text-[13px] font-medium text-[#cbd5e1]">{label}<Req /></label>
+          <label htmlFor={id} className="text-[14px] font-medium text-[#cbd5e1]">{label}<Req /></label>
           {labelAction}
         </div>
         <div className="space-field" data-invalid={error ? true : undefined}>
@@ -54,9 +54,9 @@ export function PasswordField({
           </button>
         </div>
         {error ? (
-          <p id={`${id}-error`} className="text-[13px] text-[#fca5a5]">{error}</p>
+          <p id={`${id}-error`} className="text-[14px] text-[#fca5a5]">{error}</p>
         ) : hint ? (
-          <p id={`${id}-hint`} className="text-[13px] text-[#94a3b8]">{hint}</p>
+          <p id={`${id}-hint`} className="text-[14px] text-[#94a3b8]">{hint}</p>
         ) : null}
       </div>
     );
@@ -93,9 +93,9 @@ export function PasswordField({
         </button>
       </div>
       {error ? (
-        <p id={`${id}-error`} className="text-[13px] text-danger">{error}</p>
+        <p id={`${id}-error`} className="text-[14px] text-danger">{error}</p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-[13px] text-muted">{hint}</p>
+        <p id={`${id}-hint`} className="text-[14px] text-muted">{hint}</p>
       ) : null}
     </div>
   );

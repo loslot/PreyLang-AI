@@ -42,15 +42,15 @@ export function ActivityFeed({ items, onOpenIncident }: { items: ActivityItem[] 
                       aria-hidden
                       className={`absolute -left-1.5 top-[15px] h-2.5 w-2.5 rounded-full border-2 bg-panel ${DOT[a.kind] ?? "border-secondary"}`}
                     />
-                    <span className="block text-[13px] font-semibold text-text">{t(label)}</span>
+                    <span className="block text-[14px] font-semibold text-text">{t(label)}</span>
                     {(a.detail || a.actor) && (
-                      <span className="block truncate text-[13px] text-muted">
+                      <span className="block truncate text-[14px] text-muted">
                         {a.detail}
                         {a.detail && a.actor ? " · " : ""}
                         {a.actor}
                       </span>
                     )}
-                    <span className="num block text-[13px] text-muted">
+                    <span className="num block text-[14px] text-muted">
                       {ago(a.at, lang)}
                       {a.incident_id ? ` · #${a.incident_id}` : ""}
                     </span>

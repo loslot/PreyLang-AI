@@ -81,7 +81,8 @@ def _register(c, email="user@test.org", password=PW, **extra):
     c.headers["X-Auth-Scope"] = "user"
     c.get("/api/v1/auth/csrf?scope=user")
     c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf")
-    address = {"village": "Test Village", "commune": "Test Commune", "district": "Test District", "province": "Test Province"}
+    # A real chain from the MEF 2025 list (the location dropdowns only offer real ones).
+    address = {"village": "Ou Thum", "commune": "Banteay Neang", "district": "Mangkul Bourei", "province": "Banteay Meanchey"}
     r = c.post("/api/v1/auth/register", json={"name": "Dara", "email": email, "password": password, **address, **extra})
     c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf") or ""
     return r
@@ -111,6 +112,45 @@ def test_register_rules():
     assert _register(c, email="not-an-email").status_code == 422
     assert _register(c, email="Same@Test.org").status_code == 201
     assert _register(new_client(), email="same@test.org").status_code == 409
+
+
+def test_admin_units_list_each_level():
+    c = new_client()
+    provinces = c.get("/api/v1/layers/admin-units").json()
+    assert provinces["available"] and provinces["level"] == "province"
+    assert {"code": "01", "en": "Banteay Meanchey", "km": "បន្ទាយមានជ័យ"} in provinces["items"]
+    districts = c.get("/api/v1/layers/admin-units?parent=01").json()
+    assert districts["level"] == "district" and any(d["code"] == "0102" for d in districts["items"])
+    assert all(d["code"].startswith("01") and len(d["code"]) == 4 for d in districts["items"])
+    villages = c.get("/api/v1/layers/admin-units?parent=010201").json()
+    assert villages["level"] == "village" and any(v["en"] == "Ou Thum" for v in villages["items"])
+    assert c.get("/api/v1/layers/admin-units?parent=01020101").json()["items"] == []  # a village has no children
+    assert c.get("/api/v1/layers/admin-units?parent=abc").status_code == 422
+
+
+def test_register_location_must_come_from_the_list():
+    made_up = {"village": "Test Village", "commune": "Banteay Neang", "district": "Mangkul Bourei", "province": "Banteay Meanchey"}
+    assert _register(new_client(), **made_up).status_code == 422
+    # Khmer names are accepted and stored in English.
+    khmer = {"village": "អូរធំ", "commune": "បន្ទាយនាង", "district": "មង្គលបូរី", "province": "បន្ទាយមានជ័យ"}
+    r = _register(new_client(), email="km@test.org", **khmer)
+    assert r.status_code == 201, r.text
+    with SessionLocal() as db:
+        u = db.query(User).filter(User.email == "km@test.org").one()
+        assert (u.province, u.district, u.commune, u.village) == ("Banteay Meanchey", "Mangkul Bourei", "Banteay Neang", "Ou Thum")
+
+
+def test_profile_location_update_needs_a_full_real_chain():
+    c = new_client()
+    assert _register(c, email="loc@test.org").status_code == 201
+    assert c.patch("/api/v1/auth/me", json={"village": "Phnum"}).status_code == 422  # one field alone
+    bad = {"province": "Banteay Meanchey", "district": "Mangkul Bourei", "commune": "Banteay Neang", "village": "Nowhere"}
+    assert c.patch("/api/v1/auth/me", json=bad).status_code == 422
+    good = {**bad, "village": "Phnum"}
+    r = c.patch("/api/v1/auth/me", json=good)
+    assert r.status_code == 200, r.text
+    assert r.json()["village"] == "Phnum"
+    assert c.patch("/api/v1/auth/me", json={"name": "Dara K"}).status_code == 200  # no location: untouched
 
 
 def test_session_cookie_is_httponly_samesite():

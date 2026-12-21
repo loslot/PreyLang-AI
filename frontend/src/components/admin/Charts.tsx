@@ -16,8 +16,8 @@ function ChartFrame({ title, sub, children }: { title: string; sub?: string; chi
   return (
     <figure className="m-0 flex min-w-0 flex-col rounded-card border border-edge bg-panel p-6 shadow-card md:p-7">
       <figcaption className="mb-4 flex items-baseline justify-between gap-2">
-        <span className="text-[18px] font-semibold text-text">{title}</span>
-        {sub && <span className="text-[13px] text-muted">{sub}</span>}
+        <span className="text-[19px] font-semibold text-text">{title}</span>
+        {sub && <span className="text-[14px] text-muted">{sub}</span>}
       </figcaption>
       {children}
     </figure>
@@ -33,7 +33,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
   const cur = data[shown];
   return (
     <ChartFrame title={t(A.firesPerDay)} sub={t(A.last7)}>
-      <p className="mb-2 h-5 truncate text-[13px] text-muted" aria-live="polite">
+      <p className="mb-2 h-5 truncate text-[14px] text-muted" aria-live="polite">
         {cur && (
           <>
             {formatDay(cur.date, lang, "short")} ·{" "}
@@ -82,7 +82,7 @@ export function FiresPerDayChart({ data }: { data: AdminOverview["fires_per_day"
       </div>
       <div className="mt-1 flex gap-2">
         {data.map((d) => (
-          <span key={d.date} className="flex-1 truncate text-center text-[12px] text-muted">
+          <span key={d.date} className="flex-1 truncate text-center text-[13px] text-muted">
             {formatDay(d.date, lang, "tiny")}
           </span>
         ))}
@@ -97,7 +97,7 @@ function HBars({ rows, color }: { rows: { key: string; label: string; value: num
   return (
     <ul className="flex flex-col">
       {rows.map((r, i) => (
-        <li key={r.key} className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_44px] items-center gap-2.5 py-[5px] text-[13px]">
+        <li key={r.key} className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_44px] items-center gap-2.5 py-[5px] text-[14px]">
           <span className="truncate text-text" title={r.label}>
             {r.label}
           </span>

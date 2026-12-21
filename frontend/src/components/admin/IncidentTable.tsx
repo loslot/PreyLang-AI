@@ -189,7 +189,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                   }}
                   className={`flex cursor-pointer gap-3 p-4 transition-colors ${sel ? "bg-raised" : "active:bg-raised/60"}`}
                 >
-                  <span className="mt-0.5 grid h-[26px] min-w-[26px] place-items-center rounded-lg bg-raised px-1.5 font-mono text-[13px] font-bold text-accent">
+                  <span className="mt-0.5 grid h-[26px] min-w-[26px] place-items-center rounded-lg bg-raised px-1.5 font-mono text-[14px] font-bold text-accent">
                     {ranked ? i.priority_rank : offset + idx}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -197,7 +197,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       <p className="min-w-0 truncate">
                         <Sanctuary i={i} t={t} />
                       </p>
-                      <span className="shrink-0 num text-[13px] text-muted">{hhmm(i)}</span>
+                      <span className="shrink-0 num text-[14px] text-muted">{hhmm(i)}</span>
                     </div>
                     <p className="truncate text-sm text-muted">{placeLine(i, places.get(i.id))}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -205,7 +205,7 @@ export function IncidentTable({ rows, offset, ranked, loading, places, selectedI
                       <ScoreBadge level={i.risk_level} score={i.max_score} />
                       <PriorityBadge score={i.priority_score} showLabel />
                     </div>
-                    <p className="mt-1.5 text-[13px] text-muted">
+                    <p className="mt-1.5 text-[14px] text-muted">
                       {t(A.teams)}: {i.team_name ?? t(A.unassigned)}
                     </p>
                   </div>
@@ -251,10 +251,10 @@ export function Pagination({
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   const btn =
-    "num inline-flex h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40";
+    "num inline-flex h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <nav aria-label="Pagination" className="flex flex-wrap items-center gap-2.5 border-t border-edge px-4 py-3 text-[13px] text-muted">
+    <nav aria-label="Pagination" className="flex flex-wrap items-center gap-2.5 border-t border-edge px-4 py-3 text-[14px] text-muted">
       <p aria-live="polite">
         {t(A.showing)} <span className="num">{from}–{to}</span> {t(A.of)} <span className="num">{num(total)}</span> {noun ?? t(A.incidentsWord)}
       </p>
@@ -264,7 +264,7 @@ export function Pagination({
         </button>
         {pageList(page, pages).map((p, k) =>
           p === "…" ? (
-            <span key={`e${k}`} aria-hidden className="inline-flex h-[34px] min-w-[34px] items-center justify-center text-[13px] text-muted">
+            <span key={`e${k}`} aria-hidden className="inline-flex h-[34px] min-w-[34px] items-center justify-center text-[14px] text-muted">
               …
             </span>
           ) : (

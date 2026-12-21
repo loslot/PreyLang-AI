@@ -103,7 +103,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
     src: reportPhotoUrl(x.id),
     label: `${t(labelFor(x.kind))} · #${x.id} · ${cambodiaTime(x.created_at, lang)}`,
   }));
-  const pill = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-edge bg-panel px-3 text-[13px] font-medium text-text transition-colors hover:bg-raised";
+  const pill = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-edge bg-panel px-3 text-[14px] font-medium text-text transition-colors hover:bg-raised";
 
   const facts: [LucideIcon, string, React.ReactNode][] = [
     [User, t(T.reporter), r.reporter || <span className="text-muted">{t(T.unknown)}</span>],
@@ -142,7 +142,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="report-drawer-title" className="truncate text-base font-semibold text-text">{t(kindLabel)}</h2>
-            <p className="num text-[13px] text-muted">{t(T.report)} #{r.id}</p>
+            <p className="num text-[14px] text-muted">{t(T.report)} #{r.id}</p>
           </div>
           {r.reviewed_at ? <Chip variant="team">{t(A.reviewed)}</Chip> : <Chip variant="reviewing">{t(A.needsReview)}</Chip>}
           <button
@@ -182,7 +182,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                     onLoad={(e) => setRatio(e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight))}
                     className="relative h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
                   />
-                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[13px] font-medium text-white opacity-90 backdrop-blur transition-opacity group-hover:opacity-100">
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[14px] font-medium text-white opacity-90 backdrop-blur transition-opacity group-hover:opacity-100">
                     <Expand aria-hidden className="h-3.5 w-3.5" /> {t(T.enlargeShort)}
                   </span>
                 </button>
@@ -222,7 +222,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- private, session-protected photo */}
                       <img src={reportPhotoUrl(x.id)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      <span className="num absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-4 text-left text-[12px] text-white">
+                      <span className="num absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-4 text-left text-[13px] text-white">
                         #{x.id}{x.id === r.id ? ` · ${t(T.thisOne)}` : ""}
                       </span>
                     </button>
@@ -248,7 +248,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
           <section className={SECTION}>
             <h3 className="label-caps mb-2">{t(T.note)}</h3>
             {r.note ? (
-              <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-text">{r.note}</p>
+              <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-text">{r.note}</p>
             ) : (
               <p className="text-sm text-muted">{t(T.noNote)}</p>
             )}
@@ -322,7 +322,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
 
                 {others.length > 0 && (
                   <div className="mt-4 border-t border-edge pt-3">
-                    <p className="mb-2 text-[13px] font-medium text-muted">{t(T.otherReports)} ({others.length})</p>
+                    <p className="mb-2 text-[14px] font-medium text-muted">{t(T.otherReports)} ({others.length})</p>
                     <ul className="flex flex-col gap-1.5">
                       {others.map((o) => (
                         <li key={o.id}>
@@ -332,7 +332,7 @@ export function ReportDrawer({ report: r, kindLabel, kindStyle, labelFor, onClos
                             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-raised"
                           >
                             <span className="font-medium text-text">{t(labelFor(o.kind))}</span>
-                            <span className="num text-[13px] text-muted">#{o.id} · {cambodiaTime(o.created_at, lang)}</span>
+                            <span className="num text-[14px] text-muted">#{o.id} · {cambodiaTime(o.created_at, lang)}</span>
                             {!o.reviewed_at && <span aria-hidden className="ml-auto h-2 w-2 rounded-full bg-warn" />}
                           </button>
                         </li>

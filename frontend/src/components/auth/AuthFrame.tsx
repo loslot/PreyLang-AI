@@ -78,7 +78,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             <p className="mt-1 text-sm text-text">{t(T.noData)}</p>
           )}
           {ov?.last_import_finished_at && (
-            <p className="num text-[12px] text-muted">
+            <p className="num text-[13px] text-muted">
               {t(T.update)} {ov.last_import_finished_at.slice(0, 16).replace("T", " ")} UTC
             </p>
           )}

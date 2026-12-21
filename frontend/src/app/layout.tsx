@@ -10,28 +10,22 @@ import "./globals.css";
  * Google answered with a font URL without a file extension (failed Vercel deploys).
  */
 
-// Kantumruy Pro comes in two files (Khmer, Latin). Two families joined in --font-kantumruy (globals.css);
-// the Khmer one has no metric fallback, so Latin letters go on to the Latin file, not to Arial.
-const kantumruyKhmer = localFont({
-  src: "./fonts/KantumruyPro-khmer.woff2",
+// Google Sans for both English and Khmer. Google Fonts serves it per script, so it comes in two files (Latin, Khmer)
+// joined in --font-google-sans (globals.css): Latin first, and Khmer letters, which the Latin file lacks, fall through
+// to the Khmer file. The Khmer one has no metric fallback, so Latin letters never go to Arial.
+const googleSansLatin = localFont({
+  src: "./fonts/GoogleSans-latin.woff2",
   weight: "400 700",
-  variable: "--font-kantumruy-khmer",
+  variable: "--font-gsans-latin",
+  display: "swap",
+});
+
+const googleSansKhmer = localFont({
+  src: "./fonts/GoogleSans-khmer.woff2",
+  weight: "400 700",
+  variable: "--font-gsans-khmer",
   display: "swap",
   adjustFontFallback: false,
-});
-
-const kantumruyLatin = localFont({
-  src: "./fonts/KantumruyPro-latin.woff2",
-  weight: "400 700",
-  variable: "--font-kantumruy-latin",
-  display: "swap",
-});
-
-const inter = localFont({
-  src: "./fonts/Inter-latin.woff2",
-  weight: "400 700",
-  variable: "--font-inter",
-  display: "swap",
 });
 
 const jetbrains = localFont({
@@ -66,7 +60,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruyKhmer.variable} ${kantumruyLatin.variable} ${jetbrains.variable} ${spaceGrotesk.variable}`}>
+    <html lang="km" translate="no" suppressHydrationWarning className={`${googleSansLatin.variable} ${googleSansKhmer.variable} ${jetbrains.variable} ${spaceGrotesk.variable}`}>
       <head>
         {/* Runs before first paint: skip the logo intro if it already played this session
             ("preylang_splash" = SPLASH_KEY in components/ui/Splash.tsx), and apply the saved theme

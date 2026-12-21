@@ -184,12 +184,12 @@ export default function Overview() {
         <section className="relative order-first h-[46vh] min-h-[320px] overflow-hidden rounded-card border border-edge bg-raised shadow-card md:h-[440px] md:[grid-column:1/-1] wide:order-none wide:h-auto wide:min-h-[480px] wide:[grid-column:2/3] wide:[grid-row:1]">
           <MapView incidents={items} ranked={ranked} selectedId={selectedId} onSelect={setSelectedId} padding={padding} />
           <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-edge bg-panel/95 px-4 py-2.5 shadow-card backdrop-blur">
-            <p className="label-caps !text-[12px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
-            <p className="text-[13px] font-semibold text-text">
+            <p className="label-caps !text-[13px]">{day ? formatDay(day, lang, "long") : t(S.noData)}</p>
+            <p className="text-[14px] font-semibold text-text">
               <span className="num">{list ? list.total : "—"}</span> {t(A.firesWord)}
             </p>
           </div>
-          <div className="pointer-events-none absolute bottom-9 right-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-x-3 gap-y-1 rounded-2xl border border-edge bg-panel/95 px-3.5 py-2 text-[13px] text-text shadow-card backdrop-blur sm:gap-4 sm:rounded-full sm:px-4">
+          <div className="pointer-events-none absolute bottom-9 right-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-x-3 gap-y-1 rounded-2xl border border-edge bg-panel/95 px-3.5 py-2 text-[14px] text-text shadow-card backdrop-blur sm:gap-4 sm:rounded-full sm:px-4">
             {(["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const).map((k) => (
               <span key={k} className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-white/80" style={{ background: RISK_MAP_COLORS[k] }} />

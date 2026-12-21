@@ -105,7 +105,7 @@ export function IncidentDrawer({ incident: i, ranked, place, onClose, onChanged 
             <h2 id="incident-drawer-title" className="truncate text-base font-semibold text-text">
               {place?.name ?? placeName(i, t)}
             </h2>
-            <p className="truncate text-[13px] text-muted">
+            <p className="truncate text-[14px] text-muted">
               {place ? placeName(i, t) : `${i.latitude.toFixed(3)}, ${i.longitude.toFixed(3)}`}
               {ranked && <span className="num"> · #{i.priority_rank}</span>}
             </p>
@@ -146,13 +146,13 @@ export function IncidentDrawer({ incident: i, ranked, place, onClose, onChanged 
           {/* Fire prediction, with its exact meaning */}
           <section className={`${SUB_CARD} mt-5`}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-[15px] font-semibold text-text">{t(S.chanceTomorrow)}</h3>
+              <h3 className="text-[16px] font-semibold text-text">{t(S.chanceTomorrow)}</h3>
               <ScoreBadge level={i.risk_level} score={i.max_score} />
             </div>
             <p className="num mt-2 text-[26px] font-bold leading-tight" style={{ color: i.max_score === null ? "var(--color-muted)" : risk.color }}>
               {i.max_score === null ? t(S.noScore) : `${Math.round(i.max_score * 100)}%`}
             </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">{t(SCORE_MEANING)}</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-muted">{t(SCORE_MEANING)}</p>
           </section>
 
           <div className={`${SUB_CARD} mt-4`}>

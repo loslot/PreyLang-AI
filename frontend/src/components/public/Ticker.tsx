@@ -9,10 +9,10 @@ import { P } from "@/lib/publicStrings";
 import { cambodiaTime } from "@/lib/time";
 
 function dotColor(frp: number): string {
-  if (frp >= 100) return "#EF4444";
-  if (frp >= 40) return "#F97316";
-  if (frp >= 12) return "#FB923C";
-  return "#FCD34D";
+  if (frp >= 100) return "var(--color-fire-critical)";
+  if (frp >= 40) return "var(--color-fire-high)";
+  if (frp >= 12) return "var(--color-fire-medium)";
+  return "var(--color-fire-low)";
 }
 
 /** Real latest public NASA detections marquee. Pauses on hover, focus, and off-screen; static with reduced motion. */
@@ -37,12 +37,12 @@ export function Ticker({ items }: { items: Detection[] }) {
       return (
         <li key={`${dup ? "d" : "o"}-${it.id}-${i}`} className="flex shrink-0 items-center gap-2.5 px-5" aria-hidden={dup || undefined}>
           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: dotColor(it.frp) }} />
-          <span className="num text-[14px] text-text">{cambodiaTime(it.time_utc, lang)}</span>
-          <span className="text-[14px] text-muted" lang="en">{place}</span>
-          <span className="rounded border border-edge px-1.5 py-0.5 font-mono text-[12px] text-muted">
+          <span className="num text-[15px] text-text">{cambodiaTime(it.time_utc, lang)}</span>
+          <span className="text-[15px] text-muted" lang="en">{place}</span>
+          <span className="rounded border border-edge px-1.5 py-0.5 font-mono text-[13px] text-muted">
             {it.satellite_label}
           </span>
-          <span className="num text-[14px] text-text">{num(it.frp, 1)} MW</span>
+          <span className="num text-[15px] text-text">{num(it.frp, 1)} MW</span>
         </li>
       );
     });

@@ -70,7 +70,7 @@ function Stepper({ steps, current }: { steps: Step[]; current: string | null }) 
             )}
             <span
               aria-hidden
-              className={`num relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[13px] font-bold transition-colors ${
+              className={`num relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[14px] font-bold transition-colors ${
                 s.done ? "border-accent bg-accent text-on-accent" : isCurrent ? "border-accent bg-panel text-accent" : "border-edge bg-panel text-muted"
               }`}
             >
@@ -94,7 +94,7 @@ function Card({ Icon, title, done, children }: { Icon: LucideIcon; title: string
         <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-raised text-accent">
           <Icon className="h-4 w-4" />
         </span>
-        <h4 className="flex-1 text-[15px] font-semibold text-text">{title}</h4>
+        <h4 className="flex-1 text-[16px] font-semibold text-text">{title}</h4>
         {done && <Check aria-hidden className="h-4 w-4 text-accent" strokeWidth={3} />}
       </div>
       <div className="mt-3">{children}</div>
@@ -188,7 +188,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
     <section className="mt-5" aria-label={t(A.workflow)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-text">{t(A.workflow)}</h3>
-        <span className="flex items-center gap-2 text-[13px] text-muted">
+        <span className="flex items-center gap-2 text-[14px] text-muted">
           <span className="sr-only">{t(A.currentStatus)}</span>
           <StatusBadge status={d.status} />
         </span>
@@ -221,7 +221,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                   <SelectChevron />
                 </span>
                 {nearest?.team_name && (
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[14px] text-muted">
                     {t({ km: `ក្រុមជិតបំផុត៖ ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} គ.ម)`, en: `Nearest team: ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} km)` })}
                   </p>
                 )}
@@ -367,7 +367,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                       >
                         {spin("report-link") || <Copy aria-hidden className="h-4 w-4" />} {t({ km: "ចម្លងតំណរាយការណ៍", en: "Copy report link" })}
                       </button>
-                      {chatOk && <span className="text-[13px] text-muted">{chat}</span>}
+                      {chatOk && <span className="text-[14px] text-muted">{chat}</span>}
                     </div>
                     {!chatOk && (
                       <p className="text-sm text-muted">
@@ -385,7 +385,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                         aria-label={t({ km: "តំណរាយការណ៍", en: "Report link" })}
                         value={reportUrl}
                         onFocus={(e) => e.currentTarget.select()}
-                        className="w-full rounded-[10px] border border-edge bg-panel px-2.5 py-1.5 font-mono text-[13px] text-text"
+                        className="w-full rounded-[10px] border border-edge bg-panel px-2.5 py-1.5 font-mono text-[14px] text-text"
                       />
                     )}
                   </div>
@@ -404,7 +404,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <pre className="scroll-quiet max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-raised p-3 font-sans text-[13px] leading-relaxed text-text">
+                <pre className="scroll-quiet max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-raised p-3 font-sans text-[14px] leading-relaxed text-text">
                   {latest.message_text}
                 </pre>
                 <div className="flex flex-wrap items-center gap-2">
@@ -510,7 +510,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {unreviewed.length > 0 && <p className="text-[13px] text-muted">{t(A.closeNeedsReview)}</p>}
+                  {unreviewed.length > 0 && <p className="text-[14px] text-muted">{t(A.closeNeedsReview)}</p>}
                   <button
                     type="button"
                     className={`${current === "close" ? PRIMARY : SECONDARY} ml-auto`}

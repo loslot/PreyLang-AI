@@ -78,16 +78,27 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
   Close with Escape (skip it if `e.defaultPrevented`), ×, or a backdrop click. `PhotoViewer` sits above it at z-70 and takes Escape first.
 - Theme tokens live in `app/globals.css` `@theme`: `bg panel raised edge text muted faint accent secondary indigo danger warn fire-*`.
   `fire-*` is used **only** for fire and risk. Dark is the default; light is `html[data-theme="light"]`.
+  Add class `theme-light` to force the light palette on one subtree (the ranger page `/r/[token]`, read in sunlight). No hex colours in components except map layers and brand logos.
+- User location (register, account settings) is chosen, never typed: `components/ui/LocationSelect.tsx`, four linked dropdowns
+  (province > district > commune > village) fed by `GET /api/v1/layers/admin-units?parent=<code>` (MEF 2025 list,
+  `services/geography_service.py`). Stored as the official English names; the API rejects any chain not on the list.
 - Times: `lib/time.ts` → `cambodiaTime(iso, lang)` (UTC+7) and `hhmm()`. The API sends UTC.
 
 ## Features changed in this branch (Dev_Vandeth, Dec 2026, not yet committed unless git says otherwise)
 - **Login / register design** (`components/auth/`):
+  - **Current (Dec 2026, the user's decision):** `/login`, `/admin/login`, `/register` and `/forgot-password` use `SpaceAuthLayout` (animated 3D solar system,
+    `components/space/`, glass panel, `space-*` CSS in `globals.css`). Keep it: it is the one allowed exception to the calm-UI rule below.
+    Inside its right panel the form is the forest-green design: `AuthCard3D` + `AuthHeading` + `LoginForm` (green fields, `auth3d-key` button),
+    The panel has a theme switch: it gets `.theme-dark` or `.theme-light` (globals.css) from the site theme, which brings back the
+    forest palette over the sky-blue `space-ui` tokens. Light mode = light frosted panel and white card; the solar system stays dark.
+    It respects reduce motion (still frame, no shooting stars). `/reset-password` still uses `AuthFrame`.
+  - Older design, kept for `/reset-password` and for reference:
   - `AuthFrame.tsx`: shared by login, admin login, register, forgot and reset pages. Left: the public FireMap (**do not touch the map**).
     Right: the form column, which now has `EarthBackdrop.tsx` behind it.
   - `EarthBackdrop.tsx`: blurred EOX Sentinel‑2 satellite tiles (z6, x49–51, y28–30, centred on Cambodia) plus the required
     "Imagery: Sentinel‑2 cloudless 2024 by EOX (CC BY‑NC‑SA 4.0)" credit line.
   - `AuthCard3D.tsx`: a frosted glass card with a soft shadow and a **subtle 2.5° tilt** toward the mouse (off on touch screens
-    and with reduce motion). `tone="indigo"` is for admin; the user pages are green.
+    and with reduce motion). All sign-in pages (user and admin) use the green tone; `tone="indigo"` exists but is not used.
   - CSS classes in `globals.css`: `.auth3d*`, `.auth3d-key` (button with a pressed-down look), `.earth-backdrop*`.
   - Login pages: `app/login`, `app/admin/login` → `AuthCard3D` + `AuthHeading` + `LoginForm`. `app/register/page.tsx` uses the same card,
     has icon inputs, and groups the location fields (village/commune/district/province) in a 2×2 grid inside a fieldset.
@@ -114,6 +125,7 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
 
 ## How the user likes to work (important)
 - Wants a **clean, calm UI**. Flashy effects (spinning globe, glows, glare, floating icons) were rejected: "if I am a user I will be shocked".
+  Exception: the solar system animation on the login, admin login and register pages is wanted. Keep it.
   Subtle depth is fine: a soft shadow, a small tilt, a button that presses down, blur and glass.
 - Likes visual features with images and maps. "We can scroll", so bigger content is OK.
 - "Don't touch the map" when asked to restyle something next to it.

@@ -79,7 +79,7 @@ export function SocialAuthButtons({ space = false }: { space?: boolean }) {
             );
           })}
         </div>
-        <div className="my-6 flex items-center gap-3 text-[12px] uppercase tracking-[0.14em] text-[#64748b]" role="separator">
+        <div className="my-6 flex items-center gap-3 text-[13px] uppercase tracking-[0.14em] text-[#64748b]" role="separator">
           <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#334155]" />
           {t(T.or)}
           <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#334155]" />
@@ -103,7 +103,7 @@ export function SocialAuthButtons({ space = false }: { space?: boolean }) {
               }}
               aria-disabled={pending !== null}
               aria-busy={busy}
-              className={`relative inline-flex min-h-12 w-full items-center justify-center rounded-full border px-12 text-[15px] font-semibold shadow-sm transition duration-150 focus:outline-none focus-visible:ring-4 ${p.className} ${pending && !busy ? "pointer-events-none opacity-50" : ""}`}
+              className={`relative inline-flex min-h-12 w-full items-center justify-center rounded-full border px-12 text-[16px] font-semibold shadow-sm transition duration-150 focus:outline-none focus-visible:ring-4 ${p.className} ${pending && !busy ? "pointer-events-none opacity-50" : ""}`}
             >
               <span className="absolute left-4 inline-flex h-6 w-6 items-center justify-center">
                 {busy ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : p.mark}
@@ -113,7 +113,7 @@ export function SocialAuthButtons({ space = false }: { space?: boolean }) {
           );
         })}
       </div>
-      <div className="mt-6 flex items-center gap-3 text-[13px] uppercase tracking-wide text-muted" role="separator">
+      <div className="mt-6 flex items-center gap-3 text-[14px] uppercase tracking-wide text-muted" role="separator">
         <span className="h-px flex-1 bg-edge" />
         {t(T.or)}
         <span className="h-px flex-1 bg-edge" />

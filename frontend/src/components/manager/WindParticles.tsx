@@ -127,7 +127,7 @@ export function WindParticles({ map, lon, lat, towardDeg, speedKmh }: {
       <canvas ref={canvas} aria-hidden className="pointer-events-none absolute left-0 top-0 z-[1]" />
       <div
         ref={label}
-        className="pointer-events-none absolute left-0 top-0 z-[2] whitespace-nowrap rounded-md border border-edge bg-bg/85 px-2 py-1 text-[13px] text-text"
+        className="pointer-events-none absolute left-0 top-0 z-[2] whitespace-nowrap rounded-md border border-edge bg-bg/85 px-2 py-1 text-[14px] text-text"
       >
         {t(LABEL)} · {COMPASS[lang][Math.round(towardDeg / 45) % 8]}
         {speedKmh !== null && <span className="num"> {Math.round(speedKmh)} km/h</span>}

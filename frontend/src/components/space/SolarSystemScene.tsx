@@ -4,10 +4,10 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { usePrefs } from "@/lib/prefs";
 import { makeLandTexture } from "./earthTexture";
-import { PLANETS, SUN_RADIUS, orbitSpeed, type PlanetSpec } from "./planets";
+import { PLANETS, SUN_RADIUS, glowColor, orbitSpeed, type PlanetSpec } from "./planets";
 import {
   ATMO_FRAG, ATMO_VERT, CLOUD_FRAG, CORONA_FRAG, CORONA_VERT, ORBIT_FRAG, ORBIT_VERT, PLANET_FRAG, PLANET_VERT,
-  RING_FRAG, RING_VERT, SKY_FRAG, SKY_VERT, STAR_FRAG, STAR_VERT, SUN_FRAG,
+  RING_FRAG, RING_VERT, SKY_FRAG, SKY_VERT, STAR_FRAG, STAR_VERT, SUN_FRAG, TAIL_FRAG, TAIL_VERT,
 } from "./shaders";
 
 type Props = {
@@ -25,18 +25,24 @@ type Body = {
   clouds?: THREE.Mesh;
   moonPivot?: THREE.Group;
   orbitMat: THREE.ShaderMaterial;
+  tail: { geo: THREE.BufferGeometry; pos: Float32Array; jitter: Float32Array; mat: THREE.ShaderMaterial };
   atmoMat?: THREE.ShaderMaterial;
+  /** 0..1, how far the planet is across the Sun's disc as seen from the camera (eased). */
+  transit: number;
   ringMat?: THREE.ShaderMaterial;
   angle: number;
   label: HTMLDivElement;
 };
 
 const TAU = Math.PI * 2;
+/** Particles in each planet's comet tail. */
+const TAIL_N = 56;
 
 /**
  * Realistic, animated solar system for the sign-in pages. Plain Three.js (no extra deps),
  * procedural shader surfaces, one draw loop that pauses off-screen / in background tabs,
  * and a single still frame when reduced motion is on.
+ * Drag to orbit the view, wheel or pinch to zoom, double-click to reset.
  */
 export default function SolarSystemScene({ insetRight = 0, showLabels = true, onReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -190,10 +196,38 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       og.setAttribute("aAngle", new THREE.BufferAttribute(ang, 1));
       const orbitMat = track(new THREE.ShaderMaterial({
         vertexShader: ORBIT_VERT, fragmentShader: ORBIT_FRAG,
-        uniforms: { uHead: { value: 0 }, uColor: { value: new THREE.Color(0x7dd3fc) }, uBase: { value: 0.07 }, uTrail: { value: 0.55 } },
+        uniforms: {
+          uHead: { value: 0 }, uColor: { value: new THREE.Color(0x7dd3fc) }, uGlow: { value: new THREE.Color(...glowColor(spec)) },
+          uBase: { value: 0.07 }, uTrail: { value: 0.95 }, uDecay: { value: 1.5 },
+        },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
       orbitGroup.add(new THREE.Line(og, orbitMat));
+
+      // Comet tail: TAIL_N sparkling particles behind the planet, spreading out as they fall back.
+      const tailPos = new Float32Array(TAIL_N * 3), tailT = new Float32Array(TAIL_N), tailPhase = new Float32Array(TAIL_N);
+      const jitter = new Float32Array(TAIL_N * 2);
+      for (let i = 0; i < TAIL_N; i++) {
+        tailT[i] = i / (TAIL_N - 1);
+        tailPhase[i] = Math.random();
+        jitter[i * 2] = (Math.random() - 0.5) * 2;
+        jitter[i * 2 + 1] = (Math.random() - 0.5) * 2;
+      }
+      const tailGeo = track(new THREE.BufferGeometry());
+      tailGeo.setAttribute("position", new THREE.BufferAttribute(tailPos, 3));
+      tailGeo.setAttribute("aT", new THREE.BufferAttribute(tailT, 1));
+      tailGeo.setAttribute("aPhase", new THREE.BufferAttribute(tailPhase, 1));
+      const tailMat = track(new THREE.ShaderMaterial({
+        vertexShader: TAIL_VERT, fragmentShader: TAIL_FRAG,
+        uniforms: {
+          uTime: shared.uTime, uPixelRatio: { value: renderer.getPixelRatio() }, uSize: { value: 5 + spec.radius * 7 },
+          uColor: { value: new THREE.Color(...glowColor(spec)) }, uBoost: { value: 0 },
+        },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      const tailPts = new THREE.Points(tailGeo, tailMat);
+      tailPts.frustumCulled = false;
+      orbitGroup.add(tailPts);
 
       const anchor = new THREE.Group();
       orbitGroup.add(anchor);
@@ -270,7 +304,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       label.innerHTML = `<span class="space-label-dot"></span><span class="space-label-text"></span>`;
       labelLayer.appendChild(label);
 
-      return { spec, anchor, spin, clouds, moonPivot, orbitMat, atmoMat, ringMat, angle: Math.random() * TAU, label };
+      return { spec, anchor, spin, clouds, moonPivot, orbitMat, tail: { geo: tailGeo, pos: tailPos, jitter, mat: tailMat }, atmoMat, ringMat, angle: Math.random() * TAU, label, transit: 0 };
     });
 
     let disposed = false;
@@ -308,6 +342,64 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
     };
     if (!still) window.addEventListener("pointermove", onPointer, { passive: true });
 
+    // ---- User transform: drag to orbit, wheel / pinch to zoom, double-click to reset.
+    // `goal` is what the user asked for; `view` eases toward it each frame (instantly with reduced motion).
+    const ZOOM_MIN = 0.4, ZOOM_MAX = 2.2, EL_MIN = 0.04, EL_MAX = 1.45;
+    const goal = { az: 0, el: 0, zoom: 1 };
+    const view = { az: 0, el: 0, zoom: 1 };
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinchStart = 0, pinchZoom = 1;
+    const redrawIfStill = () => { if (still) { Object.assign(view, goal); render(performance.now()); } };
+    const clampGoal = () => {
+      goal.zoom = THREE.MathUtils.clamp(goal.zoom, ZOOM_MIN, ZOOM_MAX);
+      goal.el = THREE.MathUtils.clamp(goal.el, EL_MIN - 0.42, EL_MAX - 0.42);
+    };
+    const gap = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      canvas.setPointerCapture(e.pointerId);
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { pinchStart = gap(); pinchZoom = goal.zoom; }
+      canvas.dataset.dragging = "true";
+    };
+    const onMove = (e: PointerEvent) => {
+      const prev = touches.get(e.pointerId);
+      if (!prev) return;
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size >= 2) {
+        if (pinchStart > 0) goal.zoom = pinchZoom * (pinchStart / Math.max(1, gap()));
+      } else {
+        goal.az -= dx * 0.006;
+        goal.el += dy * 0.004;
+      }
+      clampGoal();
+      redrawIfStill();
+    };
+    const onUp = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      if (touches.size < 2) pinchStart = 0;
+      if (!touches.size) delete canvas.dataset.dragging;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); // zoom the scene instead of scrolling the page while over it
+      goal.zoom *= Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
+      clampGoal();
+      redrawIfStill();
+    };
+    const onReset = () => { goal.az = 0; goal.el = 0; goal.zoom = 1; redrawIfStill(); };
+    canvas.style.touchAction = "none";
+    canvas.classList.add("space-canvas");
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    canvas.addEventListener("dblclick", onReset);
+
     let dist = 40;
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
@@ -328,6 +420,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
     ro.observe(el);
 
     const v = new THREE.Vector3();
+    const w = new THREE.Vector3();
     const project = (o: THREE.Object3D) => {
       o.getWorldPosition(v).project(camera);
       return { x: (v.x * 0.5 + 0.5) * el.clientWidth, y: (-v.y * 0.5 + 0.5) * el.clientHeight, z: v.z };
@@ -343,12 +436,19 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       const t = still ? 40 : elapsed;
       shared.uTime.value = t + 20;
 
-      // Camera: slow cinematic drift plus damped pointer parallax.
-      pointer.sx += (pointer.x - pointer.sx) * Math.min(1, dt * 2.2);
-      pointer.sy += (pointer.y - pointer.sy) * Math.min(1, dt * 2.2);
-      const az = baseAz + Math.sin(t * 0.025) * 0.12 + pointer.sx * 0.08;
-      const el2 = 0.42 + Math.sin(t * 0.018) * 0.03 - pointer.sy * 0.04;
-      camera.position.set(Math.sin(az) * Math.cos(el2) * dist, Math.sin(el2) * dist, Math.cos(az) * Math.cos(el2) * dist);
+      // Camera: slow cinematic drift, damped pointer parallax (paused while dragging), plus the user's own transform.
+      const ease = Math.min(1, dt * 7);
+      view.az += (goal.az - view.az) * ease;
+      view.el += (goal.el - view.el) * ease;
+      view.zoom += (goal.zoom - view.zoom) * ease;
+      if (!touches.size) {
+        pointer.sx += (pointer.x - pointer.sx) * Math.min(1, dt * 2.2);
+        pointer.sy += (pointer.y - pointer.sy) * Math.min(1, dt * 2.2);
+      }
+      const az = baseAz + view.az + Math.sin(t * 0.025) * 0.12 + pointer.sx * 0.08;
+      const el2 = THREE.MathUtils.clamp(0.42 + view.el + Math.sin(t * 0.018) * 0.03 - pointer.sy * 0.04, EL_MIN, EL_MAX);
+      const d = dist * view.zoom;
+      camera.position.set(Math.sin(az) * Math.cos(el2) * d, Math.sin(el2) * d, Math.cos(az) * Math.cos(el2) * d);
       camera.lookAt(0, -1.2, 0);
       sky.position.copy(camera.position);
       farStars.position.copy(camera.position);
@@ -366,6 +466,19 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
         const a = spec.orbit, b = a * Math.sqrt(1 - spec.ecc * spec.ecc), c = a * spec.ecc;
         body.anchor.position.set(Math.cos(body.angle) * a - c, 0, Math.sin(body.angle) * b);
         body.orbitMat.uniforms.uHead.value = ((body.angle % TAU) + TAU) % TAU;
+
+        // Comet tail: points along the orbit behind the planet, same arc length for every planet,
+        // drifting outward and up/down the further back they are.
+        const tp = body.tail.pos, jit = body.tail.jitter, step = 0.075 / a;
+        for (let i = 0; i < TAIL_N; i++) {
+          const k = i / (TAIL_N - 1), ang = body.angle - i * step;
+          const spread = k * k * (0.35 + spec.radius * 0.5);
+          const wob = Math.sin(t * 1.7 + i * 0.6) * 0.05 * k;
+          tp[i * 3] = Math.cos(ang) * (a + jit[i * 2] * spread + wob) - c;
+          tp[i * 3 + 1] = jit[i * 2 + 1] * spread * 0.45;
+          tp[i * 3 + 2] = Math.sin(ang) * (b + jit[i * 2] * spread + wob);
+        }
+        (body.tail.geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
         body.spin.rotation.y = t * spec.day;
         const rs = body.spin.userData.ringSpin as THREE.Object3D | undefined;
         if (rs) rs.rotation.y = t * spec.day * 0.2;
@@ -380,6 +493,26 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
 
       renderer.render(scene, camera);
 
+      // Transit: a planet crossing in front of the Sun's disc (as seen from the camera) lights up from behind:
+      // brighter atmosphere rim, a flaring comet tail and orbit trail, and a glowing label.
+      const sunScreen = project(sun);
+      const camToSun = camera.position.distanceTo(sun.position);
+      const sunPx = (SUN_RADIUS / (camToSun * Math.tan((camera.fov * Math.PI) / 360))) * (canvas.clientHeight / 2);
+      const tEase = still ? 1 : Math.min(1, dt * 5);
+      for (const body of bodies) {
+        body.anchor.getWorldPosition(w);
+        const inFront = camera.position.distanceTo(w) < camToSun;
+        const p = project(body.anchor);
+        const off = Math.hypot(p.x - sunScreen.x, p.y - sunScreen.y);
+        const goalT = inFront ? THREE.MathUtils.clamp(1 - (off - sunPx * 0.5) / (sunPx * 1.8), 0, 1) : 0;
+        body.transit += (goalT - body.transit) * tEase;
+        const tr = body.transit;
+        if (body.atmoMat && body.spec.atmo) body.atmoMat.uniforms.uStrength.value = body.spec.atmo.strength * (1 + tr * 3);
+        body.tail.mat.uniforms.uBoost.value = tr * 1.6;
+        body.orbitMat.uniforms.uTrail.value = 0.95 + tr * 1.2;
+        body.label.dataset.transit = String(tr > 0.25);
+      }
+
       // Labels follow their planets; hidden behind the camera or when turned off.
       const show = opts.current.showLabels;
       const lng = langRef.current;
@@ -393,7 +526,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
         const visible = show && p.z < 1;
         body.label.dataset.show = String(visible);
         if (visible) {
-          const off = Math.max(10, body.spec.radius * 1400 / dist);
+          const off = Math.max(10, body.spec.radius * 1400 / d);
           body.label.style.transform = `translate3d(${(p.x + off).toFixed(1)}px, ${(p.y - off * 0.6).toFixed(1)}px, 0)`;
         }
       }
@@ -448,6 +581,12 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onPointer);
       canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("wheel", onWheel);
+      canvas.removeEventListener("dblclick", onReset);
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
       labelLayer.remove();

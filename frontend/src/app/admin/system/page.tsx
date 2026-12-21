@@ -126,7 +126,7 @@ export default function SystemPage() {
                     <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
                     <span className="truncate" title={v}>{niceValue(v)}</span>
                   </dd>
-                  <dd className="mt-1 text-[13px] text-muted">{niceValue(hint)}</dd>
+                  <dd className="mt-1 text-[14px] text-muted">{niceValue(hint)}</dd>
                 </div>
               ))}
         </dl>
@@ -148,7 +148,7 @@ export default function SystemPage() {
               </span>
               <span className="min-w-0">
                 <span className="block font-semibold text-text">{label}</span>
-                <span className="block text-[13px] text-muted">{hint}</span>
+                <span className="block text-[14px] text-muted">{hint}</span>
               </span>
             </button>
           ))}

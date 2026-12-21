@@ -34,7 +34,7 @@ export function PageHeader({
 /* Buttons: 40px (32px small), rounded-10, press scale 0.97. */
 const BASE =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap border font-medium transition-[background-color,filter,transform] duration-150 ease-forest active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
-const SIZE = { md: "min-h-10 rounded-[10px] px-4 text-sm", sm: "min-h-8 rounded-lg px-2.5 text-[13px]" } as const;
+const SIZE = { md: "min-h-10 rounded-[10px] px-4 text-sm", sm: "min-h-8 rounded-lg px-2.5 text-[14px]" } as const;
 const KIND = {
   default: "border-edge bg-panel text-text hover:bg-raised",
   primary: "border-accent bg-accent text-on-accent hover:brightness-110",
@@ -57,7 +57,7 @@ export const BTN_SM = btn("default", "sm");
 
 /* Inputs and selects: 44px, rounded-10, accent focus ring. With a leading icon add pl-10. */
 export const INPUT =
-  "min-h-11 w-full rounded-[10px] border border-edge bg-panel px-3 text-[15px] text-text placeholder:text-muted/80 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
+  "min-h-11 w-full rounded-[10px] border border-edge bg-panel px-3 text-[16px] text-text placeholder:text-muted/80 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
 export const INPUT_ICON = "pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted";
 
 function Chevron({ className = "text-muted" }: { className?: string }) {

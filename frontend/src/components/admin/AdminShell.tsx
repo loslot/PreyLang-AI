@@ -102,7 +102,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                   href={href}
                   aria-current={active ? "page" : undefined}
                   title={t(label)}
-                  className={`relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors md:justify-center lg:justify-start ${
+                  className={`relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[16px] transition-colors md:justify-center lg:justify-start ${
                     active ? "bg-raised font-semibold text-accent" : "font-medium text-muted hover:bg-raised hover:text-text"
                   }`}
                 >
@@ -116,7 +116,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
                   <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
                   <span className="sr-only truncate lg:not-sr-only">{t(label)}</span>
                   {count !== null && (
-                    <span className="num absolute right-1 top-1 rounded-full bg-accent px-1.5 text-[12px] leading-4 text-on-accent lg:static lg:ml-auto lg:px-2 lg:text-[13px] lg:leading-5">
+                    <span className="num absolute right-1 top-1 rounded-full bg-accent px-1.5 text-[13px] leading-4 text-on-accent lg:static lg:ml-auto lg:px-2 lg:text-[14px] lg:leading-5">
                       {count}
                     </span>
                   )}
@@ -133,7 +133,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               </span>
               <div className="hidden min-w-0 flex-1 lg:block">
                 <p className="truncate text-sm font-semibold text-text">{me.name}</p>
-                <p className="truncate text-[13px] text-muted">{me.email}</p>
+                <p className="truncate text-[14px] text-muted">{me.email}</p>
               </div>
             </>
           )}
@@ -157,7 +157,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           <p className="hidden min-w-0 truncate text-sm text-muted sm:block">
             <span lang="en">PreyLang-AI</span> / <span className="font-semibold text-text">{t(current.label)}</span>
           </p>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-[13px] font-medium text-accent">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-[14px] font-medium text-accent">
             <span aria-hidden className="live-dot h-[7px] w-[7px] rounded-full bg-accent" />
             <span className="hidden sm:inline">{t(A.liveWord)} · </span>
             <span lang="en">NASA FIRMS</span>
@@ -185,7 +185,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${active ? "font-semibold text-accent" : "text-muted"}`}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[14px] ${active ? "font-semibold text-accent" : "text-muted"}`}
             >
               <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
               <span className="max-w-full truncate px-1">{t(label)}</span>
@@ -196,7 +196,7 @@ export function AdminShell({ children, status }: { children: React.ReactNode; st
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
-          className="flex flex-col items-center justify-center gap-0.5 text-[13px] text-muted"
+          className="flex flex-col items-center justify-center gap-0.5 text-[14px] text-muted"
         >
           <Menu aria-hidden className="h-5 w-5" strokeWidth={1.75} />
           {t(A.more)}

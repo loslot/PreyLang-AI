@@ -13,7 +13,8 @@ import { CARD, Card, Chip, EmptyState, StatCard, TABLE, TD, TH, THEAD, TR, Table
 const PAGE_SIZE = 10;
 const BATCH = 50;
 const MAX_USERS = 2000;
-const AVATAR_COLORS = ["#17603C", "#115E59", "#0F766E", "#4338CA", "#B45309", "#9D174D", "#1D4ED8", "#047857"];
+// Theme tokens only (docs/AGENT.md); never fire-*/danger/warn, which carry meaning.
+const AVATAR_COLORS = ["bg-accent/20 text-accent", "bg-secondary-soft text-secondary", "bg-indigo-soft text-indigo", "bg-amber-soft text-amber"];
 
 function when(iso: string | null) {
   return iso ? iso.slice(0, 16).replace("T", " ") : null;
@@ -24,8 +25,7 @@ function Avatar({ u, size = "md" }: { u: UserRow; size?: "md" | "lg" }) {
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${size === "lg" ? "h-16 w-16 text-2xl" : "h-[34px] w-[34px] text-sm"}`}
-      style={{ background: color }}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold ${color} ${size === "lg" ? "h-16 w-16 text-2xl" : "h-[34px] w-[34px] text-sm"}`}
     >
       {(u.name.trim()[0] ?? "?").toUpperCase()}
     </span>
@@ -212,7 +212,7 @@ export default function UsersPage() {
                               {u.name}
                               {self && ` (${t(A.you)})`}
                             </span>
-                            {self && <span className="block text-[13px] text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
+                            {self && <span className="block text-[14px] text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
                           </span>
                         </span>
                       </td>
@@ -295,12 +295,12 @@ export default function UsersPage() {
                     <Avatar u={u} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="num text-[12px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
+                        <span className="num text-[13px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
                         <span className="min-w-0 truncate font-semibold text-text">
                           {u.name}
                           {self && ` (${t(A.you)})`}
                         </span>
-                        {self && <span className="text-[12px] font-medium text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
+                        {self && <span className="text-[13px] font-medium text-accent">{km ? "គណនីរបស់អ្នក" : "Your account"}</span>}
                       </div>
                       <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted">
                         <span className="min-w-0 truncate text-text" title={u.email}>{u.email}</span>
@@ -317,7 +317,7 @@ export default function UsersPage() {
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {rolePill(u)}
                         {statusPill(u)}
-                        <span className="num text-[12px] text-muted">
+                        <span className="num text-[13px] text-muted">
                           {km ? "ចូលចុងក្រោយ៖ " : "Last login: "}
                           {when(u.last_login_at) ?? "—"}
                         </span>
@@ -399,7 +399,7 @@ function UserDialog({
     <div className="flex items-start gap-3 py-3 sm:items-center">
       <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted sm:mt-0" />
       <dt className="w-24 shrink-0 text-sm text-muted sm:w-32">{label}</dt>
-      <dd className="min-w-0 flex-1 break-all text-[15px] text-text sm:break-words">{value}</dd>
+      <dd className="min-w-0 flex-1 break-all text-[16px] text-text sm:break-words">{value}</dd>
     </div>
   );
 

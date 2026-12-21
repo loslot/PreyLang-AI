@@ -59,11 +59,11 @@ export function NearMeLive({ detections, onHere, autoFocus = false }: {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={check} disabled={busy} autoFocus={autoFocus}
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] border border-edge bg-raised px-4 text-[15px] font-medium text-text transition-colors hover:border-accent disabled:opacity-60">
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] border border-edge bg-raised px-4 text-[16px] font-medium text-text transition-colors hover:border-accent disabled:opacity-60">
         {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LocateFixed aria-hidden className="h-4 w-4 text-accent" />}
         {t(L.nearMe)}
       </button>
-      <div aria-live="polite" className="text-[14px]">
+      <div aria-live="polite" className="text-[15px]">
         {res && "error" in res && <p className="text-text">{res.error}</p>}
         {res && "n" in res && (
           res.n === 0 ? (
@@ -75,9 +75,9 @@ export function NearMeLive({ detections, onHere, autoFocus = false }: {
             </p>
           )
         )}
-        {res && <p className="mt-1 text-[13px] text-muted">{t(L.emergency)}</p>}
+        {res && <p className="mt-1 text-[14px] text-muted">{t(L.emergency)}</p>}
       </div>
-      <p className="text-[13px] text-faint">{t(L.nearPrivacy)}</p>
+      <p className="text-[14px] text-faint">{t(L.nearPrivacy)}</p>
     </div>
   );
 }

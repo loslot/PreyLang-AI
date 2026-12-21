@@ -58,12 +58,12 @@ export function CardHeader({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h2 id={id} className={`font-semibold text-text ${size === "lg" ? "text-[18px]" : "text-[17px]"}`}>
+        <h2 id={id} className={`font-semibold text-text ${size === "lg" ? "text-[19px]" : "text-[18px]"}`}>
           {title}
         </h2>
-        {sub && <p className={`text-muted ${size === "lg" ? "mt-0.5 text-[13px]" : "text-[13px]"}`}>{sub}</p>}
+        {sub && <p className={`text-muted ${size === "lg" ? "mt-0.5 text-[14px]" : "text-[14px]"}`}>{sub}</p>}
       </div>
-      {right && <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] text-muted">{right}</div>}
+      {right && <div className="ml-auto flex flex-wrap items-center gap-2 text-[14px] text-muted">{right}</div>}
     </div>
   );
 }
@@ -107,21 +107,21 @@ export function Kpi({
           ) : (
             <p className={`num truncate text-[28px] font-semibold leading-none tracking-tight md:text-[30px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{typeof value === "number" ? num(value) : value}</p>
           )}
-          <p className="mt-2 truncate text-[14px] text-muted">{label}</p>
-          {sub && <div className="mt-1 truncate text-[12px] text-faint">{sub}</div>}
+          <p className="mt-2 truncate text-[15px] text-muted">{label}</p>
+          {sub && <div className="mt-1 truncate text-[13px] text-faint">{sub}</div>}
         </div>
       </div>
     );
   }
   return (
     <div className={`${CARD} relative overflow-hidden px-5 py-4 sm:px-6 sm:py-5 ${className}`}>
-      <p className="relative truncate text-[13px] font-medium text-muted">{label}</p>
+      <p className="relative truncate text-[14px] font-medium text-muted">{label}</p>
       {loading ? (
         <span className="mt-1.5 block h-7 w-16 animate-pulse rounded-lg bg-raised" />
       ) : (
         <p className={`num relative mt-2 truncate text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px] ${hot ? "text-fire" : "text-text"} ${valueClass}`}>{typeof value === "number" ? num(value) : value}</p>
       )}
-      {sub && <p className="relative mt-2 truncate text-[13px] text-muted">{sub}</p>}
+      {sub && <p className="relative mt-2 truncate text-[14px] text-muted">{sub}</p>}
       {Icon && (
         <Icon aria-hidden className="absolute right-3.5 top-1/2 hidden h-10 w-10 -translate-y-1/2 text-accent opacity-[0.22] sm:block" strokeWidth={1.4} />
       )}
@@ -200,7 +200,7 @@ export function Chip({
     <span
       title={title}
       style={style}
-      className={`inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full border border-transparent px-[9px] py-0.5 text-[13px] font-medium ${CHIP_VARIANT[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full border border-transparent px-[9px] py-0.5 text-[14px] font-medium ${CHIP_VARIANT[variant]} ${className}`}
     >
       {Icon && <Icon aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />}
       {children}
@@ -212,7 +212,7 @@ export function Chip({
 
 export const TABLE = "w-full border-collapse text-left text-sm";
 export const THEAD = "bg-[color-mix(in_srgb,var(--color-raised)_55%,var(--color-panel))]";
-export const TH = "whitespace-nowrap border-b border-edge px-5 py-3.5 text-[13px] font-semibold text-muted";
+export const TH = "whitespace-nowrap border-b border-edge px-5 py-3.5 text-[14px] font-semibold text-muted";
 export const TD = "border-b border-edge px-5 py-4 align-middle";
 export const TR = "transition-colors hover:bg-raised/50 [&:last-child>td]:border-b-0";
 
@@ -284,13 +284,13 @@ export function Segmented<V extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-[7px] px-3 text-[13px] font-medium transition-colors ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-[7px] px-3 text-[14px] font-medium transition-colors ${
               on ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"
             }`}
           >
             {o.label}
             {o.count !== undefined && (
-              <span className="num rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] px-1.5 text-[12px]">{num(o.count)}</span>
+              <span className="num rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] px-1.5 text-[13px]">{num(o.count)}</span>
             )}
           </button>
         );
@@ -314,7 +314,7 @@ export function Banner({
   return (
     <div
       role={tone === "warn" ? "alert" : undefined}
-      className={`flex items-start gap-3 rounded-xl border px-5 py-4 text-[13px] leading-relaxed text-text ${
+      className={`flex items-start gap-3 rounded-xl border px-5 py-4 text-[14px] leading-relaxed text-text ${
         tone === "warn" ? "border-warn/30 bg-warn-soft" : "border-transparent bg-secondary-soft"
       } ${className}`}
     >
