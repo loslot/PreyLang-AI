@@ -2,26 +2,12 @@
 
 // Ranger page: light theme for sunlight, no map, no animation library, small bundle for cheap phones.
 import { num } from "@/lib/format";
-import { use, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import { use, useEffect, useRef, useState } from "react";
 import { VoiceNote } from "@/components/ranger/VoiceNote";
 import { Logo } from "@/components/ui/TopBar";
 import { ArrowUp, Camera, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
-import { fetchRanger, sendRangerReport, type Detection, type RangerIncident } from "@/lib/api";
+import { fetchRanger, sendRangerReport, type RangerIncident } from "@/lib/api";
 
-const MAP_PADDING = { top: 40, bottom: 40, left: 40, right: 40 };
-
-/** When the fire was seen, as UTC (local_time is Cambodia time, "YYYY-MM-DD HH:MM"); sets the dot's age colour. */
-function seenUtc(inc: RangerIncident): string {
-  const t = Date.parse(`${(inc.local_time ?? `${inc.incident_date} 12:00`).replace(" ", "T")}:00+07:00`);
-  return new Date(Number.isNaN(t) ? Date.now() : t).toISOString();
-}
-
-// Same map as the dashboard, centred on this fire.
-const FireMap = dynamic(() => import("@/components/map/FireMap"), {
-  ssr: false,
-  loading: () => <div className="absolute inset-0 animate-pulse bg-raised" />,
-});
 import { usePrefs, type Lang } from "@/lib/prefs";
 
 const T = {
@@ -123,24 +109,6 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
     }
   }
 
-  // Like the dashboard: the map sits beside the page on desktop and under the facts on phones.
-  const [wide, setWide] = useState<boolean | null>(null);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  const fire = useMemo<Detection[]>(() => (inc ? [{
-    id: 1, lat: inc.latitude, lon: inc.longitude, time_utc: seenUtc(inc),
-    satellite: "N20" as Detection["satellite"], satellite_label: "", frp: inc.max_frp ?? 10, confidence: "", daynight: "",
-    protected_area: inc.protected_area_name, province: null, district: null, commune: null,
-    score: inc.max_score, risk_level: inc.risk_level,
-  }] : []), [inc]);
-  const focus = useMemo(() => (inc ? { lat: inc.latitude, lon: inc.longitude, zoom: 12, key: 1 } : null), [inc]);
-  const map = inc ? <FireMap className="absolute inset-0" detections={fire} focus={focus} padding={MAP_PADDING} /> : null;
-
   const boxBase = "rounded-xl border p-4 shadow-card";
   const box = `${boxBase} border-edge bg-panel`;
   const sub = "text-sm text-muted";
@@ -163,8 +131,9 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
           ))}
         </div>
       </header>
-      <main className="mx-auto grid w-full max-w-[1500px] flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-      <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-4 p-4 pb-10 md:p-6 lg:max-w-none">
+      {/* Same content width as the other pages */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-6 md:px-8 md:pt-8 xl:px-10">
+      <div className="flex w-full min-w-0 flex-col gap-4">
         <h1 className="inline-flex items-center gap-2 text-2xl font-semibold md:text-3xl">
           <Flame aria-hidden className="h-6 w-6 text-fire-medium" /> {t(T.title)}
         </h1>
@@ -252,11 +221,6 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
               </div>
             </section>
 
-            {/* Map on phones and tablets sits under the location */}
-            {wide === false && (
-              <section className={`${boxBase} relative h-[50vh] min-h-[320px] overflow-hidden border-edge p-0`}>{map}</section>
-            )}
-
             {/* Field report */}
             <form onSubmit={submit} className={`${box} flex flex-col gap-4`}>
               <div className="flex items-center justify-between gap-2">
@@ -342,11 +306,6 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
           </>
         )}
       </div>
-
-      {/* Desktop: map stays in view (header is h-16) */}
-      <aside className="hidden p-6 pl-0 lg:block">
-        <div className={`${boxBase} sticky top-[88px] h-[calc(100dvh-112px)] overflow-hidden border-edge p-0`}>{wide && map}</div>
-      </aside>
       </main>
     </div>
   );
