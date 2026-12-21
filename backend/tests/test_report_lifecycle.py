@@ -173,3 +173,16 @@ def test_bot_report_flow_steps(monkeypatch):
         assert "GPS 12.50000" in out["text"] and out["pre"]["reply_markup"] == {"remove_keyboard": True}
         assert flow.on_callback(db, "56", "km", "rep:x")["text"].startswith("❌")
         assert flow.get_draft(db, "56") is None
+
+
+def test_voice_mime_accepts_phone_recorder_names():
+    from app.routers.ranger import _voice_mime
+
+    assert _voice_mime("audio/webm;codecs=opus", "note.webm") == "audio/webm"
+    assert _voice_mime("audio/x-m4a", "Recording 1.m4a") == "audio/mp4"
+    assert _voice_mime("audio/m4a", None) == "audio/mp4"
+    assert _voice_mime("", "voice.m4a") == "audio/mp4"
+    assert _voice_mime("application/octet-stream", "rec.mp3") == "audio/mpeg"
+    assert _voice_mime("audio/x-wav", "a.wav") == "audio/wav"
+    assert _voice_mime("image/png", "x.png") is None
+    assert _voice_mime(None, None) is None

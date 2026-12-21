@@ -4,6 +4,7 @@
 import { num } from "@/lib/format";
 import { use, useEffect, useRef, useState } from "react";
 import { VoiceNote } from "@/components/ranger/VoiceNote";
+import { Logo } from "@/components/ui/TopBar";
 import { ArrowUp, Camera, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
 import { fetchRanger, sendRangerReport, type RangerIncident } from "@/lib/api";
 import { usePrefs, type Lang } from "@/lib/prefs";
@@ -116,12 +117,10 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
 
   return (
     <div className="theme-light min-h-dvh bg-bg text-text">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-edge bg-panel/95 px-4 py-2.5 backdrop-blur">
-        <span className="inline-flex items-center gap-2 font-semibold" lang="en">
-          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent text-on-accent">
-            <TreePine className="h-[18px] w-[18px]" strokeWidth={2} />
-          </span>
-          PreyLang-AI
+      <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-edge bg-panel/95 px-4 backdrop-blur md:px-10">
+        <span className="inline-flex min-w-0 items-center gap-2.5 text-[17px] font-semibold tracking-tight" lang="en">
+          <Logo className="h-9 w-9 rounded-xl bg-raised p-1.5 shadow-sm ring-1 ring-edge" />
+          <span className="truncate">PreyLang-AI</span>
         </span>
         <div className="flex overflow-hidden rounded-full border border-edge p-0.5" role="group" aria-label="Language">
           {(["km", "en"] as Lang[]).map((l) => (
@@ -131,8 +130,8 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
           ))}
         </div>
       </header>
-      <main className="mx-auto flex max-w-lg flex-col gap-3 p-4 pb-10">
-        <h1 className="inline-flex items-center gap-2 text-2xl font-semibold">
+      <main className="mx-auto flex w-full max-w-lg flex-col gap-3 p-4 pb-10 sm:max-w-2xl sm:px-6 md:px-10 lg:max-w-6xl lg:gap-4 lg:pt-8">
+        <h1 className="inline-flex items-center gap-2 text-2xl font-semibold lg:text-3xl">
           <Flame aria-hidden className="h-6 w-6 text-fire-medium" /> {t(T.title)}
         </h1>
         {err && <p role="alert" className={`${boxBase} border-danger/30 bg-danger-soft`}>{err === "nf" ? t(T.notFound) : t(T.offline)}</p>}
@@ -142,7 +141,8 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
           </p>
         )}
         {inc && (
-          <>
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-start lg:gap-6">
+          <div className="flex flex-col gap-3 lg:gap-4">
             {/* Chance of fire tomorrow */}
             <section className={`${box} overflow-hidden p-0`}>
               <div aria-hidden className="h-1.5" style={{ background: riskColor }} />
@@ -169,7 +169,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
             </section>
 
             {/* Facts */}
-            <section className="grid grid-cols-2 gap-3">
+            <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className={`${box} col-span-2`}>
                 <p className={`${sub} inline-flex items-center gap-1.5`}><TreePine aria-hidden className="h-4 w-4" /> {t(T.area)}</p>
                 <p className="mt-1 font-medium">{inc.protected_area_name ?? t(T.outside)}</p>
@@ -182,7 +182,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                 <p className={`${sub} inline-flex items-center gap-1.5`}><Flame aria-hidden className="h-4 w-4" /> {t(T.detections)}</p>
                 <p className="mt-1 num text-lg font-semibold">{num(inc.detection_count)}</p>
               </div>
-              <div className={`${box} col-span-2`}>
+              <div className={`${box} col-span-2 sm:col-span-4`}>
                 <p className={`${sub} inline-flex items-center gap-1.5`}><Wind aria-hidden className="h-4 w-4" /> {t(T.wind)}</p>
                 {inc.wind_toward_deg === null ? (
                   <p className="mt-1">{t(T.noWind)}</p>
@@ -206,19 +206,22 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
             {/* Location */}
             <section className={box}>
               <p className={`${sub} inline-flex items-center gap-1.5`}><MapPin aria-hidden className="h-4 w-4" /> {t(T.location)}</p>
-              <p className="mt-1 select-all font-mono text-lg">{inc.latitude.toFixed(5)}, {inc.longitude.toFixed(5)}</p>
+              <div className="sm:flex sm:items-end sm:justify-between sm:gap-4">
+              <p className="mt-1 select-all break-all font-mono text-lg">{inc.latitude.toFixed(5)}, {inc.longitude.toFixed(5)}</p>
               <a
                 href={`https://www.google.com/maps/search/?api=1&query=${inc.latitude},${inc.longitude}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent font-medium text-on-accent active:opacity-90"
+                className="mt-3 flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-5 font-medium text-on-accent active:opacity-90 sm:mt-0"
               >
                 <Navigation aria-hidden className="h-4 w-4" /> {t(T.openMaps)}
               </a>
+              </div>
             </section>
+          </div>
 
-            {/* Field report */}
-            <form onSubmit={submit} className={`${box} flex flex-col gap-4`}>
+            {/* Field report: beside the facts on large screens, and stays in view while scrolling */}
+            <form onSubmit={submit} className={`${box} flex flex-col gap-4 lg:sticky lg:top-20`}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">{t(T.report)}</h2>
                 <span className="rounded-full bg-raised px-2.5 py-0.5 text-[14px] text-muted">
@@ -299,7 +302,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                 </>
               )}
             </form>
-          </>
+          </div>
         )}
       </main>
     </div>

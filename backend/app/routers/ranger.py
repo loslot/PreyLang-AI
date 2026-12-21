@@ -103,7 +103,27 @@ async def ranger_report(
     return report_out(report)
 
 
-VOICE_TYPES = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-m4a", "audio/aac")
+VOICE_TYPES = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/aac")
+# Other names phones and browsers give the same formats (a recorder app's .m4a file, for example).
+VOICE_ALIASES = {
+    "audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4", "video/mp4": "audio/mp4",
+    "audio/mp3": "audio/mpeg", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav",
+    "audio/x-aac": "audio/aac", "video/webm": "audio/webm", "audio/opus": "audio/ogg",
+}
+# Used when the browser sends no type (some Android file pickers).
+VOICE_EXTENSIONS = {
+    "webm": "audio/webm", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg", "m4a": "audio/mp4",
+    "mp4": "audio/mp4", "mp3": "audio/mpeg", "wav": "audio/wav", "aac": "audio/aac",
+}
+
+
+def _voice_mime(content_type: Optional[str], filename: Optional[str]) -> Optional[str]:
+    mime = (content_type or "").split(";")[0].strip().lower()
+    mime = VOICE_ALIASES.get(mime, mime)
+    if mime in VOICE_TYPES:
+        return mime
+    ext = (filename or "").rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+    return VOICE_EXTENSIONS.get(ext)
 
 
 @router.post("/{token}/transcribe")
@@ -114,8 +134,8 @@ async def ranger_voice_note(request: Request, token: str, audio: UploadFile = Fi
     from app.services.report_lifecycle import transcribe
 
     _by_token(db, token)
-    mime = (audio.content_type or "").split(";")[0].strip()
-    if mime not in VOICE_TYPES:
+    mime = _voice_mime(audio.content_type, audio.filename)
+    if not mime:
         raise HTTPException(status_code=415, detail="Unsupported audio format.")
     raw = await audio.read(5 * 1024 * 1024 + 1)
     if len(raw) > 5 * 1024 * 1024:
