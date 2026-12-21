@@ -70,6 +70,9 @@ SESSION_COOKIES = {"admin": "pl_admin_session", "user": "pl_user_session"}
 CSRF_COOKIES = {"admin": "pl_admin_csrf", "user": "pl_user_csrf"}
 CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Routes that never use the session cookie (secret ranger link, Telegram's own signature/secret),
+# so a cookie the browser also holds must not make them demand a CSRF token.
+CSRF_EXEMPT_PREFIXES = ("/api/v1/ranger/", "/api/v1/telegram/webhook", "/api/v1/mini/")
 
 MAX_FAILED_LOGINS = 5
 LOCK_MINUTES = 15
@@ -168,7 +171,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
     """Reject unsafe requests without a matching X-CSRF-Token (double-submit cookie)."""
 
     async def dispatch(self, request, call_next):
-        if request.method not in SAFE_METHODS:
+        if request.method not in SAFE_METHODS and not request.url.path.startswith(CSRF_EXEMPT_PREFIXES):
             path = request.url.path
             scope = auth_scope(request)
             session_cookie = SESSION_COOKIES[scope]

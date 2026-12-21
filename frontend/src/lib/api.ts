@@ -245,15 +245,23 @@ function authScope(): "admin" | "user" {
   return typeof window !== "undefined" && window.location.pathname.startsWith("/admin") ? "admin" : "user";
 }
 
+/** Ask the API for this area's CSRF token; it also sets the cookie if the browser has none. */
+async function freshCsrf(scope: "admin" | "user"): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/csrf?scope=${scope}`, { cache: "no-store", credentials: "same-origin" });
+    const data = (await res.json()) as { csrf?: unknown };
+    return typeof data.csrf === "string" ? data.csrf : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Double-submit CSRF: echo this area's CSRF cookie in a header on every change. */
-async function csrfHeader(): Promise<Record<string, string>> {
+async function csrfHeader(fresh = false): Promise<Record<string, string>> {
   const scope = authScope();
   const cookie = scope === "admin" ? "pl_admin_csrf" : "pl_user_csrf";
-  let token = readCookie(cookie);
-  if (!token) {
-    await fetch(`${API_BASE}/api/v1/auth/csrf?scope=${scope}`, { cache: "no-store", credentials: "same-origin" });
-    token = readCookie(cookie);
-  }
+  // The value the server returns is the cookie it actually reads, so it also fixes a stale or duplicated cookie.
+  const token = (!fresh && readCookie(cookie)) || (await freshCsrf(scope)) || readCookie(cookie);
   return token ? { "X-CSRF-Token": token } : {};
 }
 
@@ -264,14 +272,19 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
-  const headers: Record<string, string> = { "X-Auth-Scope": authScope(), ...(await csrfHeader()) };
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    credentials: "same-origin",
-    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
-  });
+  const attempt = async (fresh: boolean) => {
+    const headers: Record<string, string> = { "X-Auth-Scope": authScope(), ...(await csrfHeader(fresh)) };
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+    return fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: "same-origin",
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+    });
+  };
+  let res = await attempt(false);
+  // The CSRF cookie can change in another tab (login, logout); get the current token and try once more.
+  if (res.status === 403 && (await res.clone().text()).includes("CSRF")) res = await attempt(true);
   return handleJson<T>(res);
 }
 

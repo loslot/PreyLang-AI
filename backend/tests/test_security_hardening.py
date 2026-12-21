@@ -46,3 +46,26 @@ def test_api_docs_off_in_production_unless_enabled():
     assert Settings(environment="production").api_docs_on is False
     assert Settings(environment="production", api_docs_enabled=True).api_docs_on is True
     assert Settings(environment="development").api_docs_on is True
+
+
+def test_ranger_link_works_while_signed_in_to_dashboard(client):
+    """A browser with a user session can still send a ranger report (the link token is the credential)."""
+    from tests.conftest import login, make_user, new_client
+
+    make_user("both@example.org", "correct-horse-battery")
+    c = new_client()
+    assert login(c, "both@example.org", "correct-horse-battery").status_code == 200
+    c.headers.pop("X-CSRF-Token")
+    r = c.post("/api/v1/ranger/not-a-real-token/reports", data={"reporter": "Sok", "kind": "fire"})
+    assert r.status_code == 404  # reached the route (unknown link), not stopped by CSRF
+
+
+def test_dashboard_changes_still_need_csrf(client):
+    from tests.conftest import login, make_user, new_client
+
+    make_user("csrf2@example.org", "correct-horse-battery")
+    c = new_client()
+    assert login(c, "csrf2@example.org", "correct-horse-battery").status_code == 200
+    c.headers.pop("X-CSRF-Token")
+    assert c.patch("/api/v1/auth/me", json={"name": "X"}).status_code == 403
+    assert c.put("/api/v1/me/areas", json={"areas": []}).status_code == 403
