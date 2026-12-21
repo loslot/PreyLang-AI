@@ -5,19 +5,19 @@ import Link from "next/link";
 import {
   ArrowRight,
   BrainCircuit,
-  Eye,
   Github,
   Layout,
   Linkedin,
   Mail,
   Quote,
   Satellite,
+  Send,
   Server,
   Sparkles,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
+import { useTelegramLinks } from "@/lib/social";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { TEAM, type Developer } from "@/lib/team";
 import { P, SOURCES } from "@/lib/publicStrings";
@@ -25,7 +25,6 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { HowItWorks } from "@/components/public/HowItWorks";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
-import { DotPattern } from "@/components/ui/motion/DotPattern";
 
 const CARD = "rounded-card border border-edge bg-panel shadow-card";
 
@@ -41,7 +40,7 @@ const T = {
     en: "PreyLang-AI uses NASA satellite fire detections, Open-Meteo weather and protected-area maps to rank fires in Cambodia, so forest teams know where to go first.",
   },
   openMap: { km: "បើកផែនទី", en: "Open the map" },
-  meetTeam: { km: "ស្គាល់ក្រុម", en: "Meet the team" },
+  telegram: { km: "តាមដាន Telegram", en: "Follow on Telegram" },
   purposeTitle: { km: "បេសកកម្ម និងចក្ខុវិស័យ", en: "Mission & vision" },
   techTitle: { km: "បច្ចេកវិទ្យាដែលប្រើ", en: "Tech stack" },
   teamTitle: { km: "ក្រុមអ្នកអភិវឌ្ឍ", en: "The developers" },
@@ -51,9 +50,10 @@ const T = {
   },
 };
 
-const PURPOSE: { icon: LucideIcon; title: BiLabel; body: BiLabel }[] = [
+const PURPOSE: { image: string; word: string; title: BiLabel; body: BiLabel }[] = [
   {
-    icon: Target,
+    image: "/about/mission.jpg",
+    word: "MISSION",
     title: { en: "Our mission", km: "បេសកកម្មរបស់យើង" },
     body: {
       en: "Turn free satellite and weather data into a clear, ranked list of fires, so forest rangers and communities in Cambodia can act on the most dangerous ones first.",
@@ -61,7 +61,8 @@ const PURPOSE: { icon: LucideIcon; title: BiLabel; body: BiLabel }[] = [
     },
   },
   {
-    icon: Eye,
+    image: "/about/vision.jpg",
+    word: "VISION",
     title: { en: "Our vision", km: "ចក្ខុវិស័យរបស់យើង" },
     body: {
       en: "A Cambodia where every protected forest is watched every day, and no fire grows large because nobody knew where to look.",
@@ -153,68 +154,114 @@ function DeveloperCard({ dev }: { dev: Developer }) {
 
 export default function AboutPage() {
   const { t } = usePrefs();
+  const tgLinks = useTelegramLinks();
   return (
     <div className="flex min-h-dvh flex-col">
       <PublicHeader />
 
       {/* Hero */}
-      <header className="relative overflow-hidden border-b border-edge">
-        <DotPattern />
-        <div aria-hidden className="absolute -top-32 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
-        <div className="relative mx-auto max-w-5xl px-5 py-16 text-center md:px-8 md:py-24">
-          <BlurFade>
-            <span className="inline-flex items-center gap-2 rounded-full border border-edge bg-panel/70 px-3 py-1 text-sm text-muted backdrop-blur">
-              <Sparkles className="h-4 w-4 text-accent" aria-hidden />
-              {t(T.eyebrow)}
-            </span>
-          </BlurFade>
-          <BlurFade delay={0.05}>
-            <h1 className="mt-5 text-4xl font-semibold tracking-tight text-text md:text-6xl">{t(T.title)}</h1>
-          </BlurFade>
-          <BlurFade delay={0.1}>
-            <p className="mt-3 bg-gradient-to-r from-accent to-secondary bg-clip-text text-xl font-medium text-transparent md:text-2xl">
-              {t(T.tagline)}
-            </p>
-          </BlurFade>
-          <BlurFade delay={0.15}>
-            <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">{t(T.intro)}</p>
-          </BlurFade>
-          <BlurFade delay={0.2}>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 font-medium text-on-accent transition hover:brightness-110"
-              >
-                {t(T.openMap)} <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-              <a
-                href="#team"
-                className="inline-flex items-center gap-2 rounded-xl border border-edge bg-panel px-5 py-2.5 font-medium text-text transition hover:border-accent"
-              >
-                {t(T.meetTeam)}
-              </a>
-            </div>
-          </BlurFade>
-        </div>
-      </header>
+      {/* drop-shadow is a filter on the wrapper, so it follows the wavy clipped edge. */}
+      <div className="relative w-full drop-shadow-[0_14px_18px_rgba(0,0,0,0.28)]">
+        {/* Wavy bottom edge: the image itself is clipped, so nothing is painted below the curve. */}
+        <svg aria-hidden width="0" height="0" className="absolute">
+          <clipPath id="about-hero-wave" clipPathUnits="objectBoundingBox">
+            <path d="M0,0 H1 V0.86 C0.83,0.98 0.69,0.93 0.5,0.89 C0.29,0.84 0.17,0.98 0,0.9 Z" />
+          </clipPath>
+        </svg>
+        <header className="relative isolate overflow-hidden [clip-path:url(#about-hero-wave)]">
+          {/* Animated forest-fire background (self-hosted, muted looping video). */}
+          <video
+            src="/about/hero.mp4"
+            poster="/about/hero-poster.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden
+            className="absolute inset-0 -z-20 h-full w-full object-cover"
+          />
+          {/* Dark wash so the white text stays readable over the flames. */}
+          <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-black/55 via-black/45 to-black/65" />
+
+          <div className="relative mx-auto max-w-4xl px-5 pb-32 pt-24 text-center md:px-8 md:pb-40 md:pt-32">
+            <BlurFade>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-sm text-white/90 backdrop-blur">
+                <Sparkles className="h-4 w-4" aria-hidden />
+                {t(T.eyebrow)}
+              </span>
+            </BlurFade>
+            <BlurFade delay={0.05}>
+              <h1 className="mt-5 text-4xl font-bold tracking-tight text-white drop-shadow-lg md:text-7xl">{t(T.title)}</h1>
+            </BlurFade>
+            <BlurFade delay={0.1}>
+              <p className="mt-3 text-xl font-medium text-white/90 drop-shadow md:text-2xl">{t(T.tagline)}</p>
+            </BlurFade>
+            <BlurFade delay={0.15}>
+              <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-white/80">{t(T.intro)}</p>
+            </BlurFade>
+            <BlurFade delay={0.2}>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 font-medium text-on-accent transition hover:brightness-110"
+                >
+                  {t(T.openMap)} <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+                <a
+                  href={tgLinks.channel}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/10 px-5 py-2.5 font-medium text-white backdrop-blur transition hover:bg-white/20"
+                >
+                  <Send className="h-4 w-4" aria-hidden /> {t(T.telegram)}
+                </a>
+              </div>
+            </BlurFade>
+          </div>
+
+        </header>
+      </div>
 
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-20 px-5 py-14 md:px-8 md:py-20">
         {/* Mission & vision */}
         <section>
           <SectionHeading index="01">{t(T.purposeTitle)}</SectionHeading>
-          <div className="grid gap-4 md:grid-cols-2">
-            {PURPOSE.map(({ icon: Icon, title, body }, i) => (
-              <BlurFade key={title.en} delay={i * 0.06} className="h-full">
-                <article className={`${CARD} relative h-full overflow-hidden p-6 md:p-8`}>
-                  <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-accent/10 blur-2xl" />
-                  <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-secondary text-on-accent">
-                    <Icon className="h-6 w-6" aria-hidden />
-                  </span>
-                  <h3 className="relative mt-5 text-xl font-semibold text-text">{t(title)}</h3>
-                  <p className="relative mt-2 leading-relaxed text-muted">{t(body)}</p>
-                </article>
-              </BlurFade>
-            ))}
+          <div className="relative px-1 pb-16 pt-16 md:px-4 md:pb-28 md:pt-28">
+            {/* Big faded words behind the cards. */}
+            <span aria-hidden className="pointer-events-none absolute right-2 top-0 select-none text-5xl font-black leading-none tracking-tight text-text/10 md:right-4 md:text-[7rem]">
+              {PURPOSE[0].word}
+            </span>
+            <span aria-hidden className="pointer-events-none absolute bottom-0 left-2 select-none text-5xl font-black leading-none tracking-tight text-text/10 md:left-4 md:text-[7rem]">
+              {PURPOSE[1].word}
+            </span>
+
+            <div className="relative space-y-12 md:space-y-16">
+              {PURPOSE.map(({ image, title, body }, i) => {
+                const flip = i % 2 === 1; // Vision: text left, photo right.
+                return (
+                  <BlurFade key={title.en} delay={i * 0.08}>
+                    <article className={`relative flex flex-col items-center md:flex-row ${flip ? "md:flex-row-reverse" : ""}`}>
+                      <div
+                        className={`relative z-10 h-40 w-40 shrink-0 overflow-hidden rounded-[1.75rem] shadow-2xl ring-4 ring-bg md:h-52 md:w-52 ${
+                          flip ? "rotate-6 md:-ml-10" : "-rotate-6 md:-mr-10"
+                        }`}
+                      >
+                        <Image src={image} alt="" fill sizes="208px" className="object-cover" />
+                      </div>
+                      <div
+                        className={`-mt-8 w-full rounded-[1.75rem] border border-edge bg-panel px-6 pb-7 pt-12 shadow-xl md:mt-0 md:py-8 ${
+                          flip ? "md:pl-10 md:pr-16 md:text-left" : "md:pl-16 md:pr-10 md:text-right"
+                        } text-center`}
+                      >
+                        <h3 className="text-3xl font-extrabold tracking-tight text-text md:text-4xl">{t(title)}</h3>
+                        <p className="mt-3 leading-relaxed text-muted">{t(body)}</p>
+                      </div>
+                    </article>
+                  </BlurFade>
+                );
+              })}
+            </div>
           </div>
         </section>
 
