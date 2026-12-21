@@ -773,6 +773,8 @@ export default function FireMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focus) return;
+    // Leaving the whole-country view: stop the load/resize re-fit to Cambodia from undoing this move.
+    homeView.current = false;
     const duration = reduceMotion ? 0 : 1100;
     if ("bbox" in focus) {
       const [w, s, e, n] = focus.bbox;

@@ -8,7 +8,7 @@ import { usePrefs } from "@/lib/prefs";
 import { BTN, BTN_PRIMARY, btn, INPUT, INPUT_ICON, PageHeader, SelectChevron } from "@/components/admin/PageHeader";
 import { Pagination } from "@/components/admin/IncidentTable";
 import { Banner, Card, CardHeader, Chip, EmptyState, TABLE, TD, TH, THEAD, TR, TableSkeleton } from "@/components/admin/ui";
-import { PHONE_PATTERN, RequiredLegend } from "@/components/ui/Required";
+import { RequiredLegend } from "@/components/ui/Required";
 
 type TeamForm = { name: string; leader: string; base_area: string; phone: string; telegram_chat_id: string; location: string };
 const empty: TeamForm = { name: "", leader: "", base_area: "", phone: "", telegram_chat_id: "", location: "" };
@@ -28,6 +28,16 @@ const fmtLoc = (tm: Pick<Team, "base_lat" | "base_lon">) =>
 const PAGE_SIZE = 10;
 const FIELD = `${INPUT} pl-10`;
 const ICON = INPUT_ICON;
+
+// Phone: Cambodia only. The form keeps the digits after +855 (no leading 0); saved as "+855" + digits.
+const KH_CODE = "+855";
+/** Any stored number ("012 345 678", "+855 12 345 678") -> the digits after +855. */
+function toLocalDigits(phone: string): string {
+  let d = phone.replace(/\D/g, "");
+  // Only a full international number loses its 855 (Cellcard numbers can start with 85 themselves).
+  if (d.length > 9 && d.startsWith("855")) d = d.slice(3);
+  return d.replace(/^0+/, "").slice(0, 9);
+}
 
 function Field({ label, required, icon, children }: { label: string; required?: boolean; icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -72,7 +82,7 @@ export default function TeamsPage() {
   const field = (key: keyof TeamForm, value: string) => setForm((v) => ({ ...v, [key]: value }));
   function startEdit(tm: Team) {
     setEditing(tm.id);
-    setForm({ name: tm.name, leader: tm.leader ?? "", base_area: tm.base_area ?? "", phone: tm.phone ?? tm.contact ?? "", telegram_chat_id: tm.telegram_chat_id ?? "", location: fmtLoc(tm) });
+    setForm({ name: tm.name, leader: tm.leader ?? "", base_area: tm.base_area ?? "", phone: toLocalDigits(tm.phone ?? tm.contact ?? ""), telegram_chat_id: tm.telegram_chat_id ?? "", location: fmtLoc(tm) });
     setError(null);
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -95,8 +105,8 @@ export default function TeamsPage() {
       setError(km ? "សូមជ្រើសតំបន់មូលដ្ឋានពីបញ្ជី។" : "Please select the base area from the list.");
       return;
     }
-    if (!/^\+?[0-9][0-9 -]{6,18}[0-9]$/.test(form.phone.trim())) {
-      setError(km ? "លេខទូរស័ព្ទមិនត្រឹមត្រូវ (ឧ. 012 345 678)។" : "Phone number is not valid (e.g. 012 345 678 or +855 12 345 678).");
+    if (!/^[1-9][0-9]{7,8}$/.test(form.phone)) {
+      setError(km ? "លេខទូរស័ព្ទមិនត្រឹមត្រូវ៖ បញ្ចូលលេខ ៨ ឬ ៩ ខ្ទង់ បន្ទាប់ពី +855 (ឧ. 12 345 678)។" : "Phone number is not valid: enter the 8 or 9 digits after +855 (e.g. 12 345 678).");
       return;
     }
     const chat = form.telegram_chat_id.trim();
@@ -120,7 +130,7 @@ export default function TeamsPage() {
     }
     setSaving(true);
     const payload = { base_lat: loc[0], base_lon: loc[1], name: form.name.trim(), leader: form.leader.trim(), base_area: form.base_area.trim(),
-      phone: form.phone.trim(), contact: form.phone.trim(), telegram_chat_id: chat,
+      phone: KH_CODE + form.phone, contact: KH_CODE + form.phone, telegram_chat_id: chat,
       active: teams?.find((x) => x.id === editing)?.active ?? true };
     try {
       if (editing === null) await createTeam(payload);
@@ -234,7 +244,21 @@ export default function TeamsPage() {
             )}
           </Field>
           <Field label={km ? "ទូរស័ព្ទ (សម្រាប់ទាក់ទងដោយផ្ទាល់)" : "Phone (for manual contact)"} required icon={<Phone aria-hidden className={ICON} />}>
-            <input required type="tel" inputMode="tel" maxLength={64} pattern={PHONE_PATTERN} className={FIELD} placeholder={km ? "បញ្ចូលលេខទូរស័ព្ទ" : "Enter phone number"} value={form.phone} onChange={(e) => field("phone", e.target.value)} />
+            <span aria-hidden className="num pointer-events-none absolute left-10 top-1/2 -translate-y-1/2 border-r border-edge pr-2 text-[15px] font-medium text-muted">{KH_CODE}</span>
+            <input
+              required
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              pattern="[1-9][0-9]{7,8}"
+              aria-label={km ? "លេខទូរស័ព្ទ បន្ទាប់ពី +855" : "Phone number after +855"}
+              className={`${FIELD} num pl-[5.5rem]`}
+              placeholder="12 345 678"
+              value={form.phone}
+              // Digits only: drops letters, signs and spaces as they are typed or pasted, plus the
+              // leading 0 or 855 people often add, since +855 is already shown.
+              onChange={(e) => field("phone", toLocalDigits(e.target.value))}
+            />
           </Field>
           <div className="md:col-span-2">
             <Field label={km ? "ទីតាំងប៉ុស្តិ៍ឧទ្យានុរក្ស (ស្រេចចិត្ត — ច្បាស់ជាង)" : "Ranger station location (optional — more precise)"} icon={<Navigation aria-hidden className={ICON} />}>
