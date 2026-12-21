@@ -37,6 +37,7 @@
   --font-kantumruy: var(--font-kantumruy-khmer), var(--font-kantumruy-latin);
   --font-sans: var(--font-inter), var(--font-kantumruy), system-ui, sans-serif;
   --font-khmer: var(--font-kantumruy), "Noto Sans Khmer", sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-kantumruy), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), var(--font-kantumruy), ui-monospace, "SFMono-Regular", monospace;
 
   --radius-card: 16px;
@@ -1112,3 +1113,59 @@ a:hover > .space-logo { transform: rotate(-6deg) scale(1.04); border-color: rgba
 @keyframes me-pulse { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .me-marker-halo { animation: none; } }
 html[data-reduce-motion="true"] .me-marker-halo { animation: none; }
+
+/* About page · Tech stack section. Dark values by default; the light theme uses the design spec
+   (#10281c text, #1c7a4d accent, #dfe9e3 borders, #f6faf8 chips, white cards). */
+.tech-stack {
+  --ts-text: #e8f0ec;
+  --ts-accent: #5fd39b;
+  --ts-border: #2b3f35;
+  --ts-border-strong: #44604f;
+  --ts-card: #1c2b24;
+  --ts-chip: #213a2d;
+  --ts-chip-hover: #27463a;
+  --ts-glow: rgb(61 187 126 / 0.12);
+  --ts-mint: rgb(61 187 126 / 0.16);
+  --ts-mint-fg: #6fdcaa;
+  --ts-blue: rgb(96 165 250 / 0.16);
+  --ts-blue-fg: #93c5fd;
+  --ts-lavender: rgb(167 139 250 / 0.16);
+  --ts-lavender-fg: #c4b5fd;
+  --ts-peach: rgb(251 146 60 / 0.16);
+  --ts-peach-fg: #fdba74;
+  --ts-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --ts-shadow-hover: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 32px -14px rgb(0 0 0 / 0.6);
+}
+html[data-theme="light"] .tech-stack {
+  --ts-text: #10281c;
+  --ts-accent: #1c7a4d;
+  --ts-border: #dfe9e3;
+  --ts-border-strong: #c3d6ca;
+  --ts-card: #ffffff;
+  --ts-chip: #f6faf8;
+  --ts-chip-hover: #ffffff;
+  --ts-glow: #dcf3e6;
+  --ts-mint: #e1f5ea;
+  --ts-mint-fg: #1c7a4d;
+  --ts-blue: #e3eefc;
+  --ts-blue-fg: #1d5fc4;
+  --ts-lavender: #eee8fc;
+  --ts-lavender-fg: #6a3fc8;
+  --ts-peach: #fdebdf;
+  --ts-peach-fg: #b4501a;
+  --ts-shadow: 0 1px 2px rgb(16 40 28 / 0.04), 0 4px 10px -4px rgb(16 40 28 / 0.06), 0 16px 32px -20px rgb(16 40 28 / 0.14);
+  --ts-shadow-hover: 0 1px 2px rgb(16 40 28 / 0.05), 0 8px 16px -6px rgb(16 40 28 / 0.08), 0 22px 40px -20px rgb(16 40 28 / 0.2);
+}
+.tech-stack .ts-card {
+  box-shadow: var(--ts-shadow);
+}
+.tech-stack .ts-card:hover {
+  box-shadow: var(--ts-shadow-hover);
+}
+.tech-stack .ts-heading {
+  letter-spacing: -0.02em;
+}
+/* Khmer never takes letter-spacing (see body rules above). */
+:lang(km) .tech-stack .ts-heading {
+  letter-spacing: 0;
+}

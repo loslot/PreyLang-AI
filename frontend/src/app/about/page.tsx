@@ -4,15 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  BrainCircuit,
   Github,
-  Layout,
   Linkedin,
   Mail,
   Quote,
-  Satellite,
   Send,
-  Server,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -23,6 +19,7 @@ import { TEAM, type Developer } from "@/lib/team";
 import { P, SOURCES } from "@/lib/publicStrings";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { HowItWorks } from "@/components/public/HowItWorks";
+import { TechStack } from "@/components/public/TechStack";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
 
@@ -42,7 +39,6 @@ const T = {
   openMap: { km: "បើកផែនទី", en: "Open the map" },
   telegram: { km: "តាមដាន Telegram", en: "Follow on Telegram" },
   purposeTitle: { km: "បេសកកម្ម និងចក្ខុវិស័យ", en: "Mission & vision" },
-  techTitle: { km: "បច្ចេកវិទ្យាដែលប្រើ", en: "Tech stack" },
   teamTitle: { km: "ក្រុមអ្នកអភិវឌ្ឍ", en: "The developers" },
   teamIntro: {
     km: "មនុស្សដែលបានសាងសង់ PreyLang-AI។",
@@ -52,7 +48,7 @@ const T = {
 
 const PURPOSE: { image: string; word: string; title: BiLabel; body: BiLabel }[] = [
   {
-    image: "/about/mission.jpg",
+    image: "/about/mission.png",
     word: "MISSION",
     title: { en: "Our mission", km: "បេសកកម្មរបស់យើង" },
     body: {
@@ -61,7 +57,7 @@ const PURPOSE: { image: string; word: string; title: BiLabel; body: BiLabel }[] 
     },
   },
   {
-    image: "/about/vision.jpg",
+    image: "/about/vision.png",
     word: "VISION",
     title: { en: "Our vision", km: "ចក្ខុវិស័យរបស់យើង" },
     body: {
@@ -69,13 +65,6 @@ const PURPOSE: { image: string; word: string; title: BiLabel; body: BiLabel }[] 
       km: "កម្ពុជាដែលព្រៃការពារនីមួយៗត្រូវបានតាមដានរៀងរាល់ថ្ងៃ ហើយគ្មានភ្លើងណាធំឡើង ដោយសារគ្មាននរណាដឹងថាត្រូវមើលកន្លែងណា។",
     },
   },
-];
-
-const TECH: { icon: LucideIcon; group: BiLabel; items: string[] }[] = [
-  { icon: Layout, group: { en: "Frontend", km: "Frontend" }, items: ["Next.js 15", "React 19", "TypeScript", "Tailwind CSS 4", "MapLibre GL", "Motion"] },
-  { icon: Server, group: { en: "Backend", km: "Backend" }, items: ["Python", "FastAPI", "Pydantic", "SQLAlchemy", "Alembic", "PostgreSQL 16"] },
-  { icon: BrainCircuit, group: { en: "AI & data", km: "AI និងទិន្នន័យ" }, items: ["XGBoost", "scikit-learn", "pandas", "NumPy", "Shapely", "Google Gemini"] },
-  { icon: Satellite, group: { en: "Data & delivery", km: "ទិន្នន័យ និងការផ្សព្វផ្សាយ" }, items: ["NASA FIRMS", "Open-Meteo", "Telegram Bot API", "Docker"] },
 ];
 
 function SectionHeading({ index, children }: { index: string; children: React.ReactNode }) {
@@ -243,7 +232,7 @@ export default function AboutPage() {
                   <BlurFade key={title.en} delay={i * 0.08}>
                     <article className={`relative flex flex-col items-center md:flex-row ${flip ? "md:flex-row-reverse" : ""}`}>
                       <div
-                        className={`relative z-10 h-40 w-40 shrink-0 overflow-hidden rounded-[1.75rem] shadow-2xl ring-4 ring-bg md:h-52 md:w-52 ${
+                        className={`relative z-10 h-40 w-40 shrink-0 overflow-hidden rounded-[1.75rem] shadow-2xl bg-panel ring-4 ring-bg md:h-52 md:w-52 ${
                           flip ? "rotate-6 md:-ml-10" : "-rotate-6 md:-mr-10"
                         }`}
                       >
@@ -269,30 +258,7 @@ export default function AboutPage() {
         <HowItWorks />
 
         {/* Tech stack */}
-        <section>
-          <SectionHeading index="02">{t(T.techTitle)}</SectionHeading>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {TECH.map(({ icon: Icon, group, items }, i) => (
-              <BlurFade key={group.en} delay={i * 0.05} className="h-full">
-                <div className={`${CARD} h-full p-5`}>
-                  <h3 className="flex items-center gap-2 font-semibold text-text">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent">
-                      <Icon className="h-4 w-4" aria-hidden />
-                    </span>
-                    {t(group)}
-                  </h3>
-                  <ul className="mt-4 flex flex-wrap gap-2" lang="en">
-                    {items.map((x) => (
-                      <li key={x} className="rounded-lg border border-edge bg-raised/60 px-2.5 py-1 text-[13px] font-medium text-text">
-                        {x}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </BlurFade>
-            ))}
-          </div>
-        </section>
+        <TechStack index="02" />
 
         {/* Team */}
         <section id="team" className="scroll-mt-20">

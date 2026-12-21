@@ -41,6 +41,14 @@ const jetbrains = localFont({
   display: "swap",
 });
 
+// Headings in the About page tech stack (font-display).
+const spaceGrotesk = localFont({
+  src: "./fonts/SpaceGrotesk-latin.woff2",
+  weight: "500 700",
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "PreyLang-AI",
   description:
@@ -58,7 +66,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruyKhmer.variable} ${kantumruyLatin.variable} ${jetbrains.variable}`}>
+    <html lang="km" translate="no" suppressHydrationWarning className={`${inter.variable} ${kantumruyKhmer.variable} ${kantumruyLatin.variable} ${jetbrains.variable} ${spaceGrotesk.variable}`}>
       <head>
         {/* Runs before first paint: skip the logo intro if it already played this session
             ("preylang_splash" = SPLASH_KEY in components/ui/Splash.tsx), and apply the saved theme
