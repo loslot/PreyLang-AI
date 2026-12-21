@@ -86,13 +86,13 @@ Empty map: as admin, open System → "Download latest NASA data", or "Load repla
 
 ## Features changed in this branch (Dev_Vandeth, Dec 2026, not yet committed unless git says otherwise)
 - **Login / register design** (`components/auth/`):
-  - **Current (Dec 2026, the user's decision):** `/login`, `/admin/login`, `/register` and `/forgot-password` use `SpaceAuthLayout` (animated 3D solar system,
+  - **Current (Dec 2026, the user's decision):** `/login`, `/admin/login`, `/register`, `/forgot-password` and `/reset-password` use `SpaceAuthLayout` (animated 3D solar system,
     `components/space/`, glass panel, `space-*` CSS in `globals.css`). Keep it: it is the one allowed exception to the calm-UI rule below.
     Inside its right panel the form is the forest-green design: `AuthCard3D` + `AuthHeading` + `LoginForm` (green fields, `auth3d-key` button),
     The panel has a theme switch: it gets `.theme-dark` or `.theme-light` (globals.css) from the site theme, which brings back the
     forest palette over the sky-blue `space-ui` tokens. Light mode = light frosted panel and white card; the solar system stays dark.
-    It respects reduce motion (still frame, no shooting stars). `/reset-password` still uses `AuthFrame`.
-  - Older design, kept for `/reset-password` and for reference:
+    It respects reduce motion (still frame, no shooting stars).
+  - Older design (`AuthFrame`, no page uses it now), kept for reference:
   - `AuthFrame.tsx`: shared by login, admin login, register, forgot and reset pages. Left: the public FireMap (**do not touch the map**).
     Right: the form column, which now has `EarthBackdrop.tsx` behind it.
   - `EarthBackdrop.tsx`: blurred EOX Sentinel‑2 satellite tiles (z6, x49–51, y28–30, centred on Cambodia) plus the required
