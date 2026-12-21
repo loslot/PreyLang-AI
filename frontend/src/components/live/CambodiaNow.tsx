@@ -145,7 +145,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
           <p className="mt-1 text-[14px] text-muted">{t(L.followText)}</p>
         </div>
         <div className="flex flex-col gap-2">
-          <Link href="/register" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-[15px] font-medium text-bg hover:bg-accent/90">
+          <Link href="/register" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-[15px] font-medium text-on-accent hover:bg-accent/90">
             <UserPlus aria-hidden className="h-4 w-4" /> {t(L.followAccount)}
           </Link>
           {(telegramUrl || botUrl) && (

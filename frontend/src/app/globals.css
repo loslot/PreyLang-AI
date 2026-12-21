@@ -5,17 +5,19 @@
    never for buttons or decoration. accent = buttons, links, focus. */
 @theme {
   /* Forest green. Default surface is dark; html[data-theme="light"] swaps the values. */
-  --color-bg: #121d18;
-  --color-panel: #1c2b24;
-  --color-raised: #213a2d;
-  --color-edge: #2b3f35;
-  --color-text: #e8f0ec;
-  --color-muted: #9db2a7;
-  --color-faint: #6f857a;
-  --color-accent: #3dbb7e;
-  --color-on-accent: #0e1a14;
-  --color-secondary: #2dd4bf;
-  --color-secondary-soft: #1d3a37;
+  --color-bg: #0F1A14;
+  --color-panel: #17261D;
+  --color-raised: #1E3226;
+  --color-edge: #2B3F35;
+  --color-text: #E6F0EA;
+  --color-muted: #9DB2A7;
+  --color-faint: #6F857A;
+  --color-accent: #3DBB7E;
+  --color-on-accent: #0A1A12;
+  --color-accent-soft: #173826;
+  --color-secondary: #FFA726;
+  --color-on-secondary: #1A0F00;
+  --color-secondary-soft: #3A2A1C;
   --color-success: #3dbb7e;
   --color-danger: #f87171;
   --color-warn: #fb923c;
@@ -78,17 +80,19 @@ html[data-theme="light"],
   --forest-leaf: #5a7a36;
   --forest-mist: #f7faf8;
   --forest-text: #f1f6f3;
-  --color-bg: #f7faf8;
-  --color-panel: #ffffff;
-  --color-raised: #e8f2ec;
-  --color-edge: #dce7e0;
-  --color-text: #17241e;
-  --color-muted: #5a6b62;
-  --color-faint: #7c8c84;
-  --color-accent: #17603c;
-  --color-on-accent: #ffffff;
-  --color-secondary: #115e59;
-  --color-secondary-soft: #e3f1ef;
+  --color-bg: #F6FAF7;
+  --color-panel: #FFFFFF;
+  --color-raised: #E8F2EC;
+  --color-edge: #DCE7E0;
+  --color-text: #14241B;
+  --color-muted: #56695E;
+  --color-faint: #7C8C84;
+  --color-accent: #17603C;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #E3F2E9;
+  --color-secondary: #BF360C;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-soft: #FFF3E0;
   --color-success: #17603c;
   --color-danger: #b91c1c;
   --color-warn: #c2410c;
@@ -526,7 +530,7 @@ html[data-reduce-motion="true"] *::after {
 .aurora {
   --aurora-a: var(--color-accent);
   --aurora-b: #38bdf8;
-  --aurora-c: #2dd4bf;
+  --aurora-c: var(--color-accent);
   --aurora-strength: 0.32;
   mask-image: linear-gradient(to bottom, #000 55%, transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
@@ -763,17 +767,19 @@ html:not([data-splash-seen]) [data-brand-logo] { opacity: 0; }
    space layout in dark mode, whatever html[data-theme] says. Keep these values in step with @theme above. */
 .theme-dark {
   color-scheme: dark;
-  --color-bg: #121d18;
-  --color-panel: #1c2b24;
-  --color-raised: #213a2d;
-  --color-edge: #2b3f35;
-  --color-text: #e8f0ec;
-  --color-muted: #9db2a7;
-  --color-faint: #6f857a;
-  --color-accent: #3dbb7e;
-  --color-on-accent: #0e1a14;
-  --color-secondary: #2dd4bf;
-  --color-secondary-soft: #1d3a37;
+  --color-bg: #0F1A14;
+  --color-panel: #17261D;
+  --color-raised: #1E3226;
+  --color-edge: #2B3F35;
+  --color-text: #E6F0EA;
+  --color-muted: #9DB2A7;
+  --color-faint: #6F857A;
+  --color-accent: #3DBB7E;
+  --color-on-accent: #0A1A12;
+  --color-accent-soft: #173826;
+  --color-secondary: #FFA726;
+  --color-on-secondary: #1A0F00;
+  --color-secondary-soft: #3A2A1C;
   --color-success: #3dbb7e;
   --color-danger: #f87171;
   --color-warn: #fb923c;

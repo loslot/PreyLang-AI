@@ -144,7 +144,7 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
             type="button"
             disabled={busy}
             onClick={() => (step < 2 ? setStep(step + 1) : finish(true))}
-            className="surface ml-auto inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-5 text-sm font-medium text-bg disabled:opacity-60"
+            className="surface ml-auto inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-5 text-sm font-medium text-on-accent disabled:opacity-60"
           >
             {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
             {step < 2 ? t(T.next) : t(T.start)}

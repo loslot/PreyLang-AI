@@ -44,7 +44,7 @@ function AccessMessage() {
             `You requested the ${requestedLabel}. This account can access the ${homeLabel}.`)}
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Link href={home} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-medium text-bg">
+          <Link href={home} className="surface inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-medium text-on-accent">
             <ArrowLeft aria-hidden className="h-4 w-4" /> {t("បន្តទៅ", "Continue to")} {homeLabel}
           </Link>
           <button type="button" onClick={switchAccount} disabled={busy}

@@ -48,7 +48,7 @@ export function AreaPicker({ available, value, onChange, max = 20 }: {
               >
                 <span
                   aria-hidden
-                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-accent bg-accent text-bg" : "border-edge"}`}
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-accent bg-accent text-on-accent" : "border-edge"}`}
                 >
                   {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                 </span>

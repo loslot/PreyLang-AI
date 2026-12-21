@@ -468,7 +468,7 @@ export default function UserDashboard() {
                 rel="noreferrer"
                 className="group flex items-center gap-4 rounded-card border border-secondary/30 bg-gradient-to-r from-secondary/15 via-panel to-panel p-5 shadow-card transition hover:border-secondary"
               >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-on-accent">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-on-secondary">
                   <Bot aria-hidden className="h-5 w-5" />
                 </span>
                 <span className="flex-1">

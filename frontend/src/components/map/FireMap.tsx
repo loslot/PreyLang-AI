@@ -418,6 +418,8 @@ export default function FireMap({
   const { t, lang, reduceMotion } = usePrefs();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  // True while the view is the default "all of Cambodia" one; it is then kept centered on resize.
+  const homeView = useRef(true);
   const [ready, setReady] = useState(false);
   /** Bumped on every style load (mode switch), so per-style settings are applied again. */
   const [styleTick, setStyleTick] = useState(0);
@@ -485,7 +487,10 @@ export default function FireMap({
       bounds: CAMBODIA_BOUNDS,
       fitBoundsOptions: { padding: 24 },
       maxZoom: 18,
-      minZoom: 2,
+      // Keep the view on Cambodia: no zooming out to the whole region/world, and no
+      // panning far away. The bounds leave a margin of neighbouring countries for context.
+      minZoom: 5.5,
+      maxBounds: [[99.5, 8.0], [110.5, 17.0]],
       attributionControl: { compact: true },
       interactive,
       hash,
@@ -495,6 +500,13 @@ export default function FireMap({
     });
     map.touchZoomRotate.disableRotation();
     mapRef.current = map;
+    // At the zoom limit the wheel event would fall through and scroll the page.
+    // Swallow it while the pointer is over the map.
+    const container = box.current;
+    const stopPageScroll = (e: WheelEvent) => {
+      if (interactive) e.preventDefault();
+    };
+    container.addEventListener("wheel", stopPageScroll, { passive: false });
     // Place names in Khmer (OpenStreetMap names + our admin areas) when the site is in Khmer.
     khLabels.current = attachKhmerLabels(map, KHMER_OVERLAY_LABELS);
     khLabels.current.setLang(latest.current.lang);
@@ -568,11 +580,32 @@ export default function FireMap({
     });
     if (attrib) attribObs.observe(attrib, { attributes: true, attributeFilter: ["class"] });
 
+    // Keep Cambodia centered when the map box changes size (sidebar toggle, fullscreen, window
+    // resize) — until the user pans/zooms or something else moves the view on purpose.
+    let selfMove = false;
+    // A shared link with a view in the URL hash keeps that view.
+    homeView.current = !(hash && window.location.hash.length > 1);
+    map.on("moveend", () => {
+      if (!selfMove) homeView.current = false;
+    });
+    const recenter = () => {
+      if (!homeView.current || !mapRef.current) return;
+      selfMove = true;
+      map.resize();
+      map.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: 0 });
+      selfMove = false;
+    };
+    map.once("load", recenter);
+    const resizeObs = new ResizeObserver(recenter);
+    resizeObs.observe(container);
+
     return () => {
+      resizeObs.disconnect();
       attribObs.disconnect();
       khLabels.current?.destroy();
       khLabels.current = null;
       popup.current?.remove();
+      container.removeEventListener("wheel", stopPageScroll);
       map.remove();
       mapRef.current = null;
     };
@@ -915,7 +948,12 @@ export default function FireMap({
               <LocateFixed aria-hidden className="h-4 w-4" />
             </button>
             <button type="button" className={`${btn} border-t border-edge`} aria-label={t(M.fitCambodia)} title={t(M.fitCambodia)}
-              onClick={() => mapRef.current?.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: reduceMotion ? 0 : 900 })}>
+              onClick={() => {
+                const map = mapRef.current;
+                if (!map) return;
+                map.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: reduceMotion ? 0 : 900 });
+                map.once("moveend", () => (homeView.current = true));
+              }}>
               <Maximize aria-hidden className="h-4 w-4" />
             </button>
             {onLayersChange && (

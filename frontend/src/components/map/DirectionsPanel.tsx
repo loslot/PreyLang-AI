@@ -161,7 +161,7 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
                 role="radio"
                 aria-checked={mode === m}
                 onClick={() => setMode(m)}
-                className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-1 text-[13px] font-medium ${mode === m ? "bg-accent text-white" : "text-muted hover:bg-raised hover:text-text"}`}
+                className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-1 text-[13px] font-medium ${mode === m ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"}`}
               >
                 <Icon aria-hidden className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t(D.modes[m])}</span>
