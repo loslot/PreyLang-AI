@@ -86,7 +86,7 @@ function StatTile({ icon: Icon, label, value, tone = "accent" }: { icon: LucideI
       </span>
       <span className="min-w-0">
         <span className="block num text-xl font-semibold leading-tight text-text">{value}</span>
-        <span className="block truncate text-[12px] text-muted">{label}</span>
+        <span className="block truncate text-[13px] text-muted">{label}</span>
       </span>
     </div>
   );
@@ -250,7 +250,7 @@ export default function UserDashboard() {
         here={here}
         padding={{ top: 60, bottom: 120, left: 30, right: 70 }}
       />
-      <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-edge bg-panel/90 px-3 py-1.5 text-[13px] text-text shadow-card backdrop-blur">
+      <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-edge bg-panel/90 px-3 py-1.5 text-[14px] text-text shadow-card backdrop-blur">
         <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
         {t(D.liveMap)}
         <span className="num text-muted">· {shown.length.toLocaleString("en-US")}</span>
@@ -347,9 +347,9 @@ export default function UserDashboard() {
                 {t(U.lastUpdate)}: <span className="num text-text">{utc(ov?.last_import_finished_at ?? null) ?? "—"}</span>
                 {ov?.stale && <span className="ml-1 text-warn">· {t(S.oldData)}</span>}
               </p>
-              {ov?.previous_visit === null && <p className="mt-1 text-[13px] text-muted">{t(U.firstVisit)}</p>}
+              {ov?.previous_visit === null && <p className="mt-1 text-[14px] text-muted">{t(U.firstVisit)}</p>}
               {(status === "no_fires_detected" || hot) && (
-                <p className="mt-3 flex gap-2 rounded-lg bg-raised/60 px-3 py-2 text-[13px] text-muted">
+                <p className="mt-3 flex gap-2 rounded-lg bg-raised/60 px-3 py-2 text-[14px] text-muted">
                   <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" /> {t(U.missNote)}
                 </p>
               )}
@@ -400,7 +400,7 @@ export default function UserDashboard() {
                       </span>
                       <span className="flex flex-col items-end gap-1">
                         <Trend values={a.trend_7d} days={ov.days} />
-                        <span className="text-[12px] text-faint">{t(U.trend7)}</span>
+                        <span className="text-[13px] text-faint">{t(U.trend7)}</span>
                       </span>
                       {box && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent" />}
                     </button>

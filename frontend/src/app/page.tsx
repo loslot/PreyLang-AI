@@ -162,7 +162,7 @@ function MapScreen() {
   const panel = (
     <div className="flex flex-col gap-4 p-4">
       {!online && (
-        <p role="status" className="flex items-center gap-2 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-[14px] text-text">
+        <p role="status" className="flex items-center gap-2 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-[15px] text-text">
           <WifiOff aria-hidden className="h-4 w-4 text-muted" /> {t(L.offline)}
         </p>
       )}
@@ -179,7 +179,7 @@ function MapScreen() {
       </section>
       <section className="flex flex-col gap-2 border-t border-edge pt-4">
         <h2 className="label-caps">{t({ km: "ពិន្ទុ AI ថ្ងៃស្អែក (NOAA-20)", en: "Next-day AI scores (NOAA-20)" })}</h2>
-        <p className="text-[12px] text-muted">{t(SCORE_MEANING)}</p>
+        <p className="text-[13px] text-muted">{t(SCORE_MEANING)}</p>
         {scored.length === 0 ? (
           <p className="text-sm text-muted">{t({ km: "មិនមានពិន្ទុ NOAA-20 ក្នុងរយៈពេលនេះទេ។", en: "No NOAA-20 model scores in this time window." })}</p>
         ) : (
@@ -189,10 +189,10 @@ function MapScreen() {
                 <button type="button" onClick={() => { setSelected(d.id); if (wide === false) setSheet(false); }}
                   className="flex min-h-12 w-full items-center gap-3 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-left transition-colors hover:border-accent">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
-                    <span className="num text-[12px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
+                    <span className="block truncate text-[15px] font-medium text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
+                    <span className="num text-[13px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
                   </span>
-                  <span className="num text-[16px] font-semibold text-fire-medium">{Math.round((d.score ?? 0) * 100)}%</span>
+                  <span className="num text-[17px] font-semibold text-fire-medium">{Math.round((d.score ?? 0) * 100)}%</span>
                 </button>
               </li>
             ))}
@@ -204,8 +204,8 @@ function MapScreen() {
       </section>
       <section className="border-t border-edge pt-4">
         <h2 className="label-caps flex items-center gap-1.5"><Info aria-hidden className="h-3.5 w-3.5" /> {t(L.limitTitle)}</h2>
-        <p className="mt-2 text-[13px] text-muted">{t(L.limitText)}</p>
-        <p className="num mt-2 text-[12px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21); Open-Meteo (CC BY 4.0); ODC protected areas, management zones &amp; community protected areas; geoBoundaries; OpenFreeMap / OpenStreetMap (ODbL); EOX Sentinel-2 cloudless (CC BY-NC-SA 4.0); MEF DataEF Cambodia Villages List 2025 (names/codes only; no village coordinates).</p>
+        <p className="mt-2 text-[14px] text-muted">{t(L.limitText)}</p>
+        <p className="num mt-2 text-[13px] text-faint">{t(L.sources)}: NASA FIRMS (NOAA-20/21); Open-Meteo (CC BY 4.0); ODC protected areas, management zones &amp; community protected areas; geoBoundaries; OpenFreeMap / OpenStreetMap (ODbL); EOX Sentinel-2 cloudless (CC BY-NC-SA 4.0); MEF DataEF Cambodia Villages List 2025 (names/codes only; no village coordinates).</p>
       </section>
     </div>
   );
@@ -264,13 +264,13 @@ function MapScreen() {
                 <ChevronUp aria-hidden className={`h-4 w-4 transition-transform ${sheet ? "rotate-180" : ""}`} />
               </span>
               <span className="flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-text">
+                <span className="inline-flex items-center gap-2 text-[16px] font-semibold text-text">
                   <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
                   {t(L.rightNow)}
                 </span>
-                <span className="num text-[18px] font-semibold text-text">
+                <span className="num text-[19px] font-semibold text-text">
                   {loading && !summary ? "…" : (summary?.total ?? 0).toLocaleString("en-US")}{" "}
-                  <span className="font-sans text-[13px] font-normal text-muted">{t(L.detections)}</span>
+                  <span className="font-sans text-[14px] font-normal text-muted">{t(L.detections)}</span>
                 </span>
               </span>
             </button>

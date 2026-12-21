@@ -104,12 +104,12 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
           className="group mr-0 flex shrink-0 items-center gap-2.5 rounded-xl pr-2 md:mr-8"
         >
           <Logo className="h-9 w-9 rounded-xl bg-raised p-1.5 shadow-sm ring-1 ring-edge transition-transform duration-200 group-hover:scale-[1.03]" />
-          <span className="hidden text-[16px] font-semibold tracking-[-0.02em] text-text sm:inline" lang="en">PreyLang-AI</span>
+          <span className="hidden text-[17px] font-semibold tracking-[-0.02em] text-text sm:inline" lang="en">PreyLang-AI</span>
         </Link>
 
         <nav aria-label="Main" className="hidden h-10 min-w-0 items-center gap-1 md:ml-1 md:flex">
           {[mapLink, "telegram" as const, aboutLink].map((item) => {
-            const pill = "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200";
+            const pill = "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[15px] font-medium transition-[background-color,color,box-shadow] duration-200";
             if (item === "telegram") {
               return (
                 <div key="telegram" ref={tgRef} className="relative">
@@ -148,8 +148,8 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
                               <Icon aria-hidden className="h-4 w-4" />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block text-[14px] font-medium text-text">{label}</span>
-                              <span className="block text-[12px] text-muted">{sub}</span>
+                              <span className="block text-[15px] font-medium text-text">{label}</span>
+                              <span className="block text-[13px] text-muted">{sub}</span>
                             </span>
                             <ExternalLink aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0 text-faint group-hover:text-muted" />
                           </a>
@@ -183,7 +183,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
               aria-label={t(P.dashboard)}
               title={t(P.dashboard)}
               aria-current={path.startsWith("/dashboard") ? "page" : undefined}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-edge/80 px-2.5 text-[13px] font-medium text-text transition-colors hover:border-accent/40 hover:bg-raised sm:px-3"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-edge/80 px-2.5 text-[14px] font-medium text-text transition-colors hover:border-accent/40 hover:bg-raised sm:px-3"
             >
               <LayoutDashboard aria-hidden className="h-[18px] w-[18px] shrink-0" />
               <span className="hidden sm:inline">{t(P.dashboard)}</span>

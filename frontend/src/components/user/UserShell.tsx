@@ -54,7 +54,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
             key={href}
             href={href}
             aria-current={pathname === href ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[13px] ${pathname === href ? "text-accent" : "text-muted"}`}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[14px] ${pathname === href ? "text-accent" : "text-muted"}`}
           >
             <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
             {t(label)}

@@ -13,7 +13,7 @@ const WORD = "PreyLang";
 
 /**
  * Cinematic logo intro, shown when the site is first opened in a session:
- * dark vignette → mark resolves from blur → letters reveal one by one with a light sweep →
+ * mark resolves from blur → letters reveal one by one (calm: no glow or light sweep, see docs/AGENT.md) →
  * the whole lockup flies into the page's own header logo ([data-brand-logo]) while the backdrop fades.
  *
  * Rendered in the server HTML so it covers the page from the first paint. The inline script in the root
@@ -98,7 +98,6 @@ export function Splash() {
 
   return (
     <div ref={root} className="splash" role="presentation">
-      <span aria-hidden className="splash-vignette" />
       <div className="splash-center">
         <div ref={lockup} className="splash-lockup">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -112,7 +111,6 @@ export function Splash() {
             <span aria-hidden className="splash-ch splash-ai" style={{ "--i": WORD.length + 1 } as React.CSSProperties}>
               AI
             </span>
-            <span aria-hidden className="splash-shine" />
           </p>
         </div>
         {/* Both languages: the intro plays before the saved language is known. */}

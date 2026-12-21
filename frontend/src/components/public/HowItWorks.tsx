@@ -145,14 +145,14 @@ export function HowItWorks() {
           </span>
         </h2>
 
-        <p className="mt-4 text-[15px] leading-relaxed text-muted sm:text-[17px] md:mx-auto md:max-w-2xl">
+        <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-[18px] md:mx-auto md:max-w-2xl">
           {t(COPY.lead)}
         </p>
 
         <div className="mt-7 flex flex-wrap items-center gap-3 md:justify-center">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-medium text-on-accent transition-[background-color,filter,transform] duration-200 ease-forest hover:brightness-110 active:scale-[0.98]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-on-accent transition-[background-color,filter,transform] duration-200 ease-forest hover:brightness-110 active:scale-[0.98]"
           >
             <MapIcon aria-hidden className="h-4 w-4" />
             {t(P.openMap)}
@@ -218,10 +218,10 @@ export function HowItWorks() {
                   <span className="num text-[36px] font-semibold leading-none tracking-tight text-accent/85 transition-colors duration-200 group-hover:text-accent">
                     {step.num}
                   </span>
-                  <span className={`mt-2 text-[11px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.18em]" : ""}`}>
+                  <span className={`mt-2 text-[12px] font-semibold text-secondary ${lang === "en" ? "uppercase tracking-[0.18em]" : ""}`}>
                     {t(step.kicker)}
                   </span>
-                  <p className="mt-1.5 max-w-[260px] text-[14px] leading-relaxed text-muted">
+                  <p className="mt-1.5 max-w-[260px] text-[15px] leading-relaxed text-muted">
                     {t(step.metaNote)}
                   </p>
                 </div>

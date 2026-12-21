@@ -69,7 +69,7 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
           {[0, 1, 2].map((i) => (
             <span key={i} aria-hidden className={`h-1 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-edge"}`} />
           ))}
-          <span className="ml-2 font-mono text-[13px] text-muted">
+          <span className="ml-2 font-mono text-[14px] text-muted">
             {t(T.step)} {step + 1}/3
           </span>
         </div>
@@ -98,7 +98,7 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
                         className={`surface flex min-h-20 flex-col items-start justify-center rounded-lg border px-4 text-left ${lang === l.v ? "border-accent bg-raised" : "border-edge"}`}
                       >
                         <span className="text-lg text-text" lang={l.v}>{l.label}</span>
-                        <span className="text-[13px] text-muted">{l.sub}</span>
+                        <span className="text-[14px] text-muted">{l.sub}</span>
                       </button>
                     ))}
                   </div>
@@ -123,7 +123,7 @@ export function Welcome({ available, initial, onDone }: { available: string[]; i
                   <p className="mt-3 text-sm text-text">
                     {t(U.myAreas)}: <span className="font-mono">{areas.length}</span>
                   </p>
-                  <p className="mt-3 text-[13px] text-muted">{t(U.missNote)}</p>
+                  <p className="mt-3 text-[14px] text-muted">{t(U.missNote)}</p>
                 </>
               )}
             </motion.div>

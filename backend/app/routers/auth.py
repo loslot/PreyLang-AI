@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import ROLE_MANAGER, ROLE_USER, PasswordReset, User
+from app.services import geography_service
 from app.security import (
     LIMIT_AUTH,
     LOCK_MINUTES,
@@ -237,14 +238,23 @@ def csrf(request: Request, response: Response) -> dict:
     return {"csrf": value}
 
 
+def _checked_location(province: str, district: str, commune: str, village: str) -> tuple:
+    """English names of a real province > district > commune > village chain from the official list (dropdowns)."""
+    found = geography_service.canonical(province, district, commune, village)
+    if found is None:
+        raise HTTPException(status_code=422, detail="Choose your location from the lists.")
+    return found
+
+
 @router.post("/register", response_model=MeOut, status_code=201)
 @limiter.limit(LIMIT_AUTH)
 def register(request: Request, response: Response, body: RegisterIn, db: Session = Depends(get_db)) -> MeOut:
     if db.query(User.id).filter(User.email == body.email).first() is not None:
         raise HTTPException(status_code=409, detail="This email cannot be used. Log in or use another email.")
+    province, district, commune, village = _checked_location(body.province, body.district, body.commune, body.village)
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password),
-                role=ROLE_USER, language=body.language, village=body.village, commune=body.commune,
-                district=body.district, province=body.province)  # role is never taken from the request
+                role=ROLE_USER, language=body.language, village=village, commune=commune,
+                district=district, province=province)  # role is never taken from the request
     db.add(user)
     db.flush()
     start_session(db, user, response, "user")
@@ -320,14 +330,11 @@ def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session =
         user.language = body.language
     if body.onboarded is not None:
         user.onboarded = body.onboarded
-    if body.village is not None:
-        user.village = body.village
-    if body.commune is not None:
-        user.commune = body.commune
-    if body.district is not None:
-        user.district = body.district
-    if body.province is not None:
-        user.province = body.province
+    location = (body.province, body.district, body.commune, body.village)
+    if any(v is not None for v in location):
+        if any(v is None for v in location):
+            raise HTTPException(status_code=422, detail="Choose your province, district, commune and village.")
+        user.province, user.district, user.commune, user.village = _checked_location(*location)  # type: ignore[arg-type]
     try:
         db.commit()
     except IntegrityError:

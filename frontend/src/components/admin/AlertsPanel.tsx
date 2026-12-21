@@ -117,12 +117,12 @@ function ConfigCard({ Icon, name, ok, okText, badText, note }: { Icon: LucideIco
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0">
-        <p className="truncate font-mono text-[13px] text-text" title={name}>{name}</p>
-        <p className={`mt-0.5 inline-flex items-center gap-1.5 text-[13px] ${ok ? "text-accent" : ok === null ? "text-muted" : "text-warn"}`}>
+        <p className="truncate font-mono text-[14px] text-text" title={name}>{name}</p>
+        <p className={`mt-0.5 inline-flex items-center gap-1.5 text-[14px] ${ok ? "text-accent" : ok === null ? "text-muted" : "text-warn"}`}>
           {ok === null ? "…" : ok ? <CircleCheck aria-hidden className="h-3.5 w-3.5" /> : <CircleAlert aria-hidden className="h-3.5 w-3.5" />}
           {ok === null ? "" : ok ? okText : badText}
         </p>
-        {note && <p className="mt-0.5 text-[13px] text-muted">{note}</p>}
+        {note && <p className="mt-0.5 text-[14px] text-muted">{note}</p>}
       </div>
     </div>
   );
@@ -209,8 +209,8 @@ export default function AlertsPanel() {
           <ol className="mt-2.5 flex flex-wrap items-center gap-2" aria-label={t(T.howTitle)}>
             {steps.map((s, i) => (
               <li key={i} className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-edge py-1 pl-1 pr-3 text-[13px] text-text">
-                  <span aria-hidden className="num grid h-[22px] w-[22px] place-items-center rounded-full bg-accent text-[13px] text-on-accent">
+                <span className="inline-flex items-center gap-2 rounded-full border border-edge py-1 pl-1 pr-3 text-[14px] text-text">
+                  <span aria-hidden className="num grid h-[22px] w-[22px] place-items-center rounded-full bg-accent text-[14px] text-on-accent">
                     {i + 1}
                   </span>
                   {t(s)}
@@ -282,7 +282,7 @@ export default function AlertsPanel() {
             <summary className="cursor-pointer text-sm text-text">
               {lang === "km" ? "មើលសារដែលនឹងផ្ញើ" : "Preview next message"} ({early.pending_areas.join(", ")})
             </summary>
-            <pre className="scroll-quiet mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 text-[13px] leading-relaxed text-muted">{early.message_text}</pre>
+            <pre className="scroll-quiet mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 text-[14px] leading-relaxed text-muted">{early.message_text}</pre>
           </details>
         )}
       </Card>
@@ -364,7 +364,7 @@ export default function AlertsPanel() {
                           <MapPin aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
                           <span>
                             {f.protected_area_name ?? <span className="text-muted">{t(T.outside)}</span>}
-                            <span className="block text-[13px] text-muted">
+                            <span className="block text-[14px] text-muted">
                               <span className="num">{num(f.detection_count)}</span> {t(T.detections)}
                             </span>
                           </span>
@@ -427,9 +427,9 @@ export default function AlertsPanel() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Chip variant={st.variant}>{st[lang]}</Chip>
                       <Chip variant="none" icon={KindIcon}>{t(kindLabel)}</Chip>
-                      <span className="num ml-auto text-[13px] text-muted">#{a.id}</span>
+                      <span className="num ml-auto text-[14px] text-muted">#{a.id}</span>
                     </div>
-                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted">
                       {a.incident_id && (
                         <span className="inline-flex items-center gap-1"><Flame aria-hidden className="h-3.5 w-3.5" /> {t(T.fire)} <span className="num">{a.incident_id}</span></span>
                       )}
@@ -439,7 +439,7 @@ export default function AlertsPanel() {
                         <span className="inline-flex items-center gap-1 text-accent"><Send aria-hidden className="h-3.5 w-3.5" /> {t(T.sentAt)} <span className="num">{cambodiaTime(a.sent_at, lang)} ICT</span></span>
                       )}
                     </p>
-                    <pre className="scroll-quiet mt-2.5 max-h-52 overflow-auto whitespace-pre-wrap rounded-xl bg-raised px-3.5 py-3 font-sans text-[13px] leading-relaxed text-text">
+                    <pre className="scroll-quiet mt-2.5 max-h-52 overflow-auto whitespace-pre-wrap rounded-xl bg-raised px-3.5 py-3 font-sans text-[14px] leading-relaxed text-text">
                       {a.message_text}
                     </pre>
                     {a.error && (
@@ -490,12 +490,12 @@ export default function AlertsPanel() {
             <MessageSquareText aria-hidden className="h-[18px] w-[18px] text-accent" /> {t(T.recentQ)}
           </h2>
           {!botStatus || botStatus.recent_questions.length === 0 ? (
-            <p className="mt-2 text-[13px] text-muted">{t(T.noQuestions)}</p>
+            <p className="mt-2 text-[14px] text-muted">{t(T.noQuestions)}</p>
           ) : (
             <ul className="mt-3 flex flex-col gap-2">
               {botStatus.recent_questions.map((q) => (
                 <li key={q.id} className="rounded-xl border border-edge px-3.5 py-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted">
                     <span className="inline-flex items-center gap-1.5">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       <span className="num">{cambodiaTime(q.created_at, lang)} ICT</span>
@@ -515,14 +515,14 @@ export default function AlertsPanel() {
             <MessageSquareWarning aria-hidden className="h-[18px] w-[18px] text-accent" /> {t(T.failedQ)}
           </h2>
           {!botStatus || botStatus.failed_replies.length === 0 ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-accent">
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-accent">
               <CircleCheck aria-hidden className="h-4 w-4" /> {t(T.noFailed)}
             </p>
           ) : (
             <ul className="mt-3 flex flex-col gap-2">
               {botStatus.failed_replies.map((q) => (
                 <li key={q.id} className="rounded-xl border border-warn/30 bg-warn-soft px-3.5 py-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted">
                     <span className="inline-flex items-center gap-1.5">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       <span className="num">{cambodiaTime(q.created_at, lang)} ICT</span>
@@ -530,7 +530,7 @@ export default function AlertsPanel() {
                     <Chip variant="warn">{q.status}</Chip>
                   </div>
                   <p className="mt-1 text-sm text-text">{q.question_text}</p>
-                  {q.error_reason && <p className="mt-1 text-[13px] text-muted">{q.error_reason}</p>}
+                  {q.error_reason && <p className="mt-1 text-[14px] text-muted">{q.error_reason}</p>}
                 </li>
               ))}
             </ul>

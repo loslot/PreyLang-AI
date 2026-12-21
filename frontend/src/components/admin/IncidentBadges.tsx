@@ -40,7 +40,7 @@ export function PriorityBadge({ score, showLabel = false, sep = "·" }: { score:
   const Icon = score >= 75 ? Flame : TriangleAlert; // flame for Urgent, warning triangle below
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-[13px] font-medium"
+      className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-[14px] font-medium"
       style={riskTint(tier.color)}
       title={t(tier.label)}
     >
@@ -71,7 +71,7 @@ export function ScoreBadge({ level, score, icon }: { level: RiskLevel | null; sc
   }
   const Icon = icon ?? s.Icon;
   return (
-    <span className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-[13px] font-medium" style={riskTint(s.color)}>
+    <span className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-0.5 text-[14px] font-medium" style={riskTint(s.color)}>
       <Icon aria-hidden className="h-[13px] w-[13px]" strokeWidth={2} />
       {t(s.label)}
       <span className="num">{Math.round(score * 100)}%</span>

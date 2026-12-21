@@ -32,7 +32,7 @@ const ICON = INPUT_ICON;
 function Field({ label, required, icon, children }: { label: string; required?: boolean; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-text">
+      <span className="text-[14px] font-medium text-text">
         {label}
         {required && <span className="ml-0.5 text-danger">*</span>}
       </span>
@@ -240,7 +240,7 @@ export default function TeamsPage() {
             <Field label={km ? "ទីតាំងប៉ុស្តិ៍ឧទ្យានុរក្ស (ស្រេចចិត្ត — ច្បាស់ជាង)" : "Ranger station location (optional — more precise)"} icon={<Navigation aria-hidden className={ICON} />}>
               <input className={FIELD} placeholder="12.54321, 105.12345" value={form.location} onChange={(e) => field("location", e.target.value)} />
             </Field>
-            <p className="mt-1 text-[13px] text-muted">{km
+            <p className="mt-1 text-[14px] text-muted">{km
               ? "ក្រុមត្រូវបានផ្គូផ្គងតាម តំបន់មូលដ្ឋាន ខាងលើ៖ ភ្លើងក្នុងតំបន់នោះ → ក្រុមនេះមុនគេ។ បើស្គាល់ទីតាំងប៉ុស្តិ៍ពិតប្រាកដ ចុចខាងស្តាំលើវាក្នុង Google Maps ចម្លងលេខ រួចបិទភ្ជាប់នៅទីនេះ។"
               : "Teams are matched by the Base area above: a fire inside that area goes to this team first. If you know the exact ranger station, right-click it in Google Maps, copy the numbers and paste them here for more precise distances."}</p>
           </div>
@@ -275,7 +275,7 @@ export default function TeamsPage() {
           title={km ? "ចាត់តាំងក្រុមជិតបំផុតដោយស្វ័យប្រវត្តិ" : "Automatic nearest-team dispatch"}
           right={<Chip variant={auto?.enabled ? "new" : "closed"}>{auto === null ? "…" : auto.enabled ? (km ? "បើក" : "On") : (km ? "បិទ" : "Off")}</Chip>}
         />
-        <div className="flex flex-col gap-3 p-5 text-[14px]">
+        <div className="flex flex-col gap-3 p-5 text-[15px]">
           <p className="text-muted">
             {km
               ? `ពីរដងក្នុងមួយថ្ងៃ (០៦:០០ និង ១៧:០០) ករណីថ្មីដែលមានឱកាស ≥ ${auto?.min_score_pct ?? 55}% ត្រូវចាត់តាំងទៅក្រុមសកម្មដែលនៅជិតបំផុត (ក្នុង ${auto?.max_km ?? 150} គ.ម) ហើយផ្ញើទីតាំង និងតំណរាយការណ៍ឯកជនទៅក្រុម Telegram របស់ក្រុមនោះ។`
@@ -369,9 +369,9 @@ export default function TeamsPage() {
                           </span>
                         ) : muted}
                         {fmtLoc(tm) ? (
-                          <p className="num mt-1 text-[13px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
+                          <p className="num mt-1 text-[14px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
                         ) : !tm.base_area ? (
-                          <p className="mt-1 text-[13px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
+                          <p className="mt-1 text-[14px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
                         ) : null}
                       </td>
                       <td className={`${TD} whitespace-nowrap px-3 2xl:px-4`}>
@@ -390,12 +390,12 @@ export default function TeamsPage() {
                           </span>
                         ) : muted}
                         {twin && (
-                          <p className="mt-1 text-[13px] text-danger">
+                          <p className="mt-1 text-[14px] text-danger">
                             {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
                           </p>
                         )}
                         {badChat && (
-                          <p className="mt-1 text-[13px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
+                          <p className="mt-1 text-[14px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
                         )}
                       </td>
                       <td className={`${TD} px-3 2xl:px-4`}>
@@ -441,7 +441,7 @@ export default function TeamsPage() {
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="num text-[12px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
+                      <span className="num text-[13px] text-muted">#{(current - 1) * PAGE_SIZE + idx + 1}</span>
                       <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-text">
                         <Users aria-hidden className="h-[15px] w-[15px] shrink-0 text-accent" />
                         <span className="break-words">{tm.name}</span>
@@ -473,9 +473,9 @@ export default function TeamsPage() {
                           <span className="min-w-0 break-words">{tm.base_area || muted}</span>
                         </p>
                         {fmtLoc(tm) ? (
-                          <p className="num mt-0.5 pl-5 text-[13px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
+                          <p className="num mt-0.5 pl-5 text-[14px] text-muted">{km ? "ប៉ុស្តិ៍៖ " : "Station: "}{fmtLoc(tm)}</p>
                         ) : !tm.base_area ? (
-                          <p className="mt-0.5 pl-5 text-[13px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
+                          <p className="mt-0.5 pl-5 text-[14px] text-danger">{km ? "មិនអាចផ្គូផ្គងដោយស្វ័យប្រវត្តិ" : "Cannot be auto-matched"}</p>
                         ) : null}
                       </div>
                       <div className="min-w-0 sm:col-span-2">
@@ -484,12 +484,12 @@ export default function TeamsPage() {
                           <span className="num min-w-0 break-all">{tm.telegram_chat_id || muted}</span>
                         </p>
                         {twin && (
-                          <p className="mt-0.5 pl-5 text-[13px] text-danger">
+                          <p className="mt-0.5 pl-5 text-[14px] text-danger">
                             {km ? `⚠ ក្រុមដូចគ្នានឹង «${twin.name}» — កែប្រែ ហើយប្រើក្រុមផ្សេង` : `⚠ Same group as "${twin.name}" — edit and use a different group`}
                           </p>
                         )}
                         {badChat && (
-                          <p className="mt-0.5 pl-5 text-[13px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
+                          <p className="mt-0.5 pl-5 text-[14px] text-danger">{km ? "⚠ Chat ID មិនត្រឹមត្រូវ — ចុច កែប្រែ ហើយបញ្ចូលលេខ ID (-100…)" : "⚠ Invalid Telegram chat ID — click Edit and enter the numeric ID (-100…)"}</p>
                         )}
                       </div>
                     </div>

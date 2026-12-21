@@ -144,9 +144,9 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
   );
 
   const selectCls =
-    "min-h-11 w-full min-w-0 rounded-[10px] border border-edge bg-panel px-3 text-[15px] text-text transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
+    "min-h-11 w-full min-w-0 rounded-[10px] border border-edge bg-panel px-3 text-[16px] text-text transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
   const card = "rounded-card border border-edge bg-panel shadow-card";
-  const fieldLabel = "flex min-w-0 flex-col gap-1.5 text-[13px] font-medium text-text";
+  const fieldLabel = "flex min-w-0 flex-col gap-1.5 text-[14px] font-medium text-text";
 
   const n20 = summary?.by_satellite.find((s) => s.satellite === "N20")?.detections ?? 0;
   const n21 = summary?.by_satellite.find((s) => s.satellite === "N21")?.detections ?? 0;
@@ -158,11 +158,11 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0">
             <h2 className="text-[22px] font-semibold tracking-tight text-text md:text-[26px]">{t(T.title)}</h2>
-            <p className="mt-0.5 text-[13px] text-muted">{t(T.sub)}</p>
+            <p className="mt-0.5 text-[14px] text-muted">{t(T.sub)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
             {summary?.last_import_utc && (
-              <span className="text-[13px] text-muted">
+              <span className="text-[14px] text-muted">
                 {t(T.lastUpdate)}:{" "}
                 <span className="num">{cambodiaTime(summary.last_import_utc, lang)} ICT</span>
               </span>
@@ -179,7 +179,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
         </div>
 
         {!online && (
-          <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-edge bg-panel px-4 py-2.5 text-[14px] text-muted">
+          <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-edge bg-panel px-4 py-2.5 text-[15px] text-muted">
             <WifiOff aria-hidden className="h-4 w-4" /> {t(T.offline)}
           </p>
         )}
@@ -275,7 +275,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             <button
               type="button"
               onClick={() => setFilters(EMPTY_FILTERS)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-edge bg-panel px-2.5 text-[13px] font-medium text-text transition-[background-color,transform] hover:bg-raised active:scale-[0.97]"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-edge bg-panel px-2.5 text-[14px] font-medium text-text transition-[background-color,transform] hover:bg-raised active:scale-[0.97]"
             >
               <RotateCcw aria-hidden className="h-3.5 w-3.5" />
               {t(T.reset)}
@@ -285,7 +285,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
 
         {error && !summary && (
           <div role="alert" className={`${card} mt-4 flex items-center justify-between gap-3 p-4`}>
-            <span className="flex items-center gap-2 text-[15px] text-text">
+            <span className="flex items-center gap-2 text-[16px] text-text">
               <TriangleAlert aria-hidden className="h-4 w-4 text-fire-medium" />
               {t(T.error)}
             </span>
@@ -313,7 +313,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             { label: t(T.inProtected), val: summary?.in_protected_areas ?? null, green: true },
           ].map((k, idx) => (
             <div key={idx} className={`${card} relative min-w-0 overflow-hidden px-4 py-3.5 sm:p-6`}>
-              <p className="flex items-center gap-1.5 truncate text-[13px] text-muted">
+              <p className="flex items-center gap-1.5 truncate text-[14px] text-muted">
                 {k.green && <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                 {k.label}
               </p>
@@ -324,14 +324,14 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                   <RollingNumber value={k.val} />
                 </p>
               )}
-              {k.sub && <p className="num mt-0.5 truncate text-[13px] text-muted">{k.sub}</p>}
+              {k.sub && <p className="num mt-0.5 truncate text-[14px] text-muted">{k.sub}</p>}
             </div>
           ))}
         </div>
 
         {/* Empty state when filters match 0 detections */}
         {!loading && summary && summary.total === 0 ? (
-          <div className={`${card} mt-4 p-8 text-center text-[15px] text-muted`}>
+          <div className={`${card} mt-4 p-8 text-center text-[16px] text-muted`}>
             {t(T.noData)}
           </div>
         ) : (
@@ -340,8 +340,8 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(min(100%,280px),1fr)]">
               <div className="min-w-0 rounded-card border border-edge bg-panel p-4 shadow-card sm:p-6 md:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-[18px] font-semibold text-text">{t(T.overTime)}</h3>
-                  <div className="flex items-center gap-4 text-[13px] text-muted">
+                  <h3 className="text-[19px] font-semibold text-text">{t(T.overTime)}</h3>
+                  <div className="flex items-center gap-4 text-[14px] text-muted">
                     <span className="inline-flex items-center gap-1.5">
                       <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
                     </span>
@@ -358,7 +358,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
               </div>
 
               <div className="min-w-0 rounded-card border border-edge bg-panel p-4 shadow-card sm:p-6 md:p-7">
-                <h3 className="text-[18px] font-semibold text-text">{t(T.bySat)}</h3>
+                <h3 className="text-[19px] font-semibold text-text">{t(T.bySat)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-56 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -370,7 +370,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             {/* Row 2: Top 10 Districts + Top 10 Communes */}
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="min-w-0 overflow-hidden rounded-card border border-edge bg-panel p-4 shadow-card sm:p-6 md:p-7">
-                <h3 className="text-[18px] font-semibold text-text">{t(T.topDistricts)}</h3>
+                <h3 className="text-[19px] font-semibold text-text">{t(T.topDistricts)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -391,11 +391,11 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                             }
                             className="flex w-full min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-raised"
                           >
-                            <span className="flex w-full min-w-0 items-baseline justify-between gap-2 text-[14px]">
+                            <span className="flex w-full min-w-0 items-baseline justify-between gap-2 text-[15px]">
                               <span className="min-w-0 flex-1 truncate text-text" lang="en" title={d.province ? `${d.name} (${d.province})` : d.name}>
                                 <span className="num mr-2 text-muted">{i + 1}</span>
                                 {d.name}
-                                {d.province && <span className="ml-1.5 text-[13px] text-muted">({d.province})</span>}
+                                {d.province && <span className="ml-1.5 text-[14px] text-muted">({d.province})</span>}
                               </span>
                               <span className="num shrink-0 text-text">{d.detections.toLocaleString("en-US")}</span>
                             </span>
@@ -418,7 +418,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
               </div>
 
               <div className="min-w-0 overflow-hidden rounded-card border border-edge bg-panel p-4 shadow-card sm:p-6 md:p-7">
-                <h3 className="text-[18px] font-semibold text-text">{t(T.topCommunes)}</h3>
+                <h3 className="text-[19px] font-semibold text-text">{t(T.topCommunes)}</h3>
                 {loading && !summary ? (
                   <div className="mt-4 h-64 animate-pulse rounded-lg bg-raised" />
                 ) : (
@@ -428,11 +428,11 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                         <li key={`${c.name}-${c.district ?? ""}-${c.province ?? ""}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-medium text-text" lang="en">{c.name}</p>
-                            <p className="truncate text-[13px] text-secondary" lang="en">{c.district ?? "—"}</p>
+                            <p className="truncate text-[14px] text-secondary" lang="en">{c.district ?? "—"}</p>
                           </div>
                           <div className="shrink-0 text-right">
                             <p className="num font-semibold text-text">{c.detections.toLocaleString("en-US")}</p>
-                            <p className="num text-[12px] text-muted">{num(c.frp, 1)} MW</p>
+                            <p className="num text-[13px] text-muted">{num(c.frp, 1)} MW</p>
                           </div>
                         </li>
                       ))}
@@ -440,7 +440,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
                     <div className="mt-3 hidden overflow-x-auto sm:block">
                       <table className="w-full border-collapse text-left text-sm">
                         <thead className="bg-[color-mix(in_srgb,var(--color-raised)_55%,var(--color-panel))]">
-                          <tr className="border-b border-edge text-[13px] text-muted">
+                          <tr className="border-b border-edge text-[14px] text-muted">
                             <th scope="col" className="px-2.5 py-2.5 font-semibold xl:px-3">{t(T.colCommune)}</th>
                             <th scope="col" className="px-2.5 py-2.5 font-semibold xl:px-3">{t(T.colDistrict)}</th>
                             <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right font-semibold xl:px-3">{t(T.colAlerts)}</th>
@@ -467,17 +467,17 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             {/* Row 3: Top Protected Areas */}
             {(summary?.top_protected_areas.length ?? 0) > 0 && (
               <div className="mt-4 min-w-0 rounded-card border border-edge bg-panel p-4 shadow-card sm:p-6 md:p-7">
-                <h3 className="text-[18px] font-semibold text-text">{t(T.topProtected)}</h3>
+                <h3 className="text-[19px] font-semibold text-text">{t(T.topProtected)}</h3>
                 <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,190px),1fr))] gap-3">
                   {summary?.top_protected_areas.slice(0, 10).map((a) => (
                     <div key={a.name} className="min-w-0 rounded-xl border border-edge bg-[color-mix(in_srgb,var(--color-raised)_35%,var(--color-panel))] px-3.5 py-3">
-                      <p className="truncate text-[13px] font-medium text-text" lang="en" title={a.name}>
+                      <p className="truncate text-[14px] font-medium text-text" lang="en" title={a.name}>
                         {a.name}
                       </p>
                       <p className="num text-2xl font-bold leading-tight text-accent">
                         {a.detections.toLocaleString("en-US")}
                       </p>
-                      <p className="num text-[12px] text-muted">{Math.round(a.frp).toLocaleString("en-US")} MW</p>
+                      <p className="num text-[13px] text-muted">{Math.round(a.frp).toLocaleString("en-US")} MW</p>
                     </div>
                   ))}
                 </div>
@@ -500,7 +500,7 @@ function TimelineChart({
   reduceMotion: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (!data.length) return <p className="py-12 text-center text-[14px] text-muted">—</p>;
+  if (!data.length) return <p className="py-12 text-center text-[15px] text-muted">—</p>;
 
   const w = 640;
   const h = 210;
@@ -533,7 +533,7 @@ function TimelineChart({
 
   return (
     <div className="mt-3">
-      <p className="mb-2 h-5 text-[13px] text-muted" aria-live="polite">
+      <p className="mb-2 h-5 text-[14px] text-muted" aria-live="polite">
         {active && (
           <>
             <span>{formatDay(active.date, lang, "short")}</span> ·{" "}
@@ -651,27 +651,27 @@ function SatelliteDonut({ n20, n21, reduceMotion }: { n20: number; n21: number; 
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="num text-[22px] font-semibold text-text">{total.toLocaleString("en-US")}</span>
-          <span className="text-[12px] text-muted">VIIRS</span>
+          <span className="text-[13px] text-muted">VIIRS</span>
         </div>
       </div>
 
-      <div className="grid w-full grid-cols-2 gap-2 text-[14px]">
+      <div className="grid w-full grid-cols-2 gap-2 text-[15px]">
         <div className="min-w-0 rounded-xl border border-edge px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-[13px] text-text">
+          <span className="flex items-center gap-1.5 text-[14px] text-text">
             <span aria-hidden className="h-2 w-2 rounded-full bg-secondary" /> NOAA-20
           </span>
-          <p className="num mt-1 text-[18px] font-semibold text-text">
+          <p className="num mt-1 text-[19px] font-semibold text-text">
             {n20.toLocaleString("en-US")}{" "}
-            <span className="text-[13px] font-normal text-muted">({total ? Math.round((n20 / total) * 100) : 0}%)</span>
+            <span className="text-[14px] font-normal text-muted">({total ? Math.round((n20 / total) * 100) : 0}%)</span>
           </p>
         </div>
         <div className="min-w-0 rounded-xl border border-edge px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-[13px] text-text">
+          <span className="flex items-center gap-1.5 text-[14px] text-text">
             <span aria-hidden className="h-2 w-2 rounded-full bg-fire" /> NOAA-21
           </span>
-          <p className="num mt-1 text-[18px] font-semibold text-text">
+          <p className="num mt-1 text-[19px] font-semibold text-text">
             {n21.toLocaleString("en-US")}{" "}
-            <span className="text-[13px] font-normal text-muted">({total ? Math.round((n21 / total) * 100) : 0}%)</span>
+            <span className="text-[14px] font-normal text-muted">({total ? Math.round((n21 / total) * 100) : 0}%)</span>
           </p>
         </div>
       </div>

@@ -44,5 +44,11 @@ export const PLANETS: PlanetSpec[] = [
     atmo: { color: [0.35, 0.55, 1], strength: 0.9, shell: 1.07 } },
 ];
 
-/** Angular speed along the orbit (rad/s): Earth ≈ one lap a minute, Neptune ≈ 12 minutes. */
-export const orbitSpeed = (period: number) => 0.105 / Math.sqrt(period);
+/**
+ * Angular speed along the orbit (rad/s), on a flatter curve than Kepler so every planet visibly travels:
+ * Mercury ≈ 14 s a lap, Earth ≈ 26 s, Jupiter ≈ 1 min, Neptune ≈ 3 min.
+ */
+export const orbitSpeed = (period: number) => 0.24 / Math.pow(period, 0.42);
+
+/** Colour of a planet's trail and transit glow: its atmosphere, else its surface tint. */
+export const glowColor = (spec: PlanetSpec): [number, number, number] => spec.atmo?.color ?? spec.tintB ?? [0.8, 0.8, 0.8];

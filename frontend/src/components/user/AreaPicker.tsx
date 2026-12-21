@@ -31,7 +31,7 @@ export function AreaPicker({ available, value, onChange, max = 20 }: {
           className="min-h-11 w-full rounded-md border border-edge bg-bg pl-9 pr-3 text-sm text-text placeholder:text-muted/70"
         />
       </label>
-      <p className="text-[13px] text-muted">
+      <p className="text-[14px] text-muted">
         <span className="font-mono text-text">{value.length}</span> {t(U.chosen)} · max {max}
       </p>
       <ul className="scroll-quiet min-h-0 flex-1 overflow-y-auto rounded-md border border-edge" role="group" aria-label={t(U.follow)}>

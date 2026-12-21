@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { Req } from "@/components/ui/Required";
+import { EMPTY_LOCATION, LocationSelect, type Location } from "@/components/ui/LocationSelect";
 import { CARD } from "@/components/public/LandingParts";
 
 const T = {
@@ -51,7 +52,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
-  const [location, setLocation] = useState({ village: "", commune: "", district: "", province: "" });
+  const [location, setLocation] = useState<Location>(EMPTY_LOCATION);
   const [nameMsg, setNameMsg] = useState<Msg>(null);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
@@ -119,7 +120,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           <p className="truncate font-mono text-sm text-muted">{me?.email}</p>
         </div>
         {me?.role_label && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[13px] font-medium text-text">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[14px] font-medium text-text">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-accent" />
             {me.role_label}
           </span>
@@ -168,7 +169,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
         {emailChanging && (
           <div className="rounded-lg border border-edge bg-raised/50 p-4">
             <PasswordField id="email-password" label={t(T.current)} value={emailPassword} onChange={setEmailPassword} autoComplete="current-password" />
-            <p className="mt-1.5 text-[13px] text-muted">{t(T.emailHint)}</p>
+            <p className="mt-1.5 text-[14px] text-muted">{t(T.emailHint)}</p>
           </div>
         )}
 
@@ -178,14 +179,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
             <p aria-hidden className="inline-flex items-center gap-2 text-sm font-medium text-text">
               <MapPin className="h-4 w-4 text-accent" /> {t(T.locationTitle)}
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(["village", "commune", "district", "province"] as const).map((key) => (
-                <label key={key} className={field}>
-                  <span>{t(T[key])}<Req /></span>
-                  <input required maxLength={100} value={location[key]} onChange={(e) => setLocation((old) => ({ ...old, [key]: e.target.value }))} className={input} autoComplete="off" />
-                </label>
-              ))}
-            </div>
+            <LocationSelect value={location} onChange={setLocation} selectClassName={input} labelClassName={field} gridClassName="grid gap-4 sm:grid-cols-2" />
           </fieldset>
         )}
 

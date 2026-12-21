@@ -14,11 +14,11 @@ export function AuthHeading({ icon: Icon, title, subtitle, tag, tone = "accent" 
           <Icon aria-hidden className="h-6 w-6" />
         </span>
         {tag && (
-          <span className="rounded-full border border-edge bg-raised px-2.5 py-0.5 text-[12px] font-medium text-muted">{tag}</span>
+          <span className="rounded-full border border-edge bg-raised px-2.5 py-0.5 text-[13px] font-medium text-muted">{tag}</span>
         )}
       </div>
       <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-tight text-text">{title}</h1>
-      {subtitle && <p className="mt-1.5 text-[15px] text-muted">{subtitle}</p>}
+      {subtitle && <p className="mt-1.5 text-[16px] text-muted">{subtitle}</p>}
     </div>
   );
 }

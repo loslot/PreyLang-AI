@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, Query
 
+from app.services import geography_service
 from app.services.firms_service import load_protected_areas
 from app.config import BASE_DIR, get_settings
 
@@ -76,6 +77,16 @@ def search_villages(q: str = Query(min_length=2, max_length=100), limit: int = Q
     matches.sort(key=lambda row: (row.get("village_en", "").casefold() != term,
                                   row.get("village_code", "")))
     return {"available": True, "query": q, "items": matches[:limit]}
+
+
+@router.get("/admin-units")
+def get_admin_units(parent: str = Query(default="", max_length=8, pattern=r"^[0-9]*$")):
+    """Children of one administrative unit for the linked location dropdowns: no parent = provinces,
+    a province code = its districts, then communes, then villages. Names in Khmer and English."""
+    geo = geography_service.geography()
+    level = geography_service.level_of(parent)
+    items = geography_service.children(parent) if geo.available and level else []
+    return {"available": geo.available, "parent": parent, "level": level, "items": items}
 
 
 @router.get("/villages")

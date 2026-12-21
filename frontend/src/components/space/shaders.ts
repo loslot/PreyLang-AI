@@ -269,14 +269,37 @@ void main(){
 
 export const ORBIT_VERT = /* glsl */ `attribute float aAngle; varying float vAngle; void main(){ vAngle=aAngle; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
-/** Faint orbit with a brighter trail fading out behind the planet. */
+/** Faint orbit with a brighter trail, in the planet's own colour near the head, fading out behind it. */
 export const ORBIT_FRAG = /* glsl */ `
-uniform float uHead; uniform vec3 uColor; uniform float uBase; uniform float uTrail;
+uniform float uHead; uniform vec3 uColor; uniform vec3 uGlow; uniform float uBase; uniform float uTrail; uniform float uDecay;
 varying float vAngle;
 void main(){
   float behind=mod(uHead-vAngle,6.2831853);
-  float trail=exp(-behind*2.4)*uTrail;
-  gl_FragColor=vec4(uColor*(uBase+trail),1.);
+  float trail=exp(-behind*uDecay)*uTrail;
+  vec3 col=mix(uColor,uGlow,clamp(trail*1.4,0.,1.));
+  gl_FragColor=vec4(col*(uBase+trail),1.);
+}`;
+
+/** Comet tail: sparkling particles that stream off behind each planet and fade out. */
+export const TAIL_VERT = /* glsl */ `
+attribute float aT; attribute float aPhase;
+uniform float uTime; uniform float uPixelRatio; uniform float uSize;
+varying float vAlpha;
+void main(){
+  float spark=.65+.35*sin(uTime*(3.+aPhase*5.)+aPhase*40.);
+  vAlpha=pow(1.-aT,1.6)*spark;
+  vec4 mv=modelViewMatrix*vec4(position,1.);
+  gl_PointSize=uSize*(1.-aT*.7)*uPixelRatio*(28./-mv.z);
+  gl_Position=projectionMatrix*mv;
+}`;
+
+export const TAIL_FRAG = /* glsl */ `
+uniform vec3 uColor; uniform float uBoost;
+varying float vAlpha;
+void main(){
+  float d=length(gl_PointCoord-.5);
+  float a=smoothstep(.5,0.,d);
+  gl_FragColor=vec4(uColor*(1.+uBoost),a*a*vAlpha*(.75+uBoost*.6));
 }`;
 
 export const STAR_VERT = /* glsl */ `

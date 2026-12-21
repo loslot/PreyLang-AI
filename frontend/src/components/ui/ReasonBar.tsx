@@ -4,12 +4,12 @@ import { motion } from "motion/react";
 import type { Priority } from "@/lib/api";
 import { EASE } from "@/lib/prefs";
 
-/** Neutral forest shades for the four parts of the priority formula (never risk colours). */
+/** Neutral theme tokens (they follow light/dark) for the four parts of the priority formula (never risk colours). */
 export const PART_COLORS: Record<string, string> = {
-  model_score: "#F2F4F7",
-  protected_area: "#7DD3FC",
-  fire_power: "#A3ADBA",
-  detections: "#3A4656",
+  model_score: "var(--color-text)",
+  protected_area: "var(--color-secondary)",
+  fire_power: "var(--color-muted)",
+  detections: "var(--color-faint)",
 };
 
 const ORDER = ["model_score", "protected_area", "fire_power", "detections"] as const;

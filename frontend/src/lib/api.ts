@@ -896,3 +896,12 @@ export const fetchDetections = (f: { hours?: number; from?: string; to?: string;
 
 export const fetchWind = (date?: string | null) =>
   get<{ date: string | null; cells: WindCell[]; source: string }>(`/api/v1/public/wind${date ? `?date=${date}` : ""}`);
+
+/** One administrative unit (MEF 2025 list) for the linked location dropdowns. */
+export type AdminUnit = { code: string; en: string; km: string };
+export type AdminUnitList = { available: boolean; parent: string; level: "province" | "district" | "commune" | "village" | null; items: AdminUnit[] };
+
+/** Units under `parent`: "" = provinces, then a province's districts, a district's communes, a commune's villages. */
+export function fetchAdminUnits(parent = "", signal?: AbortSignal): Promise<AdminUnitList> {
+  return get<AdminUnitList>(`/api/v1/layers/admin-units?parent=${encodeURIComponent(parent)}`, signal);
+}

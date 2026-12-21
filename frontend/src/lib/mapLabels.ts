@@ -2,7 +2,7 @@
  * Place names drawn on the map in Khmer or English.
  *
  * MapLibre cannot shape Khmer script (stacked consonants and vowels break), so these labels
- * are HTML markers the browser renders with the Kantumruy font.
+ * are HTML markers the browser renders with the Google Sans font.
  * Khmer names: NEEDS REVIEW BY A NATIVE SPEAKER before the final.
  *
  * tier 1 = shown at every zoom, tier 2 = shown once zoomed in (zoom >= 7).

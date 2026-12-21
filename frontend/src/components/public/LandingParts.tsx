@@ -16,9 +16,9 @@ export type DayPoint = { date: string; detections: number | null };
 
 /** Fire strength from FRP, same thresholds as the globe and ticker colours. */
 export function fireLevel(frp: number): { key: "high" | "medium" | "low"; color: string } {
-  if (frp >= 40) return { key: "high", color: "#EF4444" };
-  if (frp >= 12) return { key: "medium", color: "#F97316" };
-  return { key: "low", color: "#EAB308" };
+  if (frp >= 40) return { key: "high", color: "var(--color-fire-high)" };
+  if (frp >= 12) return { key: "medium", color: "var(--color-fire-medium)" };
+  return { key: "low", color: "var(--color-fire-low)" };
 }
 
 export function placeOf(d: Detection, outside: string): string {
@@ -32,7 +32,7 @@ export function LevelChip({ frp }: { frp: number }) {
   const lv = fireLevel(frp);
   return (
     <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium text-text"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[14px] font-medium text-text"
       style={{ background: `color-mix(in srgb, ${lv.color} 14%, transparent)` }}
     >
       <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: lv.color }} />
@@ -47,7 +47,7 @@ function CardTitle({ icon: Icon, title, action }: { icon: LucideIcon; title: str
       <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-raised text-accent sm:h-12 sm:w-12">
         <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.9} />
       </span>
-      <h2 className="min-w-0 flex-1 text-[18px] font-semibold text-text">{title}</h2>
+      <h2 className="min-w-0 flex-1 text-[19px] font-semibold text-text">{title}</h2>
       {action}
     </div>
   );
@@ -58,7 +58,7 @@ export function ViewAll({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-edge px-3.5 text-[13px] font-medium text-accent transition-colors hover:bg-raised"
+      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-edge px-3.5 text-[14px] font-medium text-accent transition-colors hover:bg-raised"
     >
       {t(LD.viewAll)} <ArrowRight aria-hidden className="h-3.5 w-3.5" />
     </Link>
@@ -103,12 +103,12 @@ function MiniBars({ values, labels }: { values: number[]; labels: string[] }) {
 }
 
 function Delta({ diff, pct, label }: { diff: number | null; pct?: boolean; label: string }) {
-  if (diff === null || !Number.isFinite(diff)) return <p className="mt-2 text-[13px] text-faint">{label}</p>;
+  if (diff === null || !Number.isFinite(diff)) return <p className="mt-2 text-[14px] text-faint">{label}</p>;
   const Icon = diff > 0 ? ArrowUp : diff < 0 ? ArrowDown : Minus;
   const txt = `${diff > 0 ? "+" : ""}${pct ? `${Math.round(diff)}%` : diff}`;
   // Neutral ink: more fire is not "good", so no green-up / red-down signalling.
   return (
-    <p className="mt-2 flex items-center gap-1 text-[13px] text-muted">
+    <p className="mt-2 flex items-center gap-1 text-[14px] text-muted">
       <Icon aria-hidden className="h-3.5 w-3.5" strokeWidth={2.2} />
       <span className="num font-medium text-text">{txt}</span> {label}
     </p>
@@ -148,7 +148,7 @@ export function StatCard({
             <RollingNumber value={value} />
           </p>
         )}
-        <p className="mt-2 truncate text-[15px] font-semibold text-text">{label}</p>
+        <p className="mt-2 truncate text-[16px] font-semibold text-text">{label}</p>
         {delta}
       </div>
       <div className="hidden shrink-0 self-end sm:block md:hidden lg:block">{chart}</div>
@@ -162,7 +162,7 @@ export { Sparkline, MiniBars, Delta };
 
 export function ActivityTable({ items, loading }: { items: Detection[]; loading: boolean }) {
   const { t, lang } = usePrefs();
-  const TH = "whitespace-nowrap px-4 py-3.5 text-left text-[13px] font-semibold text-muted first:pl-6 last:pr-6 md:first:pl-7 md:last:pr-7";
+  const TH = "whitespace-nowrap px-4 py-3.5 text-left text-[14px] font-semibold text-muted first:pl-6 last:pr-6 md:first:pl-7 md:last:pr-7";
   const TD = "px-4 py-4 align-middle first:pl-6 last:pr-6 md:first:pl-7 md:last:pr-7";
   return (
     <section className={`${CARD} flex min-w-0 flex-col overflow-hidden`} aria-labelledby="recent-activity">
@@ -180,25 +180,25 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
             </li>
           ))
         ) : items.length === 0 ? (
-          <li className="px-5 py-10 text-center text-[14px] text-muted">{t(LD.noRecent)}</li>
+          <li className="px-5 py-10 text-center text-[15px] text-muted">{t(LD.noRecent)}</li>
         ) : (
           items.map((d, i) => (
             <li key={d.id} className="min-w-0">
               <Link href={`/?fire=${d.id}`} className="flex min-w-0 items-start justify-between gap-3 px-5 py-4 transition-colors active:bg-raised/40">
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="num shrink-0 text-[13px] text-muted">{i + 1}</span>
+                    <span className="num shrink-0 text-[14px] text-muted">{i + 1}</span>
                     <span className="min-w-0 truncate font-medium text-text" lang="en">
                       {placeOf(d, t(P.outside))}
                     </span>
                   </div>
-                  <p className="num mt-1 truncate text-[13px] text-muted">
+                  <p className="num mt-1 truncate text-[14px] text-muted">
                     {cambodiaTime(d.time_utc, lang)} ICT · <span className="font-mono">{d.satellite_label}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <LevelChip frp={d.frp} />
-                  <span className="num text-[13px] text-muted">{num(d.frp, 1)} MW</span>
+                  <span className="num text-[14px] text-muted">{num(d.frp, 1)} MW</span>
                 </div>
               </Link>
             </li>
@@ -208,7 +208,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
 
       {/* Tablet & desktop: table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-[15px]">
+        <table className="w-full border-collapse text-[16px]">
           <caption id="recent-activity" className="sr-only">{t(LD.recentActivity)}</caption>
           <thead className="bg-raised/60">
             <tr>
@@ -239,11 +239,11 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                       </Link>
                     </td>
                     <td className={`${TD} num whitespace-nowrap text-muted`}>{cambodiaTime(d.time_utc, lang)} ICT</td>
-                    <td className={`${TD} whitespace-nowrap font-mono text-[14px] text-muted`}>{d.satellite_label}</td>
+                    <td className={`${TD} whitespace-nowrap font-mono text-[15px] text-muted`}>{d.satellite_label}</td>
                     <td className={`${TD} whitespace-nowrap`}>
                       <span className="flex items-center gap-2.5">
                         <LevelChip frp={d.frp} />
-                        <span className="num text-[14px] text-muted">{num(d.frp, 1)} MW</span>
+                        <span className="num text-[15px] text-muted">{num(d.frp, 1)} MW</span>
                       </span>
                     </td>
                   </tr>
@@ -269,7 +269,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
       <CardTitle icon={TriangleAlert} title={t(LD.strongest)} action={<ViewAll href="/" />} />
       <ul className="mt-4 min-w-0 flex-1 divide-y divide-edge px-5 pb-3 sm:px-6 md:px-7">
         {stale && (
-          <li className="flex items-start gap-3 py-4 text-[14px] text-text">
+          <li className="flex items-start gap-3 py-4 text-[15px] text-text">
             <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warn" />
             <span className="min-w-0">{t(LD.staleNote)}</span>
           </li>
@@ -291,7 +291,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
                   <span className="mt-1.5 block truncate font-medium text-text group-hover:text-accent" lang="en">
                     {placeOf(d, t(P.outside))}
                   </span>
-                  <span className="num mt-0.5 block truncate text-[13px] text-muted">
+                  <span className="num mt-0.5 block truncate text-[14px] text-muted">
                     {num(d.frp, 1)} MW · {ageText(d.time_utc, lang, now)}
                   </span>
                 </span>
@@ -299,7 +299,7 @@ export function StrongestFires({ items, stale, now }: { items: Detection[]; stal
             </li>
           );
         })}
-        {!items.length && !stale && <li className="py-10 text-center text-[14px] text-muted">{t(LD.noRecent)}</li>}
+        {!items.length && !stale && <li className="py-10 text-center text-[15px] text-muted">{t(LD.noRecent)}</li>}
       </ul>
     </section>
   );

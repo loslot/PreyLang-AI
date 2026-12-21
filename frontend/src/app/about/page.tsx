@@ -280,7 +280,7 @@ export default function AboutPage() {
         <section aria-labelledby="sources-title">
           <SectionHeading index="04"><span id="sources-title">{t(P.sourcesTitle)}</span></SectionHeading>
           <BlurFade>
-            <p className="max-w-4xl border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-muted">
+            <p className="max-w-4xl border-l-2 border-accent pl-4 text-[16px] leading-relaxed text-muted">
               {t(P.limitsLead)}
             </p>
           </BlurFade>
@@ -293,10 +293,10 @@ export default function AboutPage() {
                 yOffset={6}
                 className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 transition-colors hover:bg-raised/60 md:px-7"
               >
-                <a href={s.href} target="_blank" rel="noreferrer" className="text-[15px] font-medium text-text hover:text-accent" lang="en">
+                <a href={s.href} target="_blank" rel="noreferrer" className="text-[16px] font-medium text-text hover:text-accent" lang="en">
                   {s.name}
                 </a>
-                <span className="shrink-0 text-[14px] text-muted">{t(s.what)}</span>
+                <span className="shrink-0 text-[15px] text-muted">{t(s.what)}</span>
               </BlurFade>
             ))}
           </ul>

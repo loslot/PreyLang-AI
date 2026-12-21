@@ -26,7 +26,7 @@ export function LangSwitch() {
           lang={o.value}
           aria-pressed={lang === o.value}
           onClick={() => setLang(o.value)}
-          className={`min-h-[38px] min-w-11 px-3 text-[13px] font-semibold transition-colors ${
+          className={`min-h-[38px] min-w-11 px-3 text-[14px] font-semibold transition-colors ${
             lang === o.value ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"
           }`}
         >

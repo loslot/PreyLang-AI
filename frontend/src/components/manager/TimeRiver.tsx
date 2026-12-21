@@ -65,7 +65,7 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
           {playing ? <Pause aria-hidden className="h-[18px] w-[18px]" /> : <Play aria-hidden className="h-[18px] w-[18px]" />}
         </button>
         <h2 className="text-base font-semibold text-text">{t(A.timeRiver)}</h2>
-        <span className="ml-auto text-[13px] text-muted">{t(A.timeRiverHint)}</span>
+        <span className="ml-auto text-[14px] text-muted">{t(A.timeRiverHint)}</span>
       </div>
       <div
         role="radiogroup"
@@ -93,7 +93,7 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
               onKeyDown={(e) => onKey(e, idx)}
               className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-[10px] p-1 transition-colors hover:bg-raised disabled:cursor-not-allowed"
             >
-              <span className={`num text-[13px] font-semibold ${isSel ? "text-text" : "text-muted"}`}>{noData ? "—" : d.incidents}</span>
+              <span className={`num text-[14px] font-semibold ${isSel ? "text-text" : "text-muted"}`}>{noData ? "—" : d.incidents}</span>
               <motion.span
                 className={`block w-full max-w-16 origin-bottom rounded-md ${
                   noData ? "no-data-hatch opacity-60" : isSel ? "bg-accent" : "bg-[color-mix(in_srgb,var(--color-accent)_25%,var(--color-edge))]"
@@ -103,7 +103,7 @@ export function TimeRiver({ days, selected, onSelect, playing, onTogglePlay }: P
                 animate={{ scaleY: 1 }}
                 transition={{ duration: 0.28, ease: EASE }}
               />
-              <span className={`max-w-full truncate text-[13px] ${isSel ? "font-semibold text-text" : "text-muted"}`}>{formatDay(d.date, lang, "tiny")}</span>
+              <span className={`max-w-full truncate text-[14px] ${isSel ? "font-semibold text-text" : "text-muted"}`}>{formatDay(d.date, lang, "tiny")}</span>
             </button>
           );
         })}

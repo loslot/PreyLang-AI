@@ -216,8 +216,8 @@ export function SiteFooter() {
 
       <div className="mx-auto grid max-w-[1440px] gap-6 px-5 pb-8 pt-2 text-center md:grid-cols-3 md:items-center md:px-10 md:pb-10 md:text-left">
         <div className="min-w-0">
-          <p className="text-[15px] font-semibold" lang="en">© 2026 PreyLang AI</p>
-          <p className="mt-1 text-[14px] leading-relaxed opacity-85">{t(T.tagline)}</p>
+          <p className="text-[16px] font-semibold" lang="en">© 2026 PreyLang AI</p>
+          <p className="mt-1 text-[15px] leading-relaxed opacity-85">{t(T.tagline)}</p>
         </div>
 
         <nav aria-label={t(T.footerNav)} className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
