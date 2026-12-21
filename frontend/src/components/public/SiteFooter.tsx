@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Facebook, Send } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
@@ -153,8 +154,35 @@ const tone = (v: string, fog: number) =>
 /** Hidden on the full-screen tools. */
 const HIDDEN = ["/map", "/mini", "/admin"];
 
+/**
+ * The forest rises row by row (back to front) the first time it scrolls into view.
+ * "idle" until mounted, so the trees are never hidden without JavaScript or when reduced motion is on.
+ */
+function useForestRise() {
+  const ref = useRef<SVGSVGElement>(null);
+  const { reduceMotion } = usePrefs();
+  const [anim, setAnim] = useState<"idle" | "wait" | "shown">("idle");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduceMotion || !("IntersectionObserver" in window)) return;
+    setAnim("wait");
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setAnim("shown");
+        io.disconnect();
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reduceMotion]);
+  return { ref, anim };
+}
+
 export function SiteFooter() {
   const { t } = usePrefs();
+  const forest = useForestRise();
   const path = usePathname();
   const tg = useTelegramLinks();
   if (HIDDEN.some((p) => path === p || path.startsWith(`${p}/`))) return null;
@@ -175,7 +203,9 @@ export function SiteFooter() {
         aria-hidden
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMax slice"
-        className="block h-[150px] w-full md:h-[260px]"
+        ref={forest.ref}
+        data-anim={forest.anim}
+        className="forest block h-[150px] w-full md:h-[260px]"
       >
         <defs>
           {KINDS.map((d, i) => (
@@ -197,7 +227,7 @@ export function SiteFooter() {
           </linearGradient>
         </defs>
         {ROWS.map((row) => (
-          <g key={row.id}>
+          <g key={row.id} className="forest-row" style={{ transitionDelay: `${row.id * 140}ms` }}>
             <path d={row.floor} fill={tone("--forest-deep", row.fog)} />
             {row.trees.map((tr, i) => (
               <use
@@ -245,7 +275,7 @@ export function SiteFooter() {
               rel="noreferrer"
               aria-label={label}
               title={label}
-              className="grid h-11 w-11 place-items-center rounded-full bg-black/10 transition-colors hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-current"
+              className="grid h-11 w-11 place-items-center rounded-full bg-black/10 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-current"
             >
               <Icon aria-hidden className="h-5 w-5" />
             </a>

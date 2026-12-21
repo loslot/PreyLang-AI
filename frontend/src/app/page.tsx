@@ -160,7 +160,7 @@ function MapScreen() {
 
   const card = "rounded-xl border border-edge bg-raised p-4";
   const panel = (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="stagger-in flex flex-col gap-4 p-4">
       {!online && (
         <p role="status" className="flex items-center gap-2 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-[15px] text-text">
           <WifiOff aria-hidden className="h-4 w-4 text-muted" /> {t(L.offline)}
@@ -218,7 +218,7 @@ function MapScreen() {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {wide && (
           <aside className="scroll-quiet flex w-95 shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
-            <div className="sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
+            <div className="float-in sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
               <MapSearch onPick={pickPlace} />
             </div>
             {panel}
@@ -242,11 +242,11 @@ function MapScreen() {
             padding={wide === false ? { top: 72, bottom: 160, left: 16, right: 16 } : { top: 40, bottom: 140, left: 40, right: 80 }}
           />
           {wide === false && (
-            <div className="absolute inset-x-3 top-3 z-20">
+            <div className="float-in absolute inset-x-3 top-3 z-20">
               <MapSearch onPick={pickPlace} />
             </div>
           )}
-          {end > 0 && <div className={`absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-15"}`}>
+          {end > 0 && <div className={`float-in absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-15"}`}>
             <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
               end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
           </div>}
