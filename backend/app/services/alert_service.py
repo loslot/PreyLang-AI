@@ -10,6 +10,7 @@ import asyncio
 import secrets
 import json
 import logging
+import html
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -25,6 +26,9 @@ logger = logging.getLogger(__name__)
 
 KH_TZ = timezone(timedelta(hours=7))
 
+RISK_DOT = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🟢"}
+# One large animated emoji sent just before each message, like a sticker.
+STICKERS = {"incident": "🔥", "urgent": "🚨", "daily": "🛰", "early_warning": "⚠️", "ranger": "🚒"}
 RISK_KM = {
     "LOW": "ទាប",
     "MEDIUM": "មធ្យម",
@@ -194,10 +198,10 @@ async def write_summary(f: Dict[str, Any]) -> Tuple[str, str, str, Dict[str, Any
     key = settings.gemini_api_key.strip()
     if key:
         try:
-            km, en = await asyncio.to_thread(_call_gemini, _gemini_prompt(f), settings.gemini_model, key)
+            km, en = await asyncio.to_thread(_call_gemini, _gemini_prompt(f), settings.active_gemini_model, key)
             checks = validate_summary(km, en, f)
             if checks["passed"]:
-                return km, en, f"gemini:{settings.gemini_model}", checks
+                return km, en, f"gemini:{settings.active_gemini_model}", checks
             reason = {"gemini_rejected": checks}
         except Exception as exc:  # noqa: BLE001
             logger.warning("Gemini failed: %s", exc)
@@ -211,31 +215,43 @@ async def write_summary(f: Dict[str, Any]) -> Tuple[str, str, str, Dict[str, Any
 
 
 def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer: str) -> str:
+    """Channel fire alert (Telegram HTML): Khmer first, then English; key lines in bold."""
+    e = html.escape
     level = f["risk_level"]
-    risk_line_km = f"{RISK_KM[level]} ({f['score_pct']}%)" if level else "មិនមាន"
-    risk_line_en = f"{level} ({f['score_pct']}%)" if level else "unavailable"
-    place = f.get("community_protected_area") or f["protected_area"] or "ក្រៅតំបន់ការពារ / outside protected areas"
+    dot = RISK_DOT.get(level or "", "⚪")
+    place = f.get("community_protected_area") or f["protected_area"]
+    place_km = e(place) if place else "ក្រៅតំបន់ការពារ"
+    place_en = e(place) if place else "Outside protected areas"
     when = f"{f['date']} {f['time']}".strip()
+    if level:
+        risk = [f"{dot} <b>ឱកាសរកឃើញភ្លើងម្តងទៀតនៅថ្ងៃស្អែក៖ {RISK_KM[level]} ({f['score_pct']}%)</b>",
+                f"{dot} <b>Chance of NASA detection tomorrow: {level.title()} ({f['score_pct']}%)</b>"]
+    else:
+        risk = ["⚪ <b>មិនទាន់មានការព្យាករណ៍សម្រាប់ថ្ងៃស្អែកទេ</b>", "⚪ <b>No forecast for tomorrow yet</b>"]
+    bot = get_settings().telegram_bot_url
     lines = [
-        "PreyLang-AI ការជូនដំណឹងភ្លើង / Fire alert",
-        f"ទីកន្លែង / Place: {place}",
-        f"ពេលវេលា / Time: {when} (ម៉ោងកម្ពុជា / Cambodia time)",
-        f"ឱកាសរកឃើញភ្លើងថ្ងៃស្អែក / Chance of NASA detection tomorrow: {risk_line_km} / {risk_line_en}",
+        "🔥 <b>ការជូនដំណឹងពីភ្លើងឆេះព្រៃ | Wildfire Alert</b>",
+        *risk,
         "",
-        summary_km,
+        f"📍 <b>ទីតាំង៖</b> {place_km}  |  <b>Place:</b> {place_en}",
+        f"🕒 <b>ពេលវេលា / Time:</b> {when} (ម៉ោងកម្ពុជា / Cambodia time)",
+        f"🛰 <b>ចំណុចភ្លើង / Fire points:</b> {f['detections']} · <b>{f['max_frp']} MW</b>",
         "",
-        "អ្វីដែលត្រូវធ្វើ៖",
-        *[f"{i}. {a}" for i, a in enumerate(SAFE_ACTIONS_KM, 1)],
+        f"🇰🇭 {e(summary_km)}",
         "",
-        f"ផែនទី / Map: {f['map_link']}",
-        *([f"សួរព័ត៌មានជាឯកជន / Chat privately with the bot: {get_settings().telegram_bot_url}?start=channel"]
-          if get_settings().telegram_bot_url else []),
+        "✅ <b>អ្វីដែលត្រូវធ្វើ</b>",
+        *[f"{i}. {e(a)}" for i, a in enumerate(SAFE_ACTIONS_KM, 1)],
         "",
-        f"EN: {summary_en}",
-        "Actions: " + " ".join(f"{i}) {a}" for i, a in enumerate(SAFE_ACTIONS_EN, 1)),
+        f"🇬🇧 {e(summary_en)}",
         "",
-        f"Text written by: {'Gemini (checked)' if writer.startswith('gemini') else 'template'}. "
-        f"Data: NASA FIRMS ({f['satellites'] or 'VIIRS'}).",
+        "✅ <b>What to do</b>",
+        *[f"{i}. {e(a)}" for i, a in enumerate(SAFE_ACTIONS_EN, 1)],
+        "",
+        f"🗺 <b>ផែនទី / Map:</b> {f['map_link']}",
+        *([f"💬 <b>សួរ bot ជាឯកជន / Chat privately with the bot:</b> {bot}?start=channel"] if bot else []),
+        "",
+        f"<i>ប្រភព / Source: NASA FIRMS ({e(f['satellites'] or 'VIIRS')}) · អត្ថបទ / Text: "
+        f"{'Gemini (បានត្រួតពិនិត្យ / checked)' if writer.startswith('gemini') else 'គំរូស្តង់ដារ / template'}</i>",
     ]
     return "\n".join(lines)
 
@@ -267,10 +283,14 @@ def is_public_url(url: str) -> bool:
 
 
 async def send_telegram(text: str, chat_id: Optional[str] = None,
-                        buttons: Optional[List[Tuple[str, str]]] = None) -> str:
+                        buttons: Optional[List[Tuple[str, str]]] = None,
+                        html_mode: bool = False, sticker: Optional[str] = None,
+                        chat_id_migrated: bool = False) -> str:
     """Send a message to the configured Telegram channel or a specific chat. Returns the message id.
 
     buttons: optional (label, url) link buttons shown under the message; they open in the phone's browser.
+    html_mode: text uses Telegram HTML (<b>, <i>, <code>). If Telegram cannot read it, it is resent as plain text.
+    sticker: one emoji sent alone first; Telegram shows it large and animated, like a sticker.
     """
     settings = get_settings()
     token = settings.telegram_bot_token.strip()
@@ -281,21 +301,68 @@ async def send_telegram(text: str, chat_id: Optional[str] = None,
         raise RuntimeError(
             "Telegram invite links cannot receive bot messages. Use the group's numeric chat ID (usually starts with -100)."
         )
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload: Dict[str, Any] = {
+        "chat_id": chat,
+        "text": text[:4000],
+        "disable_web_page_preview": True,
+        **({"reply_markup": {"inline_keyboard": [[{"text": label, "url": u}] for label, u in buttons]}}
+           if buttons else {}),
+    }
+    if html_mode:
+        payload["parse_mode"] = "HTML"
     async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={
-                "chat_id": chat,
-                "text": text[:4000],
-                "disable_web_page_preview": True,
-                **({"reply_markup": {"inline_keyboard": [[{"text": label, "url": url}] for label, url in buttons]}}
-                   if buttons else {}),
-            },
-        )
-    data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if sticker:
+            try:
+                await client.post(url, json={"chat_id": chat, "text": sticker})
+            except httpx.HTTPError:
+                pass  # the sticker is decoration; the alert itself still goes out
+        resp = await client.post(url, json=payload)
+        data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if html_mode and resp.status_code == 400 and "parse" in str(data.get("description", "")).lower():
+            payload.pop("parse_mode")
+            payload["text"] = html.unescape(re.sub(r"</?(b|i|u|s|code|pre|a)( [^>]*)?>", "", text))[:4000]
+            resp = await client.post(url, json=payload)
+            data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+    new_chat = (data.get("parameters") or {}).get("migrate_to_chat_id")
+    if resp.status_code == 400 and new_chat and not chat_id_migrated:
+        # The group became a supergroup with a new ID: remember it for the team and send there.
+        _remember_new_chat_id(chat, str(new_chat))
+        return await send_telegram(text, chat_id=str(new_chat), buttons=buttons, html_mode=html_mode,
+                                   sticker=sticker, chat_id_migrated=True)
     if resp.status_code != 200 or not data.get("ok"):
         raise RuntimeError(f"Telegram error {resp.status_code}: {data.get('description', resp.text[:200])}")
     return str(data["result"]["message_id"])
+
+
+def editable_to_html(text: str) -> str:
+    """Admin-edited text -> Telegram HTML. **bold**, __italic__ and `code` are the only formatting; the rest is escaped."""
+    out = html.escape(text.replace("\r\n", "\n").strip())
+    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out, flags=re.S)
+    out = re.sub(r"__(.+?)__", r"<i>\1</i>", out, flags=re.S)
+    return re.sub(r"`([^`\n]+)`", r"<code>\1</code>", out)
+
+
+def html_to_editable(text: str) -> str:
+    """Telegram HTML -> the plain text with **bold** markers shown in the admin editor."""
+    out = re.sub(r"</?b>", "**", text)
+    out = re.sub(r"</?i>", "__", out)
+    out = re.sub(r"</?code>", "`", out)
+    return html.unescape(re.sub(r"</?(u|s|pre|a)( [^>]*)?>", "", out))
+
+
+def _remember_new_chat_id(old: str, new: str) -> None:
+    from app.database import SessionLocal
+    from app.models import Team
+
+    try:
+        with SessionLocal() as db:
+            for team in db.query(Team).filter(Team.telegram_chat_id == old):
+                team.telegram_chat_id = new
+                logger.info("Team %s: Telegram group upgraded, chat ID %s -> %s", team.name, old, new)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001 - sending still works; the admin can update the ID by hand
+        logger.warning("Could not save the new Telegram chat ID: %s", exc)
 
 
 def build_daily_bulletin_facts(db) -> Dict[str, Any]:
@@ -333,8 +400,8 @@ def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, 
 
     if kind == "urgent":
         place = f.get("protected_area") or "ក្រៅតំបន់ការពារ / outside protected areas"
-        headline_km = f"🚨 ប្រកាសបន្ទាន់៖ ភ្លើងព្រៃកម្រិតខ្ពស់បំផុត នៅ{f.get('protected_area') or 'កម្ពុជា'}"
-        headline_en = f"URGENT BULLETIN: Critical fire detection in {f.get('protected_area') or 'Cambodia'}"
+        headline_km = f"🚨 ព័ត៌មានបន្ទាន់៖ រកឃើញភ្លើងព្រៃកម្រិតខ្ពស់បំផុតនៅ {f.get('protected_area') or 'កម្ពុជា'}"
+        headline_en = f"🚨 URGENT: Critical fire detected in {f.get('protected_area') or 'Cambodia'}"
         km_facts = [
             f"• ទីកន្លែង៖ {place}",
             f"• ការរកឃើញ៖ {f['detections']} ចំណុច (ថាមពលភ្លើងខ្ពស់បំផុត {f['max_frp']} MW)",
@@ -368,7 +435,7 @@ def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, 
             if largest else "None"
         )
         headline_km = f"🛰️ ព័ត៌មានភ្លើងព្រៃប្រចាំថ្ងៃ — {f['bulletin_date']}"
-        headline_en = f"Daily Wildfire Bulletin — {f['bulletin_date']}"
+        headline_en = f"🛰 Daily Wildfire Bulletin — {f['bulletin_date']}"
         km_facts = [
             f"• សរុប ២៤ ម៉ោង៖ {total} ចំណុច (NOAA-20: {f['n20']}, NOAA-21: {f['n21']}) — {trend_km}",
             f"• ខេត្តច្រើនបំផុត៖ {provs}",
@@ -386,23 +453,32 @@ def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, 
     safety_en = "Safety: Do not try to fight fires yourself. Avoid smoke and contact local authorities in an emergency."
     src = "NASA FIRMS (NOAA-20/21), Open-Meteo, ODC"
 
+    e = html.escape
+
+    def bold_label(line: str) -> str:
+        """'• Label: value' -> '• <b>Label:</b> value' (the label is what people scan for)."""
+        head, sep, rest = line.partition("៖") if "៖" in line else line.partition(":")
+        return f"<b>{e(head)}{sep}</b>{e(rest)}" if sep else e(line)
+
     lines = [
-        headline_km,
-        f"កាលបរិច្ឆេទ៖ {f.get('time_ict') or (f.get('date', '') + ' ' + f.get('time', '') + ' ICT').strip()}",
+        f"<b>{e(headline_km)}</b>",
+        f"🗓 {e(f.get('time_ict') or (f.get('date', '') + ' ' + f.get('time', '') + ' ICT').strip())}",
         "",
-        *km_facts,
+        *[bold_label(x) for x in km_facts],
         "",
-        safety_km,
+        f"⚠️ <b>សុវត្ថិភាព៖</b> {e(safety_km.split('៖', 1)[1].strip())}",
         "",
-        f"--- EN: {headline_en} ---",
-        *en_facts,
-        safety_en,
+        "━━━━━━━━━━━━",
+        f"<b>{e(headline_en)}</b>",
+        *[bold_label(x) for x in en_facts],
         "",
-        f"ប្រភព / Sources: {src}",
-        f"ផែនទី / Map: {map_url}",
+        f"⚠️ <b>Safety:</b> {e(safety_en.split(':', 1)[1].strip())}",
+        "",
+        f"<i>ប្រភព / Sources: {src}</i>",
+        f"🗺 <b>ផែនទី / Map:</b> {map_url}",
     ]
     if bot_url:
-        lines.append(f"សួរព័ត៌មាន / Ask bot: {bot_url}")
+        lines.append(f"💬 <b>សួរ bot / Ask the bot:</b> {bot_url}")
 
     km_summary = "\n".join([headline_km, *km_facts])
     en_summary = "\n".join([headline_en, *en_facts])
@@ -541,31 +617,42 @@ def build_early_warning_facts(db, exclude_areas: Optional[set] = None) -> Option
 def compose_early_warning(f: Dict[str, Any]) -> Tuple[str, str, str]:
     settings = get_settings()
     headline_km = f"⚠️ ការព្រមានជាមុន៖ ហានិភ័យភ្លើងព្រៃខ្ពស់សម្រាប់ថ្ងៃ {f['forecast_date']}"
-    headline_en = f"EARLY WARNING: High wildfire chance for {f['forecast_date']}"
+    headline_en = f"⚠️ EARLY WARNING: High wildfire chance for {f['forecast_date']}"
     km_rows = [f"• {a['name']} — ឱកាស {a['score_pct']}% ({RISK_KM.get(a['risk_level'] or '', '')})" for a in f["areas"]]
     en_rows = [f"• {a['name']} — {a['score_pct']}% chance ({(a['risk_level'] or '').title()})" for a in f["areas"]]
     if f.get("more_areas"):
         km_rows.append(f"• និងតំបន់ {f['more_areas']} ផ្សេងទៀត (មើលផែនទី)")
         en_rows.append(f"• and {f['more_areas']} more area(s) (see map)")
+    e = html.escape
+    km_html = [f"{RISK_DOT.get(a['risk_level'] or '', '⚪')} <b>{e(a['name'])}</b> — ឱកាស <b>{a['score_pct']}%</b>"
+               f" (កម្រិត{RISK_KM.get(a['risk_level'] or '', '')})" for a in f["areas"]]
+    en_html = [f"{RISK_DOT.get(a['risk_level'] or '', '⚪')} <b>{e(a['name'])}</b> — <b>{a['score_pct']}%</b> chance"
+               f" ({(a['risk_level'] or '').title()})" for a in f["areas"]]
+    if f.get("more_areas"):
+        km_html.append(f"➕ និងតំបន់ {f['more_areas']} ផ្សេងទៀត (សូមមើលផែនទី)")
+        en_html.append(f"➕ and {f['more_areas']} more area(s) (see the map)")
     lines = [
-        headline_km,
-        f"ផ្អែកលើទិន្នន័យ NASA ថ្ងៃ {f['data_date']} · {f['time_ict']}",
+        f"<b>{e(headline_km)}</b>",
+        f"🛰 ផ្អែកលើទិន្នន័យ NASA ថ្ងៃ {f['data_date']} · {f['time_ict']}",
         "",
-        *km_rows,
+        *km_html,
         "",
-        "សូមប្រុងប្រយ័ត្ន៖ កុំដុតសំរាម ឬចម្ការនៅពេលនេះ។ កុំព្យាយាមពន្លត់ភ្លើងដោយខ្លួនឯង។ បើឃើញភ្លើងជិតភូមិ សូមទូរស័ព្ទទៅអាជ្ញាធរមូលដ្ឋាន។",
+        "🙏 <b>សូមប្រុងប្រយ័ត្ន៖</b> កុំដុតសំរាម ឬដុតចម្ការនៅពេលនេះ។ <b>កុំព្យាយាមពន្លត់ភ្លើងដោយខ្លួនឯង។</b> "
+        "បើឃើញភ្លើងនៅជិតភូមិ សូមទូរស័ព្ទទៅអាជ្ញាធរមូលដ្ឋានភ្លាមៗ។",
         "",
-        f"--- EN: {headline_en} ---",
-        f"Based on NASA detections from {f['data_date']}.",
-        *en_rows,
-        "Please avoid burning rubbish or fields now. Do not try to fight fires yourself. "
-        "If you see fire near a village, call the local authorities.",
+        "━━━━━━━━━━━━",
+        f"<b>{e(headline_en)}</b>",
+        f"🛰 Based on NASA detections from {f['data_date']}.",
+        *en_html,
         "",
-        "ការព្យាករណ៍ដោយម៉ូដែល AI — មិនមែនការធានាទេ / AI model forecast, not a certainty.",
-        f"ផែនទី / Map: {settings.public_web_url.rstrip('/')}/map",
+        "🙏 <b>Please be careful:</b> do not burn rubbish or fields now. <b>Do not try to fight fires yourself.</b> "
+        "If you see fire near a village, call the local authorities right away.",
+        "",
+        "<i>ការព្យាករណ៍ដោយម៉ូដែល AI — មិនមែនការធានាទេ / AI model forecast, not a certainty.</i>",
+        f"🗺 <b>ផែនទី / Map:</b> {settings.public_web_url.rstrip('/')}/map",
     ]
     if settings.telegram_bot_url:
-        lines.append(f"សួរព័ត៌មាន / Ask bot: {settings.telegram_bot_url}")
+        lines.append(f"💬 <b>សួរ bot / Ask the bot:</b> {settings.telegram_bot_url}")
     return "\n".join([headline_km, *km_rows]), "\n".join([headline_en, *en_rows]), "\n".join(lines)
 
 
@@ -609,7 +696,8 @@ async def run_early_warning(db, dry_run: bool = False, slot: Optional[str] = Non
                   facts=facts)
     db.add(alert)
     try:
-        alert.telegram_message_id = await send_telegram(msg, chat_id=settings.effective_telegram_alert_chat_id)
+        alert.telegram_message_id = await send_telegram(msg, chat_id=settings.effective_telegram_alert_chat_id,
+                                                         html_mode=True, sticker=STICKERS["early_warning"])
         alert.status, alert.sent_at, alert.error = "sent", datetime.now(timezone.utc), None
     except Exception as exc:  # noqa: BLE001
         alert.status, alert.error = "failed", str(exc)[:500]

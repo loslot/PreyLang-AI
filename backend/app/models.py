@@ -475,6 +475,17 @@ class MiniObservation(Base):
     admin_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    video_filename: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="miniapp", server_default="miniapp")  # miniapp | bot
+    # Admin-run AI check: Gemini on the photo/video + the XGBoost score near the place.
+    ai_result: Mapped[Optional[dict]] = mapped_column(JSON_VARIANT, nullable=True)
+    ai_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # critical | high | medium | low | none
+    risk_pct: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    incident_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True)
+    # When the photo/video was really taken (camera EXIF / MP4 header), if the file still carries it.
+    media_taken_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    media_date_source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # exif | video
 
 
 class MiniNotificationPref(Base):
@@ -487,3 +498,14 @@ class MiniNotificationPref(Base):
     province: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     language: Mapped[str] = mapped_column(String(2), nullable=False, default="km")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class BotReportDraft(Base):
+    """A fire report being filled in step by step in the Telegram bot (place > time > photo/video)."""
+
+    __tablename__ = "bot_report_drafts"
+
+    chat_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    step: Mapped[str] = mapped_column(String(16), nullable=False)  # where | loc | pick | time | media
+    data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

@@ -58,6 +58,24 @@ export interface Observation {
   admin_note: string | null;
   reviewed_at: string | null;
   user_name?: string;
+  has_video?: boolean;
+  source?: "miniapp" | "bot";
+  severity?: Severity | null;
+  risk_pct?: number | null;
+  ai_result?: AiResult | null;
+  ai_checked_at?: string | null;
+  incident_id?: number | null;
+  media_taken_at?: string | null;
+  media_date_source?: "exif" | "video" | null;
+}
+export type Severity = "critical" | "high" | "medium" | "low" | "none";
+/** Admin-run check: Gemini looks at the media, XGBoost gives the fire chance near the place. */
+export interface AiResult {
+  verdict: "true" | "false" | "unknown" | "old";
+  freshness?: { status: "recent" | "old" | "unclear" | "unknown"; taken_at: string | null; age_hours: number | null; gemini_says: string | null; visible_date: string };
+  severity: Severity | null;
+  gemini: { looks_recent?: string; visible_date?: string; is_wildfire: boolean; incident_type: string; severity: Severity; confidence: number; summary_km: string; summary_en: string } | null;
+  model: { score_pct: number; basis: "nearby" | "province"; distance_km?: number; date: string } | null;
 }
 export interface NotifyPref {
   enabled: boolean;

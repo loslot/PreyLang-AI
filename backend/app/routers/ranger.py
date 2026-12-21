@@ -101,3 +101,27 @@ async def ranger_report(
     db.commit()
     db.refresh(report)
     return report_out(report)
+
+
+VOICE_TYPES = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-m4a", "audio/aac")
+
+
+@router.post("/{token}/transcribe")
+@limiter.limit("20/minute")
+async def ranger_voice_note(request: Request, token: str, audio: UploadFile = File(...),
+                            db: Session = Depends(get_db)) -> Dict[str, str]:
+    """Voice note (Khmer or English) -> text for the report note. The audio is not stored."""
+    from app.services.report_lifecycle import transcribe
+
+    _by_token(db, token)
+    mime = (audio.content_type or "").split(";")[0].strip()
+    if mime not in VOICE_TYPES:
+        raise HTTPException(status_code=415, detail="Unsupported audio format.")
+    raw = await audio.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="The voice note is too long (max about 2 minutes).")
+    try:
+        text = await transcribe(raw, mime)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Voice typing is not available right now. Please type the note.") from exc
+    return {"text": text[:1000]}

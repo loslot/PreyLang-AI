@@ -28,7 +28,8 @@ from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, get_settings
 from app.models import Alert, FieldReport, Incident, TelegramQuestionLog, TelegramSubscriber, WildfireHotspot
-from app.services.report_service import PhotoError, clean_photo, save_photo, save_media
+from app.services import bot_report_flow
+from app.services.report_service import PhotoError, clean_photo, photo_path, save_media, save_photo, video_path
 from app.services.gemini_service import review_fire_media
 from app.services.firms_service import SATELLITE_LABELS, load_protected_areas
 from app.services.stats_service import Filters, ICT, detected_at, summarize
@@ -225,6 +226,7 @@ _LANG_ROW = [
 
 # (command, emoji, Khmer label, English label); two buttons per row.
 _MENU: List[List[Tuple[str, str, str, str]]] = [
+    [("report", "📸", "រាយការណ៍ភ្លើងព្រៃ", "Report a fire")],
     [("today", "🔥", "ភ្លើងថ្ងៃនេះ", "Today's fires"), ("status", "📊", "ស្ថានភាព", "Status")],
     [("forecast7d", "🔮", "ព្យាករណ៍", "Forecast"), ("alerts", "🚨", "ការប្រកាស", "Alerts")],
     [("province", "🗺️", "តាមខេត្ត", "By province"), ("area", "🌳", "តំបន់ការពារ", "Protected area")],
@@ -239,7 +241,7 @@ _FEATURED_AREAS = ["Prey Lang", "Kulen Prom Tep", "Keo Seima", "Central Cardamom
 # Commands shown in Telegram's "/" list (setMyCommands).
 BOT_COMMANDS: Dict[str, List[Tuple[str, str]]] = {
     "en": [
-        ("start", "🏠 Main menu"), ("today", "🔥 Today's fires (24 h)"), ("status", "📊 Status and top provinces"),
+        ("start", "🏠 Main menu"), ("report", "📸 Report a wildfire (photo / video)"), ("today", "🔥 Today's fires (24 h)"), ("status", "📊 Status and top provinces"),
         ("forecast7d", "🔮 Model forecast status"), ("alerts", "🚨 Latest alerts"),
         ("province", "🗺️ Fires in a province"), ("area", "🌳 Fires in a protected area"),
         ("near", "📍 Fires within 50 km of you"), ("subscribe", "🔔 Follow a province or area"),
@@ -248,7 +250,7 @@ BOT_COMMANDS: Dict[str, List[Tuple[str, str]]] = {
         ("delete", "🗑️ Delete my data"),
     ],
     "km": [
-        ("start", "🏠 ម៉ឺនុយដើម"), ("today", "🔥 ភ្លើងថ្ងៃនេះ (២៤ ម៉ោង)"), ("status", "📊 ស្ថានភាព និងខេត្តកំពូល"),
+        ("start", "🏠 ម៉ឺនុយដើម"), ("report", "📸 រាយការណ៍ភ្លើងព្រៃ (រូបថត/វីដេអូ)"), ("today", "🔥 ភ្លើងថ្ងៃនេះ (២៤ ម៉ោង)"), ("status", "📊 ស្ថានភាព និងខេត្តកំពូល"),
         ("forecast7d", "🔮 ស្ថានភាពម៉ូដែលព្យាករណ៍"), ("alerts", "🚨 ការប្រកាសថ្មីៗ"),
         ("province", "🗺️ ភ្លើងតាមខេត្ត"), ("area", "🌳 ភ្លើងក្នុងតំបន់ការពារ"),
         ("near", "📍 ភ្លើងក្នុងចម្ងាយ 50 គ.ម"), ("subscribe", "🔔 តាមដានខេត្ត ឬតំបន់"),
@@ -569,6 +571,108 @@ def _is_off_topic(text: str, matched_place: Optional[str]) -> bool:
 # --------------------------------------------------------------------------- main dispatcher
 
 
+async def _subscriber_media_report(db: Session, msg: Dict[str, Any], user_id: str, chat_id: str, lang: str,
+                                   media_id: str, media_mime: Optional[str], is_video: bool,
+                                   draft: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    from app.models import MiniObservation, MiniUser
+    from app.services.mini_chat_service import PROVINCES_KM
+
+    settings = get_settings()
+    km = lang == "km"
+    token = settings.telegram_bot_token.strip()
+    if not token:
+        return {"method": "sendMessage", "chat_id": chat_id, "text": "Media upload is temporarily unavailable."}
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    user = db.query(MiniUser).filter(MiniUser.telegram_id == user_id).first()
+    if user and db.query(MiniObservation).filter(MiniObservation.user_id == user.id,
+                                                 MiniObservation.created_at > since).count() >= 10:
+        return {"method": "sendMessage", "chat_id": chat_id,
+                "text": "អ្នកបានផ្ញើរបាយការណ៍ 10 ហើយថ្ងៃនេះ។ សូមព្យាយាមម្តងទៀតនៅថ្ងៃស្អែក។" if km
+                else "You have sent 10 reports today. Please try again tomorrow."}
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            meta = await client.get(f"https://api.telegram.org/bot{token}/getFile", params={"file_id": media_id})
+            meta.raise_for_status()
+            file_path = meta.json().get("result", {}).get("file_path")
+            if not file_path:
+                raise ValueError("Telegram file path missing")
+            raw = (await client.get(f"https://api.telegram.org/file/bot{token}/{file_path}")).content
+        if len(raw) > settings.max_photo_mb * 1024 * 1024:
+            raise ValueError("too large")
+        from app.services.report_service import photo_taken_at, video_taken_at
+
+        if is_video:
+            if raw[4:8] != b"ftyp":
+                raise ValueError("not mp4")
+            taken, date_src = video_taken_at(raw), "video"
+            photo_name, video_name = None, save_media(raw, ".mp4")
+        else:
+            taken, date_src = photo_taken_at(raw), "exif"  # read before cleaning
+            photo_name, video_name = save_photo(clean_photo(raw)), None  # EXIF / hidden GPS removed
+    except (PhotoError, httpx.HTTPError, ValueError) as exc:
+        logger.warning("Subscriber media report failed: %s", exc)
+        return {"method": "sendMessage", "chat_id": chat_id,
+                "text": (f"មិនអាចទទួលឯកសារនេះបានទេ។ សូមផ្ញើរូបថត ឬវីដេអូ MP4 ខ្លី (តិចជាង {settings.max_photo_mb} MB)។" if km
+                         else f"Could not read that file. Please send a photo or a short MP4 video (under {settings.max_photo_mb} MB).")}
+    if user is None:
+        frm = msg.get("from") or {}
+        user = MiniUser(telegram_id=user_id, name=str(frm.get("first_name") or "")[:160], language=lang)
+        db.add(user)
+        db.flush()
+    caption = " ".join(str(msg.get("caption") or "").split())
+    draft = draft or {}
+    names = draft.get("names") or {}
+    province = (names.get("province") or {}).get("en") or next(
+        (en for en, kh in PROVINCES_KM.items() if en.lower() in caption.lower() or kh in caption), "")
+    place = ", ".join(names[k]["en"] for k in ("village", "commune") if k in names) or caption[:200] or "Telegram"
+    seen = datetime.fromisoformat(draft["observed_at"]) if draft.get("observed_at") else datetime.now(timezone.utc)
+    obs = MiniObservation(user_id=user.id, province=province, district=(names.get("district") or {}).get("en", ""),
+                          place=place[:200], latitude=draft.get("lat"), longitude=draft.get("lon"),
+                          kind="other", description=caption[:1500] or ("វីដេអូពី Telegram" if is_video else "រូបថតពី Telegram"),
+                          observed_at=seen, photo_filename=photo_name, video_filename=video_name,
+                          status="unverified", source="bot",
+                          media_taken_at=taken, media_date_source=date_src if taken else None)
+    db.add(obs)
+    db.flush()
+    # Screen with Gemini first: only wildfire-related media reaches the admin. If Gemini is down
+    # (verdict "unknown") the report is kept, so a real fire is never lost.
+    from app.services.report_lifecycle import analyze
+
+    try:
+        verdict = (await analyze(db, obs, commit=False)).get("verdict")
+    except Exception:  # noqa: BLE001
+        logger.exception("screening of bot report failed")
+        verdict = "unknown"
+    if verdict == "false":
+        db.rollback()
+        for name, path_of in ((photo_name, photo_path), (video_name, video_path)):
+            if name:
+                path_of(name).unlink(missing_ok=True)
+        _log_question(db, lang=lang, kind="command", question_text="[media report: not wildfire]", writer="command", status="ok")
+        db.commit()
+        return {"method": "sendMessage", "chat_id": chat_id, "text": (
+            "🙏 អរគុណ! ប៉ុន្តែ AI មិនឃើញភ្លើង ផ្សែង ឬដីដែលឆេះនៅក្នុងរូបនេះទេ ដូច្នេះវាមិនត្រូវបានផ្ញើទៅអ្នកគ្រប់គ្រងទេ។\n"
+            "📸 សូមផ្ញើរូបថត ឬវីដេអូដែលបង្ហាញភ្លើងព្រៃ ផ្សែង ឬកន្លែងដែលទើបឆេះ។"
+            if km else
+            "🙏 Thank you! But the AI did not see fire, smoke or burnt land in this picture, so it was not sent to the admin.\n"
+            "📸 Please send a photo or video that shows the wildfire, the smoke or a freshly burnt area.")}
+    _log_question(db, lang=lang, kind="command", question_text="[subscriber media report]", writer="command", status="ok")
+    db.commit()
+    text = (f"✅ បានទទួលរបាយការណ៍ #{obs.id} របស់អ្នកហើយ។ អរគុណ!\n"
+            "អ្នកគ្រប់គ្រងនឹងពិនិត្យវាជាមួយ AI ហើយបញ្ជូនទៅក្រុមឧទ្យានុរក្ស បើវាជាភ្លើងព្រៃពិតប្រាកដ។\n"
+            "📍 ដើម្បីជួយក្រុមល្បាតរកទីកន្លែងបាន សូមសរសេរឈ្មោះខេត្ត និងភូមិ ឬផ្ញើតាម Mini App ជាមួយទីតាំង GPS។\n"
+            "⚠️ កុំចូលទៅជិតភ្លើង។"
+            if km else
+            f"✅ Report #{obs.id} received. Thank you!\n"
+            "An admin will check it with AI and send it to a ranger team if it is a real wildfire.\n"
+            "📍 To help patrols find the place, write the province and village, or use the Mini App to share your GPS.\n"
+            "⚠️ Do not go near the fire.")
+    if not taken and not is_video:
+        text += ("\n\n💡 ដើម្បីឱ្យ AI ពិនិត្យថ្ងៃ និងម៉ោងថតរូប សូមផ្ញើរូបថតជា «ឯកសារ (File)» ជំនួសឱ្យរូបថតធម្មតា។" if km else
+                 "\n\n💡 So the AI can check when the photo was taken, send it as a \u201cFile\u201d instead of a normal photo.")
+    return {"method": "sendMessage", "chat_id": chat_id, "text": text}
+
+
 async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool = False) -> Optional[Dict[str, Any]]:
     """Process one Telegram Update and return payload for sendMessage / answerCallbackQuery."""
     settings = get_settings()
@@ -604,6 +708,11 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
         if data in ("cmd:province", "cmd:subscribe", "cmd:area"):
             kind = {"cmd:province": "prov", "cmd:subscribe": "sub", "cmd:area": "area"}[data]
             return reply(*_place_picker(kind, lang))
+        if data == "cmd:report":
+            return bot_report_flow.start(db, chat_id, lang) | {"callback_query_id": cq.get("id")}
+        if data.startswith("rep:"):
+            flow_reply = bot_report_flow.on_callback(db, chat_id, lang, data)
+            return (flow_reply or {}) | {"callback_query_id": cq.get("id")}
 
         command: Optional[str] = None
         if data.startswith("cmd:") and data[4:] in {c for row in _MENU for c, *_ in row}:
@@ -669,11 +778,21 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
         media_id = str(msg["video"].get("file_id", ""))
         media_mime = str(msg["video"].get("mime_type", "video/mp4"))
         is_video = True
+    elif msg.get("document") and str(msg["document"].get("mime_type", "")).startswith(("image/", "video/mp4")):
+        # Sent "as a file": Telegram keeps the camera date, so the AI can check the photo is recent.
+        media_id = str(msg["document"].get("file_id", ""))
+        media_mime = str(msg["document"]["mime_type"])
+        is_video = media_mime.startswith("video/")
     if media_id:
         incident_match = re.search(r"#(\d+)", str(msg.get("caption") or ""))
         if not incident_match:
-            return {"method": "sendMessage", "chat_id": chat_id,
-                    "text": "Please resend with the incident number in the caption, for example #123. សូមបញ្ចូលលេខហេតុការណ៍ក្នុង caption ឧ. #123។"}
+            # A subscriber's own wildfire report: saved for an admin to check with Gemini + the model.
+            open_draft = bot_report_flow.get_draft(db, chat_id)
+            draft = dict(open_draft.data) if open_draft and open_draft.step == "media" else None
+            out = await _subscriber_media_report(db, msg, user_id, chat_id, user_lang, media_id, media_mime, is_video, draft)
+            if draft is not None:
+                bot_report_flow.clear(db, chat_id)
+            return out
         incident = db.get(Incident, int(incident_match.group(1)))
         if not incident:
             return {"method": "sendMessage", "chat_id": chat_id, "text": "Incident not found. Please check the number and try again."}
@@ -720,7 +839,13 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
             return {"method": "sendMessage", "chat_id": chat_id, "text": "Could not process that file. Try a JPEG/PNG photo or MP4 video under the size limit."}
 
     # Location message (/near response) — compute in memory ONLY, NEVER store coordinates!
+    if "location" in msg and isinstance(msg["location"], dict) and "message" not in update:
+        return None  # a moving live location: only its first position is used
     if "location" in msg and isinstance(msg["location"], dict):
+        open_draft = bot_report_flow.get_draft(db, chat_id)
+        if open_draft and open_draft.step in ("where", "loc", "pick"):
+            return bot_report_flow.on_location(db, chat_id, float(msg["location"]["latitude"]),
+                                               float(msg["location"]["longitude"]), bool(msg["location"].get("live_period")))
         lat = float(msg["location"]["latitude"])
         lon = float(msg["location"]["longitude"])
         cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
@@ -772,6 +897,15 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
         return None
 
     # Parse commands
+    if not text.startswith("/"):
+        flow_reply = bot_report_flow.on_text(db, chat_id, text)
+        if flow_reply:
+            return flow_reply
+    elif text.split()[0].split("@")[0].lower() == "/report":
+        return bot_report_flow.start(db, chat_id, user_lang)
+    else:
+        bot_report_flow.clear(db, chat_id)  # another command ends an unfinished report
+
     if text.startswith("/"):
         parts = text.split(maxsplit=1)
         cmd = parts[0].split("@")[0].lower()
@@ -972,11 +1106,11 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
 
     if key:
         try:
-            candidate = await asyncio.to_thread(_call_gemini_reply, text, facts, q_lang, key, settings.gemini_model)
+            candidate = await asyncio.to_thread(_call_gemini_reply, text, facts, q_lang, key, settings.active_gemini_model)
             ok, reason = validate_bot_reply(candidate, facts)
             if ok:
                 reply_text = candidate
-                writer = f"gemini:{settings.gemini_model}"
+                writer = f"gemini:{settings.active_gemini_model}"
             else:
                 status = "fallback"
                 err_reason = f"validation_failed:{reason}"
@@ -1032,6 +1166,9 @@ async def dispatch_telegram_action(action: Dict[str, Any]) -> None:
                 f"https://api.telegram.org/bot{token}/answerCallbackQuery",
                 json={"callback_query_id": action["callback_query_id"]},
             )
+        if action.get("pre"):  # a short message first, e.g. to remove a one-time keyboard
+            await client.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                              json={"chat_id": action["chat_id"], **action["pre"]})
         if action.get("method") == "sendMessage":
             payload: Dict[str, Any] = {
                 "chat_id": action["chat_id"],
@@ -1040,4 +1177,6 @@ async def dispatch_telegram_action(action: Dict[str, Any]) -> None:
             }
             if "reply_markup" in action:
                 payload["reply_markup"] = action["reply_markup"]
+            if action.get("parse_mode"):
+                payload["parse_mode"] = action["parse_mode"]
             await client.post(f"https://api.telegram.org/bot{token}/sendMessage", json=payload)

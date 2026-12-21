@@ -1,5 +1,8 @@
 "use client";
 
+import { plainTelegram } from "@/lib/telegramText";
+import { AlertMessage } from "@/components/admin/AlertMessage";
+
 import {
   Activity,
   ArrowRight,
@@ -282,7 +285,7 @@ export default function AlertsPanel() {
             <summary className="cursor-pointer text-sm text-text">
               {lang === "km" ? "មើលសារដែលនឹងផ្ញើ" : "Preview next message"} ({early.pending_areas.join(", ")})
             </summary>
-            <pre className="scroll-quiet mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 text-[14px] leading-relaxed text-muted">{early.message_text}</pre>
+            <pre className="scroll-quiet mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 text-[14px] leading-relaxed text-muted">{plainTelegram(early.message_text)}</pre>
           </details>
         )}
       </Card>
@@ -439,9 +442,7 @@ export default function AlertsPanel() {
                         <span className="inline-flex items-center gap-1 text-accent"><Send aria-hidden className="h-3.5 w-3.5" /> {t(T.sentAt)} <span className="num">{cambodiaTime(a.sent_at, lang)} ICT</span></span>
                       )}
                     </p>
-                    <pre className="scroll-quiet mt-2.5 max-h-52 overflow-auto whitespace-pre-wrap rounded-xl bg-raised px-3.5 py-3 font-sans text-[14px] leading-relaxed text-text">
-                      {a.message_text}
-                    </pre>
+                    <AlertMessage alert={a} onSaved={() => loadAll()} />
                     {a.error && (
                       <p className="mt-2 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
                         <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />

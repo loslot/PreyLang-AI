@@ -36,7 +36,7 @@ async def review_fire_media(raw: bytes, mime_type: str) -> Dict[str, str]:
         client = genai.Client(api_key=settings.gemini_api_key.strip())
         part = types.Part.from_bytes(data=raw, mime_type=mime_type)
         response = client.models.generate_content(
-            model=settings.gemini_model,
+            model=settings.active_gemini_model,
             contents=["Assess only whether this media visibly shows wildfire flame or smoke. Return uncertain if unclear. Do not infer location, cause, danger, or make a forecast. This is a preliminary visual observation for human review.", part],
             config=types.GenerateContentConfig(temperature=0, response_mime_type="application/json", response_schema=_MediaReviewSchema),
         )
@@ -203,7 +203,7 @@ Requirements:
 """.strip()
 
     try:
-        return await asyncio.to_thread(_call_gemini_sync, prompt, settings.gemini_model, api_key)
+        return await asyncio.to_thread(_call_gemini_sync, prompt, settings.active_gemini_model, api_key)
     except Exception:
         return _fallback_advisory(
             latitude=latitude,

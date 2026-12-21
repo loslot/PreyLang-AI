@@ -146,7 +146,7 @@ export function Report() {
       f.set("latitude", String(gps.lat));
       f.set("longitude", String(gps.lon));
     }
-    if (photo) f.set("photo", photo.file);
+    if (photo) f.set(photo.file.type.startsWith("video/") ? "video" : "photo", photo.file);
     try {
       await mini.sendObservation(f);
       buzz("success");
@@ -195,17 +195,21 @@ export function Report() {
         <>
           {photo ? (
             <div className="mini-card space-y-3 p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the user's own file */}
-              <img src={photo.url} alt="" className="max-h-60 w-full rounded-xl object-contain" />
+              {photo.file.type.startsWith("video/") ? (
+                <video src={photo.url} controls className="max-h-60 w-full rounded-xl" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- local preview of the user's own file
+                <img src={photo.url} alt="" className="max-h-60 w-full rounded-xl object-contain" />
+              )}
               <Button kind="soft" onClick={() => setPhoto(null)}>{t(S.removePhoto)}</Button>
             </div>
           ) : (
             <label className="mini-card flex min-h-[72px] cursor-pointer items-center justify-center gap-3 border-dashed! px-4 font-semibold focus-within:outline-3 focus-within:outline-(--color-link)">
               <ImagePlus aria-hidden className="h-6 w-6 text-(--color-link)" /> {t(S.addPhoto)}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" className="sr-only" onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                const ok = /^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= MAX_PHOTO;
+                const ok = /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/.test(file.type) && file.size <= MAX_PHOTO;
                 setProblem(ok ? null : t(S.photoBad));
                 if (ok) setPhoto({ file, url: URL.createObjectURL(file) });
               }} />

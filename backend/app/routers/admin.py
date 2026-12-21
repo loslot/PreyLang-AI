@@ -245,7 +245,8 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
     try:
         settings = get_settings()
         alert.telegram_message_id = await alert_service.send_telegram(
-            alert.message_text, chat_id=settings.effective_telegram_alert_chat_id
+            alert.message_text, chat_id=settings.effective_telegram_alert_chat_id, html_mode=True,
+            sticker=alert_service.STICKERS.get(alert.kind or "", alert_service.STICKERS["incident"]),
         )
         alert.status = "sent"
         alert.sent_at = datetime.now(timezone.utc)
@@ -273,6 +274,59 @@ def discard_alert(alert_id: int, db: Session = Depends(get_db), actor: User = De
     log_event(db, actor, "alert_discarded", alert.incident_id)
     db.commit()
     return AlertOut.model_validate(alert)
+
+
+@router.put("/alerts/{alert_id}/message", response_model=AlertOut)
+def edit_alert_message(alert_id: int, body: Dict[str, str], db: Session = Depends(get_db),
+                       actor: User = Depends(require_admin)) -> AlertOut:
+    """Edit the Telegram text before sending. Saving sets the alert back to draft so it is approved again."""
+    alert = _get_alert(db, alert_id)
+    if alert.status not in ("draft", "approved", "failed"):
+        raise HTTPException(status_code=409, detail="Only alerts that are not sent or discarded can be edited.")
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="The message cannot be empty.")
+    if len(text) > 3800:
+        raise HTTPException(status_code=422, detail="The message is too long for Telegram (max 3800 characters).")
+    if "/r/" in text:
+        # Ranger report links are private; channel posts must never carry them.
+        raise HTTPException(status_code=422, detail="Remove the ranger report link (/r/...): it must not go to the public channel.")
+    alert.message_text = alert_service.editable_to_html(text)
+    alert.status = "draft"
+    alert.error = None
+    if "edited" not in (alert.writer or ""):
+        alert.writer = f"{alert.writer or 'template'} + edited by admin"[:64]
+    log_event(db, actor, "alert_edited", alert.incident_id, f"alert {alert.id}")
+    db.commit()
+    return AlertOut.model_validate(alert)
+
+
+@router.get("/notifications/stream")
+async def admin_notifications_stream(request: Request):
+    """Real-time version of /notifications for the admin bell (Server-Sent Events, ?scope=admin)."""
+    from app.services.sse import stream
+
+    return stream(request, admin_notifications, every_s=3)
+
+
+@router.get("/notifications")
+def admin_notifications(db: Session = Depends(get_db)) -> Dict[str, object]:
+    """For the admin bell: new reports from subscribers (to check) and from ranger teams (to read)."""
+    from app.models import MiniObservation, MiniUser
+
+    users = (db.query(MiniObservation, MiniUser.name).join(MiniUser, MiniUser.id == MiniObservation.user_id)
+             .filter(MiniObservation.status.in_(("unverified", "in_review")))
+             .order_by(MiniObservation.id.desc()).limit(20).all())
+    rangers = (db.query(FieldReport).filter(FieldReport.reviewed_at.is_(None))
+               .order_by(FieldReport.id.desc()).limit(20).all())
+    items = [{"type": "user_report", "id": o.id, "at": o.created_at, "title": f"{o.place}, {o.province}",
+              "who": name, "kind": o.kind, "severity": o.severity, "checked": o.ai_checked_at is not None,
+              "href": "/admin/mini-app"} for o, name in users]
+    items += [{"type": "ranger_report", "id": r.id, "at": r.created_at, "title": f"#{r.incident_id}" if r.incident_id else "",
+               "who": r.reporter, "kind": r.kind, "severity": None, "checked": False,
+               "href": "/admin/reports"} for r in rangers]
+    items.sort(key=lambda x: x["at"], reverse=True)
+    return {"user_reports": len(users), "ranger_reports": len(rangers), "items": items[:25]}
 
 
 # --------------------------------------------------------------------------- field reports

@@ -10,7 +10,7 @@ import { fetchPublicOverview } from "@/lib/api";
  * Facebook: no project page exists yet; set NEXT_PUBLIC_FACEBOOK_URL (build time) to show the icon.
  */
 const FALLBACK_CHANNEL = "https://t.me/preylangAI_alert";
-const FALLBACK_BOT = "https://t.me/preylang_alerts_bot";
+const FALLBACK_BOT = "https://t.me/PreyLangbot";
 
 export const FACEBOOK_URL = process.env.NEXT_PUBLIC_FACEBOOK_URL || "";
 

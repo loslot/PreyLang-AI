@@ -391,7 +391,7 @@ def test_team_chat_id_must_be_numeric_and_assigned_team_can_report(client, score
 
     sent = []
 
-    async def fake_send(text, chat_id=None):
+    async def fake_send(text, chat_id=None, **_):
         sent.append((chat_id, text))
         return "42"
 
@@ -510,7 +510,7 @@ def test_early_warning_auto_sends_high_chance_areas_once_per_day(client, scored,
 
     sent = []
 
-    async def fake_send(text, chat_id=None):
+    async def fake_send(text, chat_id=None, **_):
         sent.append(text)
         return str(len(sent))
 
@@ -556,7 +556,7 @@ def test_auto_assign_nearest_team_and_sends_private_task(client, scored, monkeyp
 
     sent = []
 
-    async def fake_send(text, chat_id=None):
+    async def fake_send(text, chat_id=None, **_):
         sent.append((chat_id, text))
         return "7"
 
@@ -621,7 +621,7 @@ def test_team_task_has_link_buttons_only_with_public_url(client, scored, monkeyp
 
     calls = []
 
-    async def fake_send(text, chat_id=None, buttons=None):
+    async def fake_send(text, chat_id=None, buttons=None, **_):
         calls.append(buttons)
         return "1"
 
@@ -770,7 +770,7 @@ def test_dispatch_tick_sends_only_in_windows_and_warns_once(client, scored, monk
 
     sent = []
 
-    async def fake_send(text, chat_id=None, buttons=None):
+    async def fake_send(text, chat_id=None, buttons=None, **_):
         sent.append(text)
         return str(len(sent))
 
@@ -806,7 +806,7 @@ def test_early_warning_goes_out_again_when_the_time_is_moved(client, scored, mon
 
     sent = []
 
-    async def fake_send(text, chat_id=None, buttons=None):
+    async def fake_send(text, chat_id=None, buttons=None, **_):
         sent.append(text)
         return str(len(sent))
 

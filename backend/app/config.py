@@ -1,3 +1,4 @@
+import re
 import logging
 from functools import lru_cache
 from pathlib import Path
@@ -144,6 +145,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def active_gemini_model(self) -> str:
+        """GEMINI_MODEL, except retired models (gemini-1.x / 2.0 / 2.5 answer 404 since Dec 2026) use the current one."""
+        name = self.gemini_model.strip()
+        if not name or re.match(r"^gemini-(1\.|2\.0|2\.5)", name):
+            return "gemini-3.5-flash-lite"
+        return name
 
     @property
     def effective_telegram_channel_id(self) -> str:

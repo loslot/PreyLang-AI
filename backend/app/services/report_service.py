@@ -2,6 +2,8 @@
 
 import io
 import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -83,3 +85,49 @@ def video_path(name: str) -> Path:
     if not path.exists():
         raise FileNotFoundError(name)
     return path
+
+
+def check_and_save_video(raw: bytes, content_type: str) -> str:
+    """Short MP4 clip from a phone. Raises HTTP 413/415 for files that are too big or not MP4."""
+    from fastapi import HTTPException
+
+    limit = get_settings().max_photo_mb
+    if len(raw) > limit * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"The video must be {limit} MB or smaller (a few seconds).")
+    if content_type not in ("video/mp4", "video/quicktime") or raw[4:8] != b"ftyp":
+        raise HTTPException(status_code=415, detail="The video must be an MP4 file.")
+    return save_media(raw, ".mp4")
+
+
+ICT = timezone(timedelta(hours=7))
+
+
+def photo_taken_at(raw: bytes) -> Optional[datetime]:
+    """Camera date from EXIF (DateTimeOriginal, else DateTime), read BEFORE clean_photo strips it.
+    Phones write local time without a zone; in Cambodia that is UTC+7."""
+    try:
+        from PIL import Image
+
+        exif = Image.open(io.BytesIO(raw)).getexif()
+        value = exif.get_ifd(0x8769).get(36867) or exif.get(306)
+        if not value:
+            return None
+        return datetime.strptime(str(value).strip()[:19], "%Y:%m:%d %H:%M:%S").replace(tzinfo=ICT).astimezone(timezone.utc)
+    except Exception:  # noqa: BLE001 - no usable date is normal (screenshots, edited or forwarded photos)
+        return None
+
+
+def video_taken_at(raw: bytes) -> Optional[datetime]:
+    """creation_time from the MP4 'mvhd' header (seconds since 1904-01-01 UTC). None when missing or zero."""
+    i = raw.find(b"mvhd")
+    if i < 0 or len(raw) < i + 20:
+        return None
+    version = raw[i + 4]
+    secs = int.from_bytes(raw[i + 8:i + 16], "big") if version == 1 else int.from_bytes(raw[i + 8:i + 12], "big")
+    if secs <= 0:
+        return None
+    try:
+        when = datetime(1904, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=secs)
+    except OverflowError:
+        return None
+    return when if datetime(2005, 1, 1, tzinfo=timezone.utc) < when < datetime.now(timezone.utc) + timedelta(days=1) else None

@@ -4,6 +4,7 @@ The task message carries the exact coordinates and the one-time report link, so 
 to the assigned team's own Telegram group (a numeric chat ID), never to the public channel.
 """
 
+import html
 import logging
 import re
 from datetime import datetime, timezone
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Incident, Team
-from app.services.alert_service import ensure_ranger_token, is_public_url, send_telegram
+from app.services.alert_service import RISK_DOT, RISK_KM, STICKERS, _local_time, ensure_ranger_token, is_public_url, send_telegram
 from app.services.area_service import latest_data_date
 from app.services.audit import log_event
 from app.services.firms_service import protected_area_geometry
@@ -47,20 +48,44 @@ def report_url(incident: Incident) -> str:
 
 
 def team_task_message(incident: Incident, distance_km: Optional[float] = None) -> str:
-    when = f"{incident.incident_date.isoformat()} {incident.last_time_utc} UTC"
+    """Private ranger task (Telegram HTML): Khmer and English, exact GPS, safety first."""
+    e = html.escape
+    day, hhmm = _local_time(incident.incident_date, incident.last_time_utc)
+    level = incident.risk_level
+    pct = round(incident.max_score * 100) if incident.max_score is not None else None
+    if level and pct is not None:
+        risk = (f"{RISK_DOT.get(level, '⚪')} <b>កម្រិតហានិភ័យ៖ {RISK_KM.get(level, level)} ({pct}%)</b>"
+                f"  |  <b>Risk: {level.title()} ({pct}%)</b>")
+    else:
+        risk = "⚪ <b>មិនទាន់មានពិន្ទុហានិភ័យ  |  Risk score unavailable</b>"
+    area = e(incident.protected_area_name) if incident.protected_area_name else "ក្រៅតំបន់ការពារ / Outside protected areas"
+    gps = f"{incident.latitude:.5f}, {incident.longitude:.5f}"
     lines = [
-        f"PreyLang-AI ranger task · Incident #{incident.id}",
-        f"Area: {incident.protected_area_name or 'Outside protected areas'}",
-        f"Detected: {when}",
-        f"Coordinates: {incident.latitude:.5f}, {incident.longitude:.5f}",
-        f"Map: https://maps.google.com/?q={incident.latitude:.5f},{incident.longitude:.5f}",
-        f"Satellite detections: {incident.detection_count} · Max FRP: {incident.max_frp:.1f} MW",
-        f"Risk score: {round(incident.max_score * 100)}%" if incident.max_score is not None else "Risk score: unavailable",
+        f"🚒 <b>ភារកិច្ចឧទ្យានុរក្ស · ហេតុការណ៍ #{incident.id}</b>",
+        f"🚒 <b>Ranger Task · Incident #{incident.id}</b>",
+        risk,
+        "",
+        f"📍 <b>តំបន់ / Area:</b> {area}",
+        f"🕒 <b>រកឃើញ / Detected:</b> {day} {hhmm} (ម៉ោងកម្ពុជា / Cambodia time)",
+        f"🧭 <b>GPS:</b> <code>{gps}</code>",
+        f"🗺 <b>ផែនទី / Map:</b> https://maps.google.com/?q={incident.latitude:.5f},{incident.longitude:.5f}",
+        f"🛰 <b>ចំណុចភ្លើង / Fire points:</b> {incident.detection_count} · <b>FRP {incident.max_frp:.1f} MW</b>",
     ]
     if distance_km is not None:
-        lines.append("Inside your team's base area (assigned automatically)" if distance_km < 0.5
-                     else f"Distance from your base: about {distance_km:.0f} km (assigned automatically as nearest team)")
-    lines.append(f"Submit field report: {report_url(incident)}")
+        if distance_km < 0.5:
+            lines += ["🏕 <b>នៅក្នុងតំបន់មូលដ្ឋានរបស់ក្រុមអ្នក</b> (ចាត់តាំងដោយស្វ័យប្រវត្តិ)",
+                      "🏕 Inside your team's base area (assigned automatically)"]
+        else:
+            lines += [f"📏 <b>ចម្ងាយពីមូលដ្ឋាន៖ ប្រហែល {distance_km:.0f} គ.ម</b> (ក្រុមដែលនៅជិតបំផុត ចាត់តាំងដោយស្វ័យប្រវត្តិ)",
+                      f"📏 Distance from your base: about {distance_km:.0f} km (assigned automatically as nearest team)"]
+    lines += [
+        "",
+        "⚠️ <b>សុវត្ថិភាពជាមុនសិន៖</b> កុំចូលជិតភ្លើងធំតែម្នាក់ឯង។ ពិនិត្យទិសខ្យល់ និងរក្សាផ្លូវចេញជានិច្ច។",
+        "⚠️ <b>Safety first:</b> do not approach a large fire alone. Check the wind and always keep an exit route.",
+        "",
+        f"📝 <b>ផ្ញើរបាយការណ៍ / Submit field report:</b> {report_url(incident)}",
+        "<i>សម្រាប់ក្រុមល្បាតតែប៉ុណ្ណោះ · សូមកុំចែករំលែក / For patrol teams only · please do not share</i>",
+    ]
     return "\n".join(lines)
 
 
@@ -108,12 +133,13 @@ async def send_team_task(db: Session, incident: Incident, team: Team, actor=None
     url = report_url(incident)
     if is_public_url(url):
         maps = f"https://maps.google.com/?q={incident.latitude:.5f},{incident.longitude:.5f}"
-        message_id = await send_telegram(message, chat_id=team.telegram_chat_id, buttons=[
+        message_id = await send_telegram(message, chat_id=team.telegram_chat_id, html_mode=True,
+                                         sticker=STICKERS["ranger"], buttons=[
             ("📝 Open report form / បើកទម្រង់រាយការណ៍", url),
             ("🗺️ Open in Google Maps / បើកផែនទី", maps),
         ])
     else:
-        message_id = await send_telegram(message, chat_id=team.telegram_chat_id)
+        message_id = await send_telegram(message, chat_id=team.telegram_chat_id, html_mode=True, sticker=STICKERS["ranger"])
     log_event(db, actor, "team_task_sent", incident.id, team.name)
     db.commit()
     return message_id

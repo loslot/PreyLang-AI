@@ -173,7 +173,7 @@ def test_menu_buttons_run_commands(client):
     # Every button fits Telegram's 64-byte callback limit and is two per row.
     rows = _msg_start("en")[1]["inline_keyboard"]
     assert all(len(b["callback_data"].encode()) <= 64 for row in rows for b in row if "callback_data" in b)
-    assert all(len(row) == 2 for row in _MENU)
+    assert all(len(row) in (1, 2) for row in _MENU)  # 📸 Report a fire is a full-width row
 
     today = tap("cmd:today")
     assert today["method"] == "sendMessage" and today["callback_query_id"] == "cb1"

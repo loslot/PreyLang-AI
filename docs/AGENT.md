@@ -153,7 +153,7 @@ cd frontend && npx next dev -p 3100        # run in the background; stop it afte
 ## Gotchas
 - `frontend/.next-e2e/` build artifacts are committed to git by accident. They are noise, so skip them when searching.
 - The README has small inconsistencies (one Windows step uses port 8005; it mentions branch `redesign-accounts`). The real default is 8002.
-- Telegram bot `@preylang_alerts_bot` is polled from a teammate's machine. A local poller gets 409 Conflict and the local subscriber count stays 0.
+- Telegram bot `@PreyLangbot` (renamed from @preylang_alerts_bot in Dec 2026) is polled from a teammate's machine. A local poller gets 409 Conflict and the local subscriber count stays 0.
 - `backend/models/preylangai_model.broken.pkl` is a leftover. The app loads `preylangai_model.pkl`.
 - `AGENT.md` itself is listed in `.gitignore` (the user added this), so it stays local and is never committed.
 - Windows: shell edits via Python should write with `newline="\n"`. Git warns about LF→CRLF; that's harmless.

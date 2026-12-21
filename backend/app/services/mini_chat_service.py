@@ -177,7 +177,7 @@ OUR LESSONS (trusted):
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=scrub_long(question))]))
     client = genai.Client(api_key=settings.gemini_api_key.strip())
     resp = client.models.generate_content(
-        model=settings.gemini_model, contents=contents,
+        model=settings.active_gemini_model, contents=contents,
         config=types.GenerateContentConfig(system_instruction=system, temperature=0.4),
     )
     return (resp.text or "").replace("**", "").strip()

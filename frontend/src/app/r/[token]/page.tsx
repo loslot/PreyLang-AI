@@ -2,7 +2,8 @@
 
 // Ranger page: light theme for sunlight, no map, no animation library, small bundle for cheap phones.
 import { num } from "@/lib/format";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+import { VoiceNote } from "@/components/ranger/VoiceNote";
 import { ArrowUp, Camera, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
 import { fetchRanger, sendRangerReport, type RangerIncident } from "@/lib/api";
 import { usePrefs, type Lang } from "@/lib/prefs";
@@ -57,6 +58,7 @@ const COMPASS = { km: ["ជើង", "ឦសាន", "កើត", "អាគ្�
 
 export default function RangerPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const { t, lang, setLang } = usePrefs();
   const [inc, setInc] = useState<RangerIncident | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -253,8 +255,15 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                   </fieldset>
                   <label className={`flex flex-col gap-1.5 ${sub}`}>
                     {t(T.note)}
-                    <textarea name="note" maxLength={1000} rows={3} className="rounded-lg border border-edge p-3 text-base text-text focus:border-accent" />
+                    <textarea ref={noteRef} name="note" maxLength={1000} rows={3} className="rounded-lg border border-edge p-3 text-base text-text focus:border-accent" />
                   </label>
+                  <VoiceNote
+                    token={token}
+                    onText={(text) => {
+                      const box = noteRef.current;
+                      if (box) box.value = `${box.value.trim() ? `${box.value.trim()}\n` : ""}${text}`.slice(0, 1000);
+                    }}
+                  />
                   <label className={`flex flex-col gap-1.5 ${sub}`}>
                     <span>{t(T.name)}{req}</span>
                     <input name="reporter" required minLength={2} maxLength={100} autoComplete="name" className="min-h-12 rounded-lg border border-edge px-3 text-base text-text focus:border-accent" />

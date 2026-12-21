@@ -12,14 +12,14 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import ImportRun, Incident, WeatherObservation, WildfireHotspot
+from app.models import Alert, ImportRun, Incident, WeatherObservation, WildfireHotspot
 from app.services.area_service import latest_data_date
 from app.services.firms_service import find_management_zone
 from app.services.ml_service import SCORE_MEANING, ml_service, score_to_risk_level
@@ -315,3 +315,30 @@ def public_export_xlsx(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="preylang-detections-{stamp}.xlsx"'},
     )
+
+
+@router.get("/alerts-feed/stream")
+async def public_alerts_feed_stream(request: Request):
+    """Real-time version of /alerts-feed: pushed the moment the channel alert is sent."""
+    from app.services.sse import stream
+
+    return stream(request, lambda db: public_alerts_feed(limit=10, db=db), every_s=15)
+
+
+@router.get("/alerts-feed")
+def public_alerts_feed(limit: int = Query(default=10, ge=1, le=30), db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
+    """Alerts already posted to the public Telegram channel (early warnings for tomorrow, urgent and daily
+    bulletins), newest first, for the website's notification bell. Nothing private: the channel got the same."""
+    rows = (db.query(Alert).filter(Alert.status == "sent", Alert.kind.in_(("early_warning", "urgent", "daily")))
+            .order_by(Alert.sent_at.desc()).limit(limit).all())
+    out = []
+    for a in rows:
+        facts = a.facts or {}
+        areas = facts.get("areas") or []
+        out.append({"id": a.id, "kind": a.kind, "sent_at": a.sent_at,
+                    "summary_km": a.summary_km, "summary_en": a.summary_en,
+                    "forecast_date": facts.get("forecast_date"),
+                    "top_level": max((x.get("risk_level") or "" for x in areas),
+                                     key=lambda l: ["", "LOW", "MEDIUM", "HIGH", "CRITICAL"].index(l)
+                                     if l in ("LOW", "MEDIUM", "HIGH", "CRITICAL") else 0, default=None)})
+    return out

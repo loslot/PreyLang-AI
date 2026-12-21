@@ -11,6 +11,7 @@ from app.services.telegram_bot_service import dispatch_telegram_action, handle_u
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger("telegram-poll")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # its request lines contain the bot token
 
 
 async def main() -> None:

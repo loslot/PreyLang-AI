@@ -483,6 +483,9 @@ export const draftUrgentBulletin = (incidentId: number) => adminPost<Alert>(`/ap
 export const approveAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/approve`);
 export const sendAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/send`);
 export const discardAlert = (alertId: number) => adminPost<Alert>(`/api/v1/admin/alerts/${alertId}/discard`);
+/** Save edited Telegram text (**bold**, __italic__, `code`). The alert goes back to draft and must be approved again. */
+export const editAlertMessage = (alertId: number, text: string) =>
+  send<Alert>("PUT", `/api/v1/admin/alerts/${alertId}/message`, { text });
 
 export interface TelegramQuestionRow {
   id: number;
@@ -951,6 +954,9 @@ export const miniAdmin = {
   review: (id: number, status: ObservationStatus, admin_note: string) => send<Observation>("PUT", `${MINI}/observations/${id}`, { status, admin_note }),
   removeObservation: (id: number) => send<void>("DELETE", `${MINI}/observations/${id}`),
   photoUrl: (id: number) => `${MINI}/observations/${id}/photo`,
+  videoUrl: (id: number) => `${MINI}/observations/${id}/video`,
+  analyze: (id: number) => send<Observation>("POST", `${MINI}/observations/${id}/analyze`),
+  dispatch: (id: number, team_id?: number) => send<Observation & { team: string }>("POST", `${MINI}/observations/${id}/dispatch`, { team_id: team_id ?? null }),
   lessons: () => get<Lesson[]>(`${MINI}/lessons`),
   saveLesson: (id: number | null, f: MiniLessonForm) => send<Lesson>(id === null ? "POST" : "PUT", `${MINI}/lessons${id === null ? "" : `/${id}`}`, f),
   removeLesson: (id: number) => send<void>("DELETE", `${MINI}/lessons/${id}`),
@@ -958,3 +964,31 @@ export const miniAdmin = {
   saveQuestion: (id: number | null, f: MiniQuestionForm) => send<MiniQuestionRow>(id === null ? "POST" : "PUT", `${MINI}/questions${id === null ? "" : `/${id}`}`, f),
   removeQuestion: (id: number) => send<void>("DELETE", `${MINI}/questions/${id}`),
 };
+
+// --------------------------------------------------------------------------- notification bells
+
+export interface AdminNotification {
+  type: "user_report" | "ranger_report";
+  id: number;
+  at: string;
+  title: string;
+  who: string | null;
+  kind: string;
+  severity: string | null;
+  checked: boolean;
+  href: string;
+}
+export const fetchAdminNotifications = () =>
+  get<{ user_reports: number; ranger_reports: number; items: AdminNotification[] }>("/api/v1/admin/notifications");
+
+/** Alerts already posted to the public Telegram channel (tomorrow's early warnings, urgent and daily bulletins). */
+export interface PublicAlert {
+  id: number;
+  kind: "early_warning" | "urgent" | "daily";
+  sent_at: string;
+  summary_km: string;
+  summary_en: string;
+  forecast_date: string | null;
+  top_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "" | null;
+}
+export const fetchPublicAlerts = () => get<PublicAlert[]>("/api/v1/public/alerts-feed");

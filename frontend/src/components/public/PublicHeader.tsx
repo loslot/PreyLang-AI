@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Bot, ChevronDown, ChevronRight, ExternalLink, Info, LayoutDashboard, LogOut, Map as MapIcon, Send, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
+import { PublicNotificationBell } from "@/components/ui/NotificationBell";
 import { fetchMe, logout as apiLogout, type Me } from "@/lib/api";
 import { useTelegramLinks } from "@/lib/social";
 import { usePrefs } from "@/lib/prefs";
@@ -176,6 +177,7 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <PublicNotificationBell />
           <ThemeSwitch />
           {user && (
             <Link

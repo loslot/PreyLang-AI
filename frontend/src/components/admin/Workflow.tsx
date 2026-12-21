@@ -1,5 +1,7 @@
 "use client";
 
+import { AlertMessage } from "@/components/admin/AlertMessage";
+
 import Link from "next/link";
 import {
   Check,
@@ -404,9 +406,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <pre className="scroll-quiet max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-raised p-3 font-sans text-[14px] leading-relaxed text-text">
-                  {latest.message_text}
-                </pre>
+                <AlertMessage alert={latest} className="max-h-44" onSaved={() => { load().then(onChanged).catch(() => undefined); }} />
                 <div className="flex flex-wrap items-center gap-2">
                   {latest.status === "draft" && (
                     <>

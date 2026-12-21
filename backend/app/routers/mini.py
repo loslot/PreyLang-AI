@@ -33,7 +33,9 @@ from app.services import mini_chat_service
 from app.services.audit import log_event
 from app.services.mini_auth import mini_user, mini_user_optional
 from app.services.mini_chat_service import PROVINCES_KM
-from app.services.report_service import PhotoError, clean_photo, photo_path, save_photo
+from app.services import report_lifecycle
+from app.services.report_service import (PhotoError, check_and_save_video, clean_photo, photo_path, photo_taken_at,
+                                         save_photo, video_path, video_taken_at)
 
 router = APIRouter(prefix="/api/v1/mini", tags=["mini app"])
 admin_router = APIRouter(prefix="/api/v1/admin/mini", tags=["mini app admin"], dependencies=[Depends(require_admin)])
@@ -235,7 +237,11 @@ def _observation_out(o: MiniObservation) -> Dict[str, Any]:
     return {"id": o.id, "province": o.province, "district": o.district, "place": o.place, "kind": o.kind,
             "description": o.description, "observed_at": aware(o.observed_at), "created_at": aware(o.created_at),
             "latitude": o.latitude, "longitude": o.longitude, "has_photo": bool(o.photo_filename),
-            "status": o.status, "admin_note": o.admin_note, "reviewed_at": aware(o.reviewed_at)}
+            "status": o.status, "admin_note": o.admin_note, "reviewed_at": aware(o.reviewed_at),
+            "has_video": bool(o.video_filename), "source": o.source or "miniapp", "severity": o.severity,
+            "risk_pct": o.risk_pct, "ai_result": o.ai_result, "ai_checked_at": aware(o.ai_checked_at),
+            "incident_id": o.incident_id, "media_taken_at": aware(o.media_taken_at),
+            "media_date_source": o.media_date_source}
 
 
 def _text(value: str, field: str, lo: int, hi: int) -> str:
@@ -258,6 +264,7 @@ async def create_observation(
     latitude: Optional[float] = Form(default=None),
     longitude: Optional[float] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
+    video: Optional[UploadFile] = File(default=None),
     user: MiniUser = Depends(mini_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -286,9 +293,18 @@ async def create_observation(
     if photo is not None and photo.filename:
         limit = get_settings().max_photo_mb * 1024 * 1024
         try:
-            row.photo_filename = save_photo(clean_photo(await photo.read(limit + 1)))  # removes EXIF / GPS
+            raw_photo = await photo.read(limit + 1)
+            row.media_taken_at = photo_taken_at(raw_photo)  # camera date, read before EXIF is removed
+            row.media_date_source = "exif" if row.media_taken_at else None
+            row.photo_filename = save_photo(clean_photo(raw_photo))  # removes EXIF / GPS
         except PhotoError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if video is not None and video.filename:
+        raw_video = await video.read(get_settings().max_photo_mb * 1024 * 1024 + 1)
+        row.video_filename = check_and_save_video(raw_video, video.content_type or "")
+        row.media_taken_at = row.media_taken_at or video_taken_at(raw_video)
+        if row.media_taken_at and not row.media_date_source:
+            row.media_date_source = "video"
     db.add(row)
     db.commit()
     return _observation_out(row)
@@ -409,6 +425,42 @@ def admin_delete_observation(oid: int, admin: User = Depends(require_admin), db:
     log_event(db, admin, "mini_observation_delete", detail=f"#{oid}")
     db.commit()
     _delete_photo(name)
+
+
+@admin_router.post("/observations/{oid}/analyze")
+async def admin_analyze(oid: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Gemini looks at the photo/video and XGBoost gives the fire chance near the place."""
+    o = _obs(db, oid)
+    await report_lifecycle.analyze(db, o)
+    log_event(db, admin, "mini_observation_analyze", detail=f"#{oid} {o.ai_result.get('verdict')} {o.severity}")
+    db.commit()
+    return _observation_out(o)
+
+
+class DispatchIn(BaseModel):
+    team_id: Optional[int] = None  # empty = nearest active team
+
+
+@admin_router.post("/observations/{oid}/dispatch")
+async def admin_dispatch(oid: int, body: DispatchIn, admin: User = Depends(require_admin),
+                         db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Send a confirmed report to a ranger team as a private task."""
+    o = _obs(db, oid)
+    try:
+        sent = await report_lifecycle.dispatch(db, o, admin, body.team_id)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    log_event(db, admin, "mini_observation_dispatch", sent["incident_id"], f"#{oid} -> {sent['team']}")
+    db.commit()
+    return {**_observation_out(o), "team": sent["team"]}
+
+
+@admin_router.get("/observations/{oid}/video")
+def admin_video(oid: int, db: Session = Depends(get_db)) -> FileResponse:
+    o = _obs(db, oid)
+    if not o.video_filename:
+        raise HTTPException(status_code=404, detail="Video not found.")
+    return FileResponse(video_path(o.video_filename), media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
 
 
 @admin_router.get("/observations/{oid}/photo")

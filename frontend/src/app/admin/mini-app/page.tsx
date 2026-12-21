@@ -11,6 +11,7 @@ import type { BiLabel } from "@/lib/scoreLabels";
 import { cambodiaTime } from "@/lib/time";
 import { btn, BTN_DANGER, BTN_PRIMARY, INPUT, PageHeader } from "@/components/admin/PageHeader";
 import { PhotoViewer } from "@/components/admin/PhotoViewer";
+import { ReportAiCheck } from "@/components/admin/ReportAiCheck";
 import { Card, Chip, EmptyState, Kpi, Segmented, useToast, type ChipVariant } from "@/components/admin/ui";
 
 const T = {
@@ -168,7 +169,12 @@ function ObservationCard({ o, onDone, onError, onPhoto }: { o: Observation; onDo
         <span>{t(T.seen)}: {cambodiaTime(o.observed_at, lang)}</span>
         {o.latitude !== null && o.longitude !== null && <span className="num">GPS {o.latitude.toFixed(5)}, {o.longitude.toFixed(5)}</span>}
         {o.has_photo && <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 font-medium text-accent" onClick={() => onPhoto(miniAdmin.photoUrl(o.id))}><Camera aria-hidden className="h-4 w-4" /> {t(T.photo)}</button>}
+        {o.source === "bot" && <span className="rounded-full bg-raised px-2 py-0.5">Telegram bot</span>}
       </div>
+      {o.has_video && (
+        <video src={miniAdmin.videoUrl(o.id)} controls preload="metadata" className="max-h-64 w-full rounded-lg border border-edge bg-bg" />
+      )}
+      <ReportAiCheck o={o} onDone={onDone} onError={onError} />
       <div className="mt-auto grid gap-3 border-t border-edge pt-4 sm:grid-cols-2">
         <Field label={t(T.status)}><select className={INPUT} value={status} onChange={(e) => setStatus(e.target.value as ObservationStatus)}>{(Object.keys(STATUSES) as ObservationStatus[]).map((s) => <option key={s} value={s}>{t(STATUSES[s])}</option>)}</select></Field>
         <Field label={t(T.note)}><input className={INPUT} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></Field>
