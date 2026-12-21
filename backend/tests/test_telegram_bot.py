@@ -154,3 +154,44 @@ def test_public_excel_export(client):
     assert r.status_code == 200
     assert "spreadsheetml" in r.headers["content-type"]
     assert r.content[:2] == b"PK"  # valid .xlsx zip header
+
+
+def test_menu_buttons_run_commands(client):
+    import asyncio
+
+    from app.services.telegram_bot_service import _MENU, _known_places, _msg_start, handle_update
+
+    _RATE_BUCKETS.clear()
+    uid = 55443322
+
+    def tap(data):
+        update = {"callback_query": {"id": "cb1", "from": {"id": uid}, "data": data,
+                                     "message": {"chat": {"id": uid, "type": "private"}}}}
+        with SessionLocal() as db:
+            return asyncio.run(handle_update(db, update))
+
+    # Every button fits Telegram's 64-byte callback limit and is two per row.
+    rows = _msg_start("en")[1]["inline_keyboard"]
+    assert all(len(b["callback_data"].encode()) <= 64 for row in rows for b in row if "callback_data" in b)
+    assert all(len(row) == 2 for row in _MENU)
+
+    today = tap("cmd:today")
+    assert today["method"] == "sendMessage" and today["callback_query_id"] == "cb1"
+    assert today["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "menu"
+
+    picker = tap("cmd:province")
+    first = picker["reply_markup"]["inline_keyboard"][0][0]
+    assert first["callback_data"].startswith("prov:")
+    assert "text" in tap(first["callback_data"])
+
+    sub_btn = tap("cmd:subscribe")["reply_markup"]["inline_keyboard"][0][0]
+    tap(sub_btn["callback_data"])
+    with SessionLocal() as db:
+        sub = db.query(TelegramSubscriber).filter(TelegramSubscriber.telegram_user_id == str(uid)).first()
+        assert sub_btn["text"] in sub.subscriptions
+    assert _known_places()["provinces"][0] == sub_btn["text"]
+
+    # Unknown or tampered button data does nothing but close the button's spinner.
+    assert tap("prov:9999") == {"callback_query_id": "cb1"}
+    assert tap("cmd:delete") == {"callback_query_id": "cb1"}
+    assert "Menu" in str(tap("menu")) or "ម៉ឺនុយ" in str(tap("menu")) or tap("menu")["reply_markup"]

@@ -290,6 +290,6 @@ def test_private_details_removed_before_ai():
 def test_start_button_only_with_https(monkeypatch):
     from app.services.telegram_bot_service import _msg_start
 
-    assert len(_msg_start("en")[1]["inline_keyboard"]) == 1
+    assert not any("web_app" in b for row in _msg_start("en")[1]["inline_keyboard"] for b in row)
     monkeypatch.setattr(get_settings(), "public_web_url", "https://example.org/")
     assert _msg_start("en")[1]["inline_keyboard"][0][0]["web_app"]["url"] == "https://example.org/mini"

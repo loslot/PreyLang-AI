@@ -13,6 +13,7 @@ import sys
 import httpx
 
 from app.config import get_settings
+from app.services.telegram_bot_service import BOT_COMMANDS
 
 
 def main() -> int:
@@ -40,6 +41,9 @@ def main() -> int:
         print(f"{method}: {'OK' if r.get('ok') else r.get('description')}")
         return bool(r.get("ok"))
 
+    for lang, code in (("en", None), ("km", "km")):
+        cmds = [{"command": c, "description": d} for c, d in BOT_COMMANDS[lang]]
+        call("setMyCommands", {"commands": cmds, **({"language_code": code} if code else {})})
     ok = call("setChatMenuButton", {"menu_button": {"type": "web_app", "text": "Open App", "web_app": {"url": s.mini_app_url}}})
     if args.webhook:
         ok = call("setWebhook", {"url": f"{args.webhook.rstrip('/')}/api/v1/telegram/webhook",
