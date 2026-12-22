@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { ArrowLeft, House } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mini, setDevLogin, type Lesson, type MiniConfig, type MiniMe } from "@/lib/mini/api";
@@ -174,14 +175,19 @@ export function MiniApp() {
         <Hills />
         <div className="relative mx-auto flex h-full w-full max-w-[520px] flex-col">
           {!screen ? (
-            <Loading />
+            <>
+              <div className="mini-safe-top shrink-0 px-4">
+                <div className="flex min-h-11 items-center"><SiteHome label={t(S.siteHome)} /></div>
+              </div>
+              <Loading />
+            </>
           ) : (
             <>
               <header className="mini-safe-top shrink-0 px-4 pb-2">
                 <div className="flex min-h-11 items-center gap-2">
                   {depth > 1 ? (
                     <IconButton label={t(S.back)} onClick={ctx.back}><ArrowLeft className="h-5 w-5" /></IconButton>
-                  ) : <span className="w-11" />}
+                  ) : <SiteHome label={t(S.siteHome)} />}
                   <p lang="en" className="flex-1 text-center text-[16px] font-bold tracking-tight">PreyLang <span className="text-(--color-link)">AI</span></p>
                   {depth > 2 ? (
                     <IconButton label={t(S.home)} onClick={ctx.home}><House className="h-5 w-5" /></IconButton>
@@ -237,6 +243,15 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
     <button type="button" aria-label={label} title={label} onClick={() => { tap(); onClick(); }} className="grid h-11 w-11 place-items-center rounded-2xl border border-edge bg-panel">
       {children}
     </button>
+  );
+}
+
+/** Top-left button on the first screens: leaves the mini app for the website's landing page. */
+function SiteHome({ label }: { label: string }) {
+  return (
+    <Link href="/" aria-label={label} title={label} onClick={() => tap()} className="grid h-11 w-11 place-items-center rounded-2xl border border-edge bg-panel">
+      <House aria-hidden className="h-5 w-5" />
+    </Link>
   );
 }
 

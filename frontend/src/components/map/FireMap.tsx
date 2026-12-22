@@ -708,13 +708,14 @@ export default function FireMap({
     popup.current?.remove();
     const d = selectedId != null ? byId.get(selectedId) : undefined;
     if (!d) return;
-    // Popup sits above the point, so centre the point lower on screen to leave room for the card.
-    const room = Math.min(170, map.getContainer().clientHeight / 4);
-    map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, room], duration: reduceMotion ? 0 : 1200, essential: true, padding });
-    popup.current = new maplibregl.Popup({ closeButton: true, anchor: "bottom", maxWidth: "min(340px, calc(100vw - 24px))", offset: 14, className: "fire-popup" })
+    popup.current = new maplibregl.Popup({ closeButton: true, anchor: "bottom", maxWidth: "min(290px, calc(100vw - 72px))", offset: 14, className: "fire-popup" })
       .setLngLat([d.lon, d.lat])
       .setHTML(popupHTML(d, lang, t))
       .addTo(map);
+    // The card sits above the point: move the point down by half the card so the card is centred on the map.
+    const cardH = popup.current.getElement()?.offsetHeight ?? 340;
+    const room = Math.min((cardH + 14) / 2, map.getContainer().clientHeight / 2 - 20);
+    map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, room], duration: reduceMotion ? 0 : 1200, essential: true, padding: NO_PADDING });
     popup.current.getElement()?.querySelector("[data-fp=zoom]")?.addEventListener("click", () => {
       map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom() + 2, 15), duration: reduceMotion ? 0 : 900, essential: true, padding });
     });
@@ -852,7 +853,7 @@ export default function FireMap({
     );
   }
 
-  const btn = "grid h-11 w-11 place-items-center text-text transition-colors hover:bg-raised focus-visible:outline-2";
+  const btn = "grid h-9 w-9 sm:h-11 sm:w-11 place-items-center text-text transition-colors hover:bg-raised focus-visible:outline-2";
 
   const locate = () => {
     setGeoMsg(null);
@@ -881,7 +882,7 @@ export default function FireMap({
   };
 
   return (
-    <div className={`isolate overflow-hidden ${className || "relative h-full w-full"}`}>
+    <div data-directions={dirTarget ? "open" : undefined} className={`isolate overflow-hidden ${className || "relative h-full w-full"}`}>
       <div ref={box} className="h-full w-full" data-base={tilesFailed ? "outline" : mode} />
       {geoMsg && (
         <p role="status" className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-xl border border-edge bg-panel/95 px-3 py-2 text-[14px] text-text shadow-(--shadow-card)">
@@ -894,7 +895,7 @@ export default function FireMap({
         </p>
       )}
       {dirTarget && (
-        <div className="absolute inset-x-3 bottom-3 z-30 flex max-h-[55%] flex-col sm:inset-x-auto sm:bottom-auto sm:left-3 sm:top-3 sm:max-h-[calc(100%-180px)] sm:w-90">
+        <div className="absolute left-1/2 top-1/2 z-30 flex max-h-[50%] w-[min(270px,calc(100%-96px))] -translate-x-1/2 -translate-y-1/2 flex-col sm:max-h-[60%] sm:w-75">
           <DirectionsPanel
             target={dirTarget}
             start={dirStart}
@@ -973,10 +974,15 @@ export default function FireMap({
   );
 }
 
-/** Map padding that keeps the route clear of the directions panel (left on wide screens, bottom on phones). */
+/**
+ * Map padding for the route. The directions card sits in the middle of the map, so the route
+ * cannot be kept clear of it; this only keeps it off the map's edges and controls.
+ */
+const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
+
 function dirPadding(el: HTMLElement): maplibregl.PaddingOptions {
   const wide = el.clientWidth >= 640;
-  return wide ? { top: 48, bottom: 140, left: 360 + 48, right: 80 } : { top: 72, bottom: el.clientHeight * 0.55 + 24, left: 32, right: 32 };
+  return wide ? { top: 48, bottom: 140, left: 48, right: 80 } : { top: 72, bottom: 160, left: 32, right: 32 };
 }
 
 function MapModeIcon({ mode }: { mode: BaseMode }) {

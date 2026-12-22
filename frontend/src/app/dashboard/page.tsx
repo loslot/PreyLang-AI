@@ -46,6 +46,7 @@ import { Welcome } from "@/components/user/Welcome";
 import { ForecastHistory } from "@/components/user/ForecastHistory";
 import { loadPlaces, type Place } from "@/components/map/MapSearch";
 import { TimeSlider, type WindowHours } from "@/components/map/TimeSlider";
+import { RiskKey } from "@/components/map/RiskKey";
 import { DEFAULT_LAYERS, type Focus, type LayerKey } from "@/components/map/mapTypes";
 
 // Same map as the public /map page: satellite basemap, fire clusters and rings, layer toggles.
@@ -250,13 +251,14 @@ export default function UserDashboard() {
         here={here}
         padding={{ top: 60, bottom: 120, left: 30, right: 70 }}
       />
-      <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-edge bg-panel/90 px-3 py-1.5 text-[14px] text-text shadow-card backdrop-blur">
+      <div className="hide-with-directions pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-edge bg-panel/90 px-3 py-1.5 text-[14px] text-text shadow-card backdrop-blur">
         <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
         {t(D.liveMap)}
         <span className="num text-muted">· {shown.length.toLocaleString("en-US")}</span>
       </div>
+      <RiskKey className="hide-with-directions absolute left-3 top-14 z-20" />
       {end > 0 && (
-        <div className="absolute bottom-4 left-3 z-20 w-[min(480px,calc(100%-80px))]">
+        <div className="hide-with-directions absolute bottom-4 left-3 z-20 w-[min(400px,calc(100%-80px))]">
           <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
             end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
         </div>

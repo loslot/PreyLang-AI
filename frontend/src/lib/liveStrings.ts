@@ -22,6 +22,7 @@ export const L = {
     km: "ការរកឃើញនីមួយៗ គឺជាសញ្ញាកម្តៅ 375 ម៉ែត្រ ពីផ្កាយរណប NOAA-20 ឬ NOAA-21 ដែលឆ្លងកាត់ប្រហែលពីរដងក្នុងមួយថ្ងៃ។ ពពក ផ្សែង និងដើមឈើ អាចលាក់ភ្លើង។ មិនមែនសម្រាប់ការសម្រេចចិត្តជម្លៀសទេ — សូមទាក់ទងអាជ្ញាធរមូលដ្ឋាន។",
     en: "Each detection is a 375 m heat signal from NOAA-20 or NOAA-21, which pass about twice a day. Clouds, smoke and canopy can hide fires. Not for evacuation decisions — contact local authorities.",
   },
+  close: { km: "បិទ", en: "Close" },
   searchPlaceholder: { km: "ស្វែងរកខេត្ត ស្រុក ឃុំ ឬតំបន់ការពារ", en: "Search province, district, commune or protected area" },
   searchNone: { km: "រកមិនឃើញ", en: "No match" },
   kind: {
