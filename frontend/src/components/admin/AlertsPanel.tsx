@@ -4,18 +4,13 @@ import { plainTelegram } from "@/lib/telegramText";
 import { AlertMessage } from "@/components/admin/AlertMessage";
 
 import {
-  Activity,
   ArrowRight,
   Ban,
-  Bot,
   Check,
-  CircleAlert,
   CircleCheck,
   Clock3,
-  ExternalLink,
   Flame,
   Inbox,
-  KeyRound,
   Loader2,
   MapPin,
   Megaphone,
@@ -24,10 +19,7 @@ import {
   Newspaper,
   Send,
   TriangleAlert,
-  Users,
-  Webhook,
   Zap,
-  type LucideIcon,
 } from "lucide-react";
 import { num } from "@/lib/format";
 import { useCallback, useEffect, useState } from "react";
@@ -54,7 +46,7 @@ import { formatDay, usePrefs } from "@/lib/prefs";
 import { cambodiaTime } from "@/lib/time";
 import { PriorityBadge, ScoreBadge } from "@/components/admin/IncidentBadges";
 import { BTN_PRIMARY, btn } from "@/components/admin/PageHeader";
-import { Banner, Card, CardHeader, Chip, EmptyState, Segmented, StatCard, TABLE, TD, TH, THEAD, TR, type ChipVariant } from "@/components/admin/ui";
+import { Banner, Card, CardHeader, Chip, EmptyState, Segmented, TABLE, TD, TH, THEAD, TR, type ChipVariant } from "@/components/admin/ui";
 import SubscriberTracker from "@/components/admin/SubscriberTracker";
 
 const T = {
@@ -68,7 +60,6 @@ const T = {
     en: "Not configured — set TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, and TELEGRAM_WEBHOOK_SECRET in backend/.env",
   },
   draftDaily: { km: "បង្កើតព្រាងព័ត៌មានប្រចាំថ្ងៃ", en: "Draft daily news bulletin" },
-  track: { km: "តាមដានអ្នកជាវ និងក្រុមអ្នកល្បាត", en: "Track subscribers & ranger groups" },
   draftUrgent: { km: "ព្រាងប្រកាសបន្ទាន់", en: "Draft urgent bulletin" },
   topFires: { km: "ភ្លើងអាទិភាពខ្ពស់", en: "Top priority fires" },
   noFires: { km: "គ្មានភ្លើងសម្រាប់ថ្ងៃនេះទេ", en: "No fires for this day" },
@@ -90,46 +81,21 @@ const T = {
   sentAt: { km: "បានផ្ញើ", en: "Sent" },
   error: { km: "កំហុស", en: "Error" },
   botSection: { km: "Bot សន្ទនា PreyLang-AI (ឯកជន)", en: "PreyLang-AI news bot" },
-  subscribers: { km: "អ្នកជាវសរុប", en: "Subscribers" },
   recentQ: { km: "សំណួរថ្មីៗ (គ្មានទិន្នន័យផ្ទាល់ខ្លួន)", en: "Recent questions (no personal data)" },
   failedQ: { km: "ចម្លើយបរាជ័យ / ប្រើគំរូជំនួស", en: "Failed / fallback replies" },
   noQuestions: { km: "មិនទាន់មានសំណួរទេ", en: "No questions logged yet" },
   noFailed: { km: "គ្មានកំហុសទេ", en: "No failed replies" },
-  botConfig: { km: "ស្ថានភាពការកំណត់", en: "Configuration status" },
-  configured: { km: "បានកំណត់", en: "Configured" },
-  missing: { km: "មិនទាន់កំណត់", en: "Not configured" },
   stepDraft: { km: "បង្កើតសេចក្តីព្រាង", en: "Draft" },
   stepApprove: { km: "ពិនិត្យ និងអនុម័ត", en: "Preview & approve" },
   stepSend: { km: "ផ្ញើទៅ Telegram", en: "Send to Telegram" },
   howTitle: { km: "របៀបដំណើរការ", en: "How it works" },
-  setup: { km: "ការកំណត់ Telegram", en: "Telegram setup" },
   all: { km: "ទាំងអស់", en: "All" },
   priority: { km: "អាទិភាព", en: "Priority" },
   place: { km: "ទីតាំង", en: "Place" },
   chance: { km: "ឱកាសភ្លើងថ្ងៃស្អែក", en: "Chance of fire" },
   time: { km: "ម៉ោង", en: "Time" },
   actions: { km: "សកម្មភាព", en: "Actions" },
-  defaultChannel: { km: "ប្រើឆានែលលំនាំដើម", en: "Using default channel" },
-  numericId: { km: "ត្រូវការ chat ID ជាលេខ មិនមែនតំណ invite", en: "Numeric chat ID required, not an invite link" },
 };
-
-function ConfigCard({ Icon, name, ok, okText, badText, note }: { Icon: LucideIcon; name: string; ok: boolean | null; okText: string; badText: string; note?: string }) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-edge p-3">
-      <span aria-hidden className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-raised text-muted">
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="truncate font-mono text-[14px] text-text" title={name}>{name}</p>
-        <p className={`mt-0.5 inline-flex items-center gap-1.5 text-[14px] ${ok ? "text-accent" : ok === null ? "text-muted" : "text-warn"}`}>
-          {ok === null ? "…" : ok ? <CircleCheck aria-hidden className="h-3.5 w-3.5" /> : <CircleAlert aria-hidden className="h-3.5 w-3.5" />}
-          {ok === null ? "" : ok ? okText : badText}
-        </p>
-        {note && <p className="mt-0.5 text-[14px] text-muted">{note}</p>}
-      </div>
-    </div>
-  );
-}
 
 const STATUS_LABEL: Record<AlertStatus, { km: string; en: string; variant: ChipVariant }> = {
   draft: { km: "សេចក្តីព្រាង", en: "Draft", variant: "new" },
@@ -157,7 +123,6 @@ export default function AlertsPanel() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tracking, setTracking] = useState(false);
   const [early, setEarly] = useState<EarlyWarningStatus | null>(null);
   const [earlyNote, setEarlyNote] = useState<string | null>(null);
 
@@ -225,18 +190,12 @@ export default function AlertsPanel() {
           <p className="sr-only">{t(T.howItWorks)}</p>
         </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <button type="button" aria-expanded={tracking} onClick={() => setTracking((v) => !v)} className={btn(tracking ? "outline" : "default")}>
-            <Activity aria-hidden className="h-[18px] w-[18px]" />
-            {t(T.track)}
-          </button>
           <button type="button" disabled={!!busy} onClick={() => act("daily", () => draftDailyBulletin())} className={BTN_PRIMARY}>
             {spin("daily") || <Newspaper aria-hidden className="h-[18px] w-[18px]" />}
             {t(T.draftDaily)}
           </button>
         </div>
       </Card>
-
-      {tracking && <SubscriberTracker onClose={() => setTracking(false)} />}
 
       {/* Automatic early warning */}
       <Card className="p-5">
@@ -290,41 +249,8 @@ export default function AlertsPanel() {
         )}
       </Card>
 
-      {/* Stats + config */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)]">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <StatCard label={t(T.subscribers)} value={botStatus ? botStatus.subscriber_count.toLocaleString("en-US") : "—"} icon={Users} tone="green" />
-          <StatCard
-            label="Bot"
-            icon={Bot}
-            tone="teal"
-            value={
-              botStatus?.bot_url ? (
-                <a href={botStatus.bot_url} target="_blank" rel="noreferrer" lang="en" className="inline-flex items-center gap-1 font-sans text-sm font-semibold text-text underline-offset-2 hover:underline">
-                  @{botStatus.bot_username} <ExternalLink aria-hidden className="h-3.5 w-3.5 text-muted" />
-                </a>
-              ) : (
-                <span className="font-sans text-sm font-semibold">{t(T.missing)}</span>
-              )
-            }
-          />
-        </div>
-
-        <Card className="p-5">
-          <div className="mb-3 flex items-center gap-2.5">
-            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-[9px] bg-raised text-accent">
-              <KeyRound className="h-[18px] w-[18px]" />
-            </span>
-            <h2 className="text-base font-semibold text-text">{t(T.setup)}</h2>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <ConfigCard Icon={KeyRound} name="TELEGRAM_BOT_TOKEN" ok={botStatus && botStatus.bot_token_configured} okText={t(T.configured)} badText={t(T.missing)} />
-            <ConfigCard Icon={Megaphone} name="TELEGRAM_CHANNEL_ID" ok={botStatus && botStatus.channel_id_configured} okText={t(T.configured)} badText={t(T.missing)} />
-            <ConfigCard Icon={Users} name="TELEGRAM_ALERT_CHAT_ID" ok={botStatus && botStatus.alert_group_override_configured} okText={t(T.configured)} badText={t(T.defaultChannel)} note={t(T.numericId)} />
-            <ConfigCard Icon={Webhook} name="TELEGRAM_WEBHOOK_SECRET" ok={botStatus && botStatus.webhook_secret_configured} okText={t(T.configured)} badText={t(T.missing)} />
-          </div>
-        </Card>
-      </div>
+      {/* Subscribers & ranger groups */}
+      <SubscriberTracker />
 
       {telegramReady === false && <Banner>{t(T.notConfigured)}</Banner>}
       {error && (

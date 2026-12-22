@@ -9,6 +9,7 @@ import { U } from "@/lib/userStrings";
 import { A } from "@/lib/adminStrings";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { Avatar } from "@/components/ui/Avatar";
+import { FieldBackground } from "@/components/ui/FieldBackground";
 
 const NAV = [
   { href: "/dashboard", label: U.myAreas, Icon: Home },
@@ -21,7 +22,9 @@ export function UserShell({ children }: { children: React.ReactNode }) {
   const { me, logout } = useAuth();
   const pathname = usePathname();
   return (
-    <div className="flex min-h-dvh flex-col bg-bg pb-16 md:pb-0">
+    <div className="flex min-h-dvh flex-col pb-16 md:pb-0">
+      {/* Not on the dashboard itself: its cards leave no open space for it. */}
+      {pathname === "/dashboard/profile" && <FieldBackground fixed />}
       <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-edge bg-bg px-4 md:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label="PreyLang-AI">
           <Logo className="h-7 w-7" />
@@ -33,7 +36,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
-              className={`surface min-h-10 rounded-md px-3.5 py-2 text-sm ${pathname === href ? "font-medium text-text" : "text-muted hover:text-text"}`}
+              className={`surface min-h-10 rounded-md px-3.5 py-2 text-sm ${pathname === href ? "bg-raised font-medium text-text" : "text-muted hover:text-text"}`}
             >
               {t(label)}
             </Link>

@@ -102,25 +102,25 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
     status === "locating" ? t(D.locating) : startSource === "gps" ? t(D.myLocation) : startSource === "map" ? t(D.pointOnMap) : "—";
   const fill = (s: string, d: number) => s.replace("{d}", distanceText(d, lang));
   const iconBtn =
-    "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-edge px-2.5 text-[13px] font-medium text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent";
+    "inline-flex min-h-7 items-center gap-1 rounded-md border border-edge px-2 text-[11px] font-medium text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent";
 
   return (
     <section
       aria-label={t(M.directions)}
       lang={lang}
-      className="flex max-h-full flex-col overflow-hidden rounded-xl border border-edge bg-panel/97 text-text shadow-(--shadow-card) backdrop-blur"
+      className="flex max-h-full flex-col overflow-hidden rounded-[10px] border border-edge bg-panel/97 text-text shadow-(--shadow-card) backdrop-blur"
     >
-      <header className="flex items-center gap-2 border-b border-edge px-3 py-2">
-        <RouteIcon aria-hidden className="h-4 w-4 text-accent" />
-        <h2 className="flex-1 text-[15px] font-semibold">{t(M.directions)}</h2>
-        <button type="button" onClick={onClose} aria-label={t(D.close)} title={t(D.close)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-raised hover:text-text">
+      <header className="flex items-center gap-2 border-b border-edge px-2 py-1">
+        <RouteIcon aria-hidden className="h-3.5 w-3.5 text-accent" />
+        <h2 className="flex-1 text-[13px] font-semibold">{t(M.directions)}</h2>
+        <button type="button" onClick={onClose} aria-label={t(D.close)} title={t(D.close)} className="grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-raised hover:text-text">
           <X aria-hidden className="h-4 w-4" />
         </button>
       </header>
 
-      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {/* From / to */}
-        <div className="grid grid-cols-[18px_1fr] items-center gap-x-2 gap-y-1.5 text-[14px]">
+        <div className="grid grid-cols-[18px_1fr] items-center gap-x-2 gap-y-1 text-[12px]">
           <span aria-hidden className="mx-auto h-3 w-3 rounded-full border-[3px] border-accent bg-panel" />
           <p className="min-w-0 truncate">
             <span className="text-muted">{t(D.from)}: </span>
@@ -134,24 +134,24 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
             {target.name}
           </p>
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           <button type="button" className={`${iconBtn} ${startSource === "gps" ? "text-accent" : ""}`} onClick={locate}>
-            <LocateFixed aria-hidden className="h-4 w-4" />
+            <LocateFixed aria-hidden className="h-3.5 w-3.5" />
             {t(D.useMyLocation)}
           </button>
           <button type="button" aria-pressed={picking} className={`${iconBtn} ${picking ? "border-accent text-accent" : ""}`} onClick={() => onPicking(!picking)}>
-            <MapPin aria-hidden className="h-4 w-4" />
+            <MapPin aria-hidden className="h-3.5 w-3.5" />
             {t(D.chooseOnMap)}
           </button>
         </div>
         {(picking || status === "geoDenied") && (
-          <p role="status" className="mt-2 rounded-lg bg-raised px-2.5 py-2 text-[13px] text-text">
+          <p role="status" className="mt-2 rounded-lg bg-raised px-2 py-1.5 text-[11px] text-text">
             {status === "geoDenied" ? t(D.geoDenied) : t(D.pickHint)}
           </p>
         )}
 
         {/* Travel mode */}
-        <div role="radiogroup" aria-label={t(M.directions)} className="mt-3 grid grid-cols-3 gap-1 rounded-lg border border-edge p-1">
+        <div role="radiogroup" aria-label={t(M.directions)} className="mt-2 grid grid-cols-3 gap-0.5 rounded-lg border border-edge p-0.5">
           {TRAVEL_MODES.map((m) => {
             const Icon = MODE_ICON[m];
             return (
@@ -161,9 +161,9 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
                 role="radio"
                 aria-checked={mode === m}
                 onClick={() => setMode(m)}
-                className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-1 text-[13px] font-medium ${mode === m ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"}`}
+                className={`flex min-h-7 items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium ${mode === m ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-text"}`}
               >
-                <Icon aria-hidden className="h-4 w-4 shrink-0" />
+                <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{t(D.modes[m])}</span>
               </button>
             );
@@ -171,15 +171,15 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
         </div>
 
         {/* Result */}
-        <div className="mt-3" aria-live="polite">
+        <div className="mt-2" aria-live="polite">
           {status === "loading" && (
-            <p className="flex items-center gap-2 text-[14px] text-muted">
+            <p className="flex items-center gap-2 text-[12px] text-muted">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               {t(D.loading)}
             </p>
           )}
           {(status === "noRoute" || status === "failed") && (
-            <div className="rounded-lg border border-edge px-2.5 py-2 text-[13px]">
+            <div className="rounded-lg border border-edge px-2 py-1.5 text-[11px]">
               <p className="flex items-start gap-2">
                 <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
                 {status === "noRoute" ? t(D.noRoute) : t(D.failed)}
@@ -194,47 +194,47 @@ export function DirectionsPanel({ target, start, startSource, picking, onStart, 
           {status === "ready" && route && (
             <>
               <p className="flex items-baseline gap-2">
-                <span className="num text-[22px] font-semibold text-accent">{durationText(route.duration, lang)}</span>
-                <span className="num text-[14px] text-muted">{distanceText(route.distance, lang)}</span>
+                <span className="num text-[16px] font-semibold text-accent">{durationText(route.duration, lang)}</span>
+                <span className="num text-[12px] text-muted">{distanceText(route.distance, lang)}</span>
               </p>
               {route.startOffRoad > 150 && (
-                <p className="mt-1.5 flex items-start gap-2 text-[13px] text-muted">
+                <p className="mt-1 flex items-start gap-2 text-[11px] text-muted">
                   <span aria-hidden className="mt-2 w-4 shrink-0 border-t-2 border-dashed border-current" />
                   {fill(t(D.offRoadStart), route.startOffRoad)}
                 </p>
               )}
               {route.offRoad > 50 && (
-                <p className="mt-1.5 flex items-start gap-2 text-[13px] text-text">
+                <p className="mt-1 flex items-start gap-2 text-[11px] text-text">
                   <span aria-hidden className="mt-2 w-4 shrink-0 border-t-2 border-dashed border-[#F97316]" />
                   {fill(t(D.offRoadEnd), route.offRoad)}
                 </p>
               )}
-              <h3 className="mt-3 text-[13px] font-semibold text-muted">{t(D.steps)}</h3>
+              <h3 className="mt-2 text-[11px] font-semibold text-muted">{t(D.steps)}</h3>
               <ol className="mt-1 divide-y divide-edge">
                 {route.steps.map((s, i) => (
                   <li key={i}>
-                    <button type="button" onClick={() => onStep(s.location)} className="flex w-full items-start gap-2 py-2 text-left text-[14px] hover:bg-raised">
-                      <span className="num w-5 shrink-0 text-right text-[12px] text-muted">{i + 1}</span>
+                    <button type="button" onClick={() => onStep(s.location)} className="flex w-full items-start gap-2 py-1.5 text-left text-[12px] hover:bg-raised">
+                      <span className="num w-4 shrink-0 text-right text-[10px] text-muted">{i + 1}</span>
                       <span className="min-w-0 flex-1">{stepText(s, lang, i === route.steps.length - 1, t(D.fire))}</span>
-                      {s.distance > 0 && <span className="num shrink-0 text-[12px] text-muted">{distanceText(s.distance, lang)}</span>}
+                      {s.distance > 0 && <span className="num shrink-0 text-[10px] text-muted">{distanceText(s.distance, lang)}</span>}
                     </button>
                   </li>
                 ))}
               </ol>
-              <p className="mt-2 text-[12px] text-muted">{t(D.note)}</p>
+              <p className="mt-2 text-[10px] text-muted">{t(D.note)}</p>
             </>
           )}
         </div>
       </div>
 
-      <footer className="border-t border-edge px-3 py-2">
+      <footer className="border-t border-edge px-2 py-0.5">
         <a
           href={googleDirectionsUrl(target.to, mode, startSource === "map" ? start : null)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-accent hover:underline"
+          className="inline-flex min-h-7 items-center gap-1 text-[11px] font-medium text-accent hover:underline"
         >
-          <ExternalLink aria-hidden className="h-4 w-4" />
+          <ExternalLink aria-hidden className="h-3.5 w-3.5" />
           {t(D.google)}
         </a>
       </footer>

@@ -23,6 +23,7 @@ export const S = {
   askBar: { km: "សួរខ្ញុំអ្វីក៏បាន…", en: "Ask me anything…" },
   back: { km: "ថយក្រោយ", en: "Back" },
   home: { km: "ទំព័រដើម", en: "Home" },
+  siteHome: { km: "ទៅគេហទំព័រ PreyLang AI", en: "Go to the PreyLang AI website" },
   next: { km: "បន្ត", en: "Continue" },
   close: { km: "បិទ", en: "Close" },
   retry: { km: "ព្យាយាមម្តងទៀត", en: "Try again" },

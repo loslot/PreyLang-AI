@@ -61,31 +61,31 @@ export function TimeSlider({ windowHours, setWindowHours, cursor, setCursor, end
   const labels: Record<WindowHours, { km: string; en: string }> = { 24: L.h24, 72: L.d3, 168: L.d7 };
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-[12px] border border-edge bg-panel/95 p-2 shadow-[var(--shadow-card)] backdrop-blur sm:p-3">
+    <div className="flex w-full flex-col gap-1 rounded-[12px] border border-edge bg-panel/95 p-1.5 shadow-[var(--shadow-card)] backdrop-blur">
       <div className="flex items-center gap-2">
         <div role="radiogroup" aria-label={t(L.window)} className="flex rounded-[8px] border border-edge p-0.5">
           {WINDOWS.map((w) => (
             <button key={w} type="button" role="radio" aria-checked={windowHours === w}
               onClick={() => { setPlaying(false); setWindowHours(w); setCursor(Date.now()); }}
-              className={`min-h-9 rounded-[6px] px-2.5 text-[14px] transition-colors ${windowHours === w ? "bg-raised text-text" : "text-muted hover:text-text"}`}>
+              className={`min-h-6 whitespace-nowrap rounded-[6px] px-1.5 text-[11px] transition-colors ${windowHours === w ? "bg-raised text-text" : "text-muted hover:text-text"}`}>
               {t(labels[w])}
             </button>
           ))}
         </div>
-        <p className="ml-auto text-right text-[13px] text-muted" aria-live="polite">
+        <p className="ml-auto whitespace-nowrap text-right text-[12px] text-muted" aria-live="polite">
           <span className="num text-text">{shown.toLocaleString("en-US")}</span> {t(L.shown)}
         </p>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? t(L.pause) : t(L.play)}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-edge text-accent transition-colors hover:bg-raised">
-          {playing ? <Pause aria-hidden className="h-4 w-4" /> : <Play aria-hidden className="h-4 w-4 translate-x-[1px]" />}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-edge text-accent transition-colors hover:bg-raised">
+          {playing ? <Pause aria-hidden className="h-3.5 w-3.5" /> : <Play aria-hidden className="h-3.5 w-3.5 translate-x-[1px]" />}
         </button>
         <input type="range" min={start} max={end} step={60_000} value={Math.min(Math.max(cursor, start), end)}
           onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }}
           aria-label={t(L.window)} aria-valuetext={cambodiaTime(cursor, lang)}
-          className="time-range h-10 min-w-0 flex-1" />
-        <span className="num w-[92px] shrink-0 text-right text-[13px] text-text sm:w-[118px]">
+          className="time-range h-7 min-w-0 flex-1" />
+        <span className="num shrink-0 whitespace-nowrap text-right text-[11px] text-text">
           {atNow ? t(L.now) : cambodiaTime(cursor, lang)}
         </span>
       </div>

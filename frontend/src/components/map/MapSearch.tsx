@@ -49,14 +49,29 @@ export function loadPlaces(): Promise<Place[]> {
 
 const ORDER = { province: 0, area: 1, district: 2, commune: 3 };
 
-export function MapSearch({ onPick, className = "" }: { onPick: (p: Place) => void; className?: string }) {
+/**
+ * Place search. With `collapsible` (phones) it starts as a round search button and opens into
+ * the input when pressed; it folds back after a pick, on the close button, or on blur when empty.
+ */
+export function MapSearch({ onPick, className = "", collapsible = false }: { onPick: (p: Place) => void; className?: string; collapsible?: boolean }) {
   const { t } = usePrefs();
   const [places, setPlaces] = useState<Place[]>([]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [expanded, setExpanded] = useState(!collapsible);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (collapsible && expanded) input.current?.focus();
+  }, [collapsible, expanded]);
+
+  const collapse = () => {
+    if (!collapsible) return;
+    setOpen(false);
+    setExpanded(false);
+  };
 
   useEffect(() => {
     loadPlaces().then(setPlaces).catch(() => undefined);
@@ -80,10 +95,20 @@ export function MapSearch({ onPick, className = "" }: { onPick: (p: Place) => vo
     setQ(p.name);
     setOpen(false);
     input.current?.blur();
+    collapse();
   };
 
+  if (!expanded) {
+    return (
+      <button type="button" onClick={() => setExpanded(true)} aria-label={t(L.searchPlaceholder)} title={t(L.searchPlaceholder)}
+        className={`pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-edge bg-panel/95 text-text shadow-(--shadow-card) backdrop-blur transition-colors hover:bg-raised ${className}`}>
+        <Search aria-hidden className="h-4 w-4" />
+      </button>
+    );
+  }
+
   return (
-    <div className={`relative ${className}`}>
+    <div className={`pointer-events-auto relative ${className}`}>
       <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
       <input
         ref={input}
@@ -97,17 +122,21 @@ export function MapSearch({ onPick, className = "" }: { onPick: (p: Place) => vo
         value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={(e) => {
+          const empty = !e.currentTarget.value.trim();
+          setTimeout(() => { setOpen(false); if (empty) collapse(); }, 150);
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           else if (e.key === "Enter" && results[active]) { e.preventDefault(); pick(results[active]); }
-          else if (e.key === "Escape") setOpen(false);
+          else if (e.key === "Escape") { setOpen(false); collapse(); }
         }}
-        className="min-h-11 w-full rounded-[12px] border border-edge bg-bg pl-9 pr-9 text-[15px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
+        className={`w-full rounded-[12px] border border-edge bg-bg pl-9 pr-9 text-text placeholder:text-faint focus:border-accent focus:outline-none ${collapsible ? "min-h-10 text-[14px] shadow-(--shadow-card)" : "min-h-11 text-[15px]"}`}
       />
-      {q && (
-        <button type="button" aria-label="Clear" onClick={() => { setQ(""); input.current?.focus(); }}
+      {(q || collapsible) && (
+        <button type="button" aria-label={t(L.close)} onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { if (q) { setQ(""); input.current?.focus(); } else collapse(); }}
           className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center text-faint hover:text-text">
           <X aria-hidden className="h-4 w-4" />
         </button>

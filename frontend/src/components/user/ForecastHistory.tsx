@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock3 } from "lucide-react";
+import { CalendarDays, Clock3 } from "lucide-react";
 import { formatDay, usePrefs } from "@/lib/prefs";
 
 type Run = { at: string; horizon: number; detections: number; range: string };
@@ -24,12 +24,14 @@ export function ForecastHistory({ detections }: { detections: number }) {
   const km = lang === "km";
   return (
     <section aria-labelledby="forecast-history-title">
-      <h2 id="forecast-history-title" className="text-lg font-semibold text-text">{km ? "ទស្សន៍ទាយ និងប្រវត្តិ" : "Forecast & history"}</h2>
-      <p className="mt-1 text-sm text-muted">{km ? "ជ្រើសរើសថ្ងៃខាងមុខ។ ម៉ូដែលបច្ចុប្បន្នព្យាករណ៍តែថ្ងៃបន្ទាប់ប៉ុណ្ណោះ។" : "Choose a future day. The current model supports the next day only."}</p>
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={km ? "ថ្ងៃព្យាករណ៍" : "Forecast day"}>
+      <h2 id="forecast-history-title" className="flex items-center gap-2 text-base font-semibold text-text">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent"><CalendarDays aria-hidden className="h-4 w-4" /></span>
+        {km ? "ទស្សន៍ទាយ និងប្រវត្តិ" : "Forecast & history"}</h2>
+      <p className="mt-3 text-sm text-muted">{km ? "ជ្រើសរើសថ្ងៃខាងមុខ។ ម៉ូដែលបច្ចុប្បន្នព្យាករណ៍តែថ្ងៃបន្ទាប់ប៉ុណ្ណោះ។" : "Choose a future day. The current model supports the next day only."}</p>
+      <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-label={km ? "ថ្ងៃព្យាករណ៍" : "Forecast day"}>
         {Array.from({ length: 7 }, (_, i) => i + 1).map((days) => (
           <button key={days} type="button" aria-pressed={horizon === days} onClick={() => record(days)}
-            className={`min-h-10 rounded-lg border px-3 text-sm ${horizon === days ? "border-accent bg-raised text-text" : "border-edge text-muted"}`}>
+            className={`min-h-11 whitespace-nowrap rounded-lg border px-1 text-sm ${horizon === days ? "border-accent bg-raised text-text" : "border-edge text-muted"}`}>
             +{days} {km ? "ថ្ងៃ" : days === 1 ? "day" : "days"}
           </button>
         ))}

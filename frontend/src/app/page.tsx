@@ -24,6 +24,7 @@ import { LandingContent } from "@/components/public/LandingContent";
 import { CambodiaNow } from "@/components/live/CambodiaNow";
 import { NearMeLive } from "@/components/live/NearMeLive";
 import { Legend } from "@/components/map/Legend";
+import { RiskKey } from "@/components/map/RiskKey";
 import { MapSearch, loadPlaces, type Place } from "@/components/map/MapSearch";
 import { TimeSlider, type WindowHours } from "@/components/map/TimeSlider";
 import { DEFAULT_LAYERS, type Focus, type LayerKey } from "@/components/map/mapTypes";
@@ -211,7 +212,7 @@ function MapScreen() {
   );
 
   return (
-    <div className="bg-bg">
+    <div>
     <PublicHeader />
     {/* Map fills the screen under the sticky 64px header. */}
     <div className="flex h-[calc(100dvh-4rem)] flex-col">
@@ -241,12 +242,13 @@ function MapScreen() {
             here={here}
             padding={wide === false ? { top: 72, bottom: 160, left: 16, right: 16 } : { top: 40, bottom: 140, left: 40, right: 80 }}
           />
+          <RiskKey className={`hide-with-directions float-in absolute z-20 ${wide ? "left-4 top-4" : "left-3 top-3"}`} />
           {wide === false && (
-            <div className="float-in absolute inset-x-3 top-3 z-20">
-              <MapSearch onPick={pickPlace} />
+            <div className="float-in pointer-events-none absolute inset-x-3 top-3 z-20">
+              <MapSearch onPick={pickPlace} collapsible className="ml-auto" />
             </div>
           )}
-          {end > 0 && <div className={`float-in absolute z-20 ${wide ? "bottom-10 left-4 w-[min(520px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-15"}`}>
+          {end > 0 && <div className={`hide-with-directions float-in absolute z-20 ${wide ? "bottom-10 left-4 w-[min(400px,calc(100%-96px))]" : "inset-x-3 bottom-25.5 mr-12"}`}>
             <TimeSlider windowHours={windowHours} setWindowHours={setWindowHours} cursor={cursor} setCursor={setCursor}
               end={end} playing={playing} setPlaying={setPlaying} shown={shown.length} />
           </div>}

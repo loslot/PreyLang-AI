@@ -1,5 +1,6 @@
 "use client";
 
+import { ForestBackground } from "@/components/ui/ForestBackground";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -17,7 +18,7 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { HowItWorks } from "@/components/public/HowItWorks";
 import { TechStack } from "@/components/public/TechStack";
 import { SiteFooter } from "@/components/public/SiteFooter";
-import { BlurFade } from "@/components/ui/motion/BlurFade";
+import { Reveal } from "@/components/ui/Reveal";
 
 const CARD = "rounded-card border border-edge bg-panel shadow-card";
 
@@ -65,11 +66,11 @@ const PURPOSE: { image: string; word: string; title: BiLabel; body: BiLabel }[] 
 
 function SectionHeading({ index, children }: { index: string; children: React.ReactNode }) {
   return (
-    <div className="mb-6 flex items-center gap-3">
+    <Reveal wipe="right" distance={16} className="mb-6 flex items-center gap-3">
       <span className="text-2xl font-semibold tabular-nums tracking-tight text-accent">{index}</span>
       <h2 className="text-2xl font-semibold tracking-tight text-text">{children}</h2>
       <span aria-hidden className="ml-2 h-px flex-1 bg-gradient-to-r from-edge to-transparent" />
-    </div>
+    </Reveal>
   );
 }
 
@@ -137,7 +138,7 @@ export default function AboutPage() {
 
       {/* Hero */}
       {/* drop-shadow is a filter on the wrapper, so it follows the wavy clipped edge. */}
-      <div className="relative w-full drop-shadow-[0_14px_18px_rgba(0,0,0,0.28)]">
+      <div className="relative z-10 w-full drop-shadow-[0_14px_18px_rgba(0,0,0,0.28)]">
         {/* Wavy bottom edge: the image itself is clipped, so nothing is painted below the curve. */}
         <svg aria-hidden width="0" height="0" className="absolute">
           <clipPath id="about-hero-wave" clipPathUnits="objectBoundingBox">
@@ -160,23 +161,23 @@ export default function AboutPage() {
           {/* Dark wash so the white text stays readable over the flames. */}
           <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-black/55 via-black/45 to-black/65" />
 
-          <div className="relative mx-auto max-w-4xl px-5 pb-32 pt-24 text-center md:px-8 md:pb-40 md:pt-32">
-            <BlurFade>
+          <Reveal trigger="mount" stagger={0.09} distance={24} className="relative mx-auto max-w-4xl px-5 pb-32 pt-24 text-center md:px-8 md:pb-40 md:pt-32">
+            <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-sm text-white/90 backdrop-blur">
                 <Sparkles className="h-4 w-4" aria-hidden />
                 {t(T.eyebrow)}
               </span>
-            </BlurFade>
-            <BlurFade delay={0.05}>
+            </div>
+            <div>
               <h1 className="mt-5 text-4xl font-bold tracking-tight text-white drop-shadow-lg md:text-7xl">{t(T.title)}</h1>
-            </BlurFade>
-            <BlurFade delay={0.1}>
+            </div>
+            <div>
               <p className="mt-3 text-xl font-medium text-white/90 drop-shadow md:text-2xl">{t(T.tagline)}</p>
-            </BlurFade>
-            <BlurFade delay={0.15}>
+            </div>
+            <div>
               <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-white/80">{t(T.intro)}</p>
-            </BlurFade>
-            <BlurFade delay={0.2}>
+            </div>
+            <div>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
                 <Link
                   href="/"
@@ -193,12 +194,15 @@ export default function AboutPage() {
                   <Send className="h-4 w-4" aria-hidden /> {t(T.telegram)}
                 </a>
               </div>
-            </BlurFade>
-          </div>
+            </div>
+          </Reveal>
 
         </header>
       </div>
 
+      {/* Starts under the hero's wavy edge and runs through the footer, so the forest shows in both gaps. */}
+      <div className="relative -mt-28 flex flex-1 flex-col overflow-x-clip pt-28 md:-mt-36 md:pt-36">
+      <ForestBackground clouds />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-20 px-5 py-14 md:px-8 md:py-20">
         {/* Mission & vision */}
         <section>
@@ -216,7 +220,7 @@ export default function AboutPage() {
               {PURPOSE.map(({ image, title, body }, i) => {
                 const flip = i % 2 === 1; // Vision: text left, photo right.
                 return (
-                  <BlurFade key={title.en} delay={i * 0.08}>
+                  <Reveal key={title.en} direction="horizontal" reverse={!flip} distance={70} threshold={0.15}>
                     <article className={`relative flex flex-col items-center md:flex-row ${flip ? "md:flex-row-reverse" : ""}`}>
                       <div
                         className={`relative z-10 h-40 w-40 shrink-0 overflow-hidden rounded-[1.75rem] shadow-2xl bg-panel ring-4 ring-bg md:h-52 md:w-52 ${
@@ -234,7 +238,7 @@ export default function AboutPage() {
                         <p className="mt-3 leading-relaxed text-muted">{t(body)}</p>
                       </div>
                     </article>
-                  </BlurFade>
+                  </Reveal>
                 );
               })}
             </div>
@@ -252,47 +256,46 @@ export default function AboutPage() {
           <SectionHeading index="03">{t(T.teamTitle)}</SectionHeading>
           <p className="-mt-3 mb-8 text-muted">{t(T.teamIntro)}</p>
           {/* Wide screens: 2 cards centred on the first row, 3 below (6-column grid, each card spans 2). */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-4 lg:-mx-12 lg:grid-cols-6">
+          <Reveal stagger={0.08} className="grid grid-cols-1 gap-6 sm:grid-cols-4 lg:-mx-12 lg:grid-cols-6">
             {TEAM.map((dev, i) => (
-              <BlurFade
+              <div
                 key={dev.name.en}
-                delay={i * 0.06}
                 className={`w-full max-w-[350px] justify-self-center sm:col-span-2 ${
                   i === 0 ? "lg:col-start-2" : ""
                 } ${i === TEAM.length - 1 && TEAM.length % 2 === 1 ? "sm:col-start-2 lg:col-start-auto" : ""}`}
               >
                 <DeveloperCard dev={dev} />
-              </BlurFade>
+              </div>
             ))}
-          </div>
+          </Reveal>
         </section>
         {/* Data sources & honest limits */}
         <section aria-labelledby="sources-title">
           <SectionHeading index="04"><span id="sources-title">{t(P.sourcesTitle)}</span></SectionHeading>
-          <BlurFade>
+          <Reveal>
             <p className="max-w-4xl border-l-2 border-accent pl-4 text-[16px] leading-relaxed text-muted">
               {t(P.limitsLead)}
             </p>
-          </BlurFade>
-          <ul className={`${CARD} mt-8 divide-y divide-edge overflow-hidden`}>
-            {SOURCES.map((s, i) => (
-              <BlurFade
+          </Reveal>
+          <Reveal className="mt-8">
+          <ul className={`${CARD} divide-y divide-edge overflow-hidden`}>
+            {SOURCES.map((s) => (
+              <li
                 key={s.name}
-                as="li"
-                delay={i * 0.05}
-                yOffset={6}
                 className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 transition-colors hover:bg-raised/60 md:px-7"
               >
                 <a href={s.href} target="_blank" rel="noreferrer" className="text-[16px] font-medium text-text hover:text-accent" lang="en">
                   {s.name}
                 </a>
                 <span className="shrink-0 text-[15px] text-muted">{t(s.what)}</span>
-              </BlurFade>
+              </li>
             ))}
           </ul>
+          </Reveal>
         </section>
       </main>
       <SiteFooter />
+      </div>
     </div>
   );
 }

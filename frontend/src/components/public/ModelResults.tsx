@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchModelMetrics, type ModelMetricsResponse } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { featureLabel } from "@/lib/scoreLabels";
-import { BlurFade } from "@/components/ui/motion/BlurFade";
+import { Reveal } from "@/components/ui/Reveal";
 
 const CARD = "rounded-card border border-edge bg-panel shadow-card";
 
@@ -35,11 +35,11 @@ export function ModelResults() {
   ];
   return (
     <section className="mt-20 md:mt-24" aria-labelledby="model-title">
-      <BlurFade>
+      <Reveal>
         <h2 id="model-title" className="text-[26px] font-semibold tracking-tight text-text md:text-[30px]">
           {t(T.title)}
         </h2>
-      </BlurFade>
+      </Reveal>
       <div className="mt-8">
         {error || (model && !m) ? (
           <p className={`${CARD} p-6 text-muted`}>{t(T.unavailable)}</p>
@@ -50,19 +50,19 @@ export function ModelResults() {
             ))}
           </div>
         ) : (
-          <BlurFade>
+          <Reveal>
             <div className="flex flex-wrap gap-2 text-sm">
               <span className="rounded-full border border-edge bg-panel px-3 py-1 font-medium text-text">{m.model}</span>
             </div>
             <p className="mt-2 text-sm text-muted">Season 2024 held-out benchmark · values rounded to three decimals</p>
             <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {phaseOne.map(([k, value], i) => (
-                <BlurFade key={k} delay={i * 0.05} className={`${CARD} p-5 transition-transform duration-300 ease-forest hover:-translate-y-1`}>
+              {phaseOne.map(([k, value]) => (
+                <div key={k} className={`${CARD} p-5 transition-transform duration-300 ease-forest hover:-translate-y-1`}>
                   <dt className="text-sm text-muted">{k}</dt>
                   <dd className="num mt-1 text-3xl font-semibold text-text">{value}</dd>
                   {/* Bars read "higher is better"; skip them for lower-is-better scores such as Brier. */}
                   {!/brier|loss/i.test(k) && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${Number(value) * 100}%` }} /></div>}
-                </BlurFade>
+                </div>
               ))}
             </dl>
             <p className="mt-3 text-sm text-muted">{t(T.note)}</p>
@@ -77,7 +77,7 @@ export function ModelResults() {
                 ))}
               </ul>
             </div>
-          </BlurFade>
+          </Reveal>
         )}
       </div>
     </section>

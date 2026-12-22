@@ -3,7 +3,12 @@ import localFont from "next/font/local";
 import { PrefsProvider } from "@/lib/prefs";
 import { SiteAssistant } from "@/components/mini/SiteAssistant";
 import { Splash } from "@/components/ui/Splash";
+import { config as faConfig } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import "./globals.css";
+
+// Font Awesome's CSS is imported above, so it must not inject it again at runtime (avoids a flash of huge icons).
+faConfig.autoAddCss = false;
 
 /*
  * Fonts are stored in the repo (app/fonts, variable woff2 files from Google Fonts, SIL OFL) instead of
