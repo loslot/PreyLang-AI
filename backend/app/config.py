@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    # Google Apps Script mail relay over HTTPS (port 443), for hosts that block SMTP (Render free plan).
+    # See backend/scripts/gmail_relay.gs. Both set = emails go through the relay instead of SMTP.
+    mail_relay_url: str = ""
+    mail_relay_secret: str = ""
 
     # Live NASA FIRMS import (public 7-day South-East Asia VIIRS files, no key needed)
     firms_url_template: str = (
