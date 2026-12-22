@@ -1,4 +1,4 @@
-"""Google / Facebook sign-in: provider HTTP calls are faked, no network."""
+"""Google sign-in: provider HTTP calls are faked, no network."""
 
 from urllib.parse import parse_qs, urlparse
 
@@ -48,8 +48,6 @@ def _configured(monkeypatch, client):  # `client` ensures the DB exists
     s = get_settings()
     monkeypatch.setattr(s, "google_client_id", "gid")
     monkeypatch.setattr(s, "google_client_secret", "gsecret")
-    monkeypatch.setattr(s, "facebook_client_id", "fid")
-    monkeypatch.setattr(s, "facebook_client_secret", "fsecret")
 
 
 def _sign_in(provider, profile, monkeypatch):
@@ -83,14 +81,19 @@ def test_google_creates_user_and_signs_in(monkeypatch):
         assert db.query(User).filter(User.email == "new.google@test.org").count() == 1
 
 
-def test_facebook_links_existing_password_account(monkeypatch):
-    uid = make_user("fb.existing@test.org", "password-12345")
-    profile = {"id": "fb-1", "email": "fb.existing@test.org", "name": "FB User"}
-    _, r = _sign_in("facebook", profile, monkeypatch)
+def test_google_links_existing_password_account(monkeypatch):
+    uid = make_user("g.existing@test.org", "password-12345")
+    profile = {"sub": "g-2", "email": "g.existing@test.org", "email_verified": True, "name": "G User"}
+    _, r = _sign_in("google", profile, monkeypatch)
     assert r.headers["location"].endswith("/dashboard")
     with SessionLocal() as db:
-        ident = db.query(OAuthIdentity).filter_by(provider="facebook", subject="fb-1").one()
+        ident = db.query(OAuthIdentity).filter_by(provider="google", subject="g-2").one()
         assert ident.user_id == uid
+
+
+def test_facebook_sign_in_is_not_offered():
+    r = new_client().get("/api/v1/auth/oauth/facebook/start", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/login?oauth=unavailable")
 
 
 def test_staff_email_is_never_linked(monkeypatch):

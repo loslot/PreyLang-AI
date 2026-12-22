@@ -49,9 +49,6 @@ class Settings(BaseSettings):
     reset_link_minutes: int = 30
     google_client_id: str = ""
     google_client_secret: str = ""
-    facebook_client_id: str = ""
-    facebook_client_secret: str = ""
-    facebook_graph_api_version: str = "v27.0"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
