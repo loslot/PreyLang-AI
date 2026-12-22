@@ -574,6 +574,13 @@ def test_auto_assign_nearest_team_and_sends_private_task(client, scored, monkeyp
     assert client.post("/api/v1/admin/teams", json=team_body("Bad", base_lat=123, base_lon=1)).status_code == 422
 
     assert client.get(f"/api/v1/admin/incidents/{inc_id}/nearest-team").json()["team_name"] == "Near"
+    _db_team(name="Nowhere")  # older team with no base location or area: listed, but not ranked
+    ranking = client.get(f"/api/v1/admin/incidents/{inc_id}/team-ranking").json()
+    assert [r["team_name"] for r in ranking["ranked"]] == ["Near", "Far"]
+    assert [r["rank"] for r in ranking["ranked"]] == [1, 2]
+    assert ranking["ranked"][0]["distance_km"] < ranking["ranked"][1]["distance_km"]
+    assert ranking["ranked"][0]["basis"] == "station" and ranking["ranked"][0]["has_telegram"]
+    assert [u["team_name"] for u in ranking["unranked"]] == ["Nowhere"]
     preview = client.get("/api/v1/admin/auto-assign").json()
     assert preview["pending"] and sent == []  # preview never sends
 
