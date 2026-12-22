@@ -19,6 +19,8 @@ import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
 import { useNow } from "@/lib/useOnline";
 import { BlurFade } from "@/components/ui/motion/BlurFade";
+import { Reveal } from "@/components/ui/Reveal";
+import { ForestBackground } from "@/components/ui/ForestBackground";
 import { Ticker } from "@/components/public/Ticker";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import {
@@ -114,7 +116,7 @@ export function LandingContent() {
   const topPA = summary?.top_protected_areas.slice(0, 5) ?? [];
 
   return (
-    <div className="bg-bg text-text">
+    <div className="text-text">
 
       {/* Latest public fire detections ticker */}
       <BlurFade yOffset={0}>
@@ -122,13 +124,14 @@ export function LandingContent() {
       </BlurFade>
 
       <div className="relative">
+        <ForestBackground clouds />
         <main className="relative mx-auto max-w-[1440px] px-5 pb-20 pt-2 md:px-10">
           {/* Key figures */}
           <section
             aria-label={t(P.firesToday)}
-            className="grid gap-6 md:grid-cols-3"
           >
-            <BlurFade delay={0.00} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+            <Reveal stagger={0.1} className="grid gap-6 md:grid-cols-3">
+            <div className="h-full"><div className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
               <StatCard
                 icon={Flame}
                 hot
@@ -147,8 +150,8 @@ export function LandingContent() {
                 }
                 chart={<Sparkline values={derived.bins} />}
               />
-            </BlurFade>
-            <BlurFade delay={0.08} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+            </div></div>
+            <div className="h-full"><div className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
               <StatCard
                 icon={MapPin}
                 value={summary?.in_protected_areas ?? null}
@@ -169,8 +172,8 @@ export function LandingContent() {
                   />
                 }
               />
-            </BlurFade>
-            <BlurFade delay={0.16} className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
+            </div></div>
+            <div className="h-full"><div className="h-full [&>*]:h-full transition-transform duration-300 ease-forest hover:-translate-y-1">
               <StatCard
                 icon={BarChart3}
                 value={ov?.detections_7d ?? null}
@@ -179,35 +182,36 @@ export function LandingContent() {
                 delta={<Delta diff={weekPct} pct label={t(LD.vsPrevWeek)} />}
                 chart={<Sparkline values={last14} />}
               />
-            </BlurFade>
+            </div></div>
+            </Reveal>
           </section>
 
           {/* Recent activity + strongest fires */}
-          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <BlurFade className="h-full min-w-0 [&>*]:h-full">
+          <Reveal stagger={0.12} className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <div className="h-full min-w-0 [&>*]:h-full">
               <ActivityTable items={detections.slice(0, 6)} loading={loading} />
-            </BlurFade>
-            <BlurFade delay={0.1} className="h-full min-w-0 [&>*]:h-full">
+            </div>
+            <div className="h-full min-w-0 [&>*]:h-full">
               <StrongestFires
                 items={derived.strongest}
                 stale={Boolean(ov?.stale)}
                 now={ref}
               />
-            </BlurFade>
-          </div>
+            </div>
+          </Reveal>
 
           {/* What-If simulator (moved here from /about) */}
-          <BlurFade yOffset={16}>
+          <Reveal>
             <RiskSimulator />
-          </BlurFade>
+          </Reveal>
 
           {/* Model test results (moved here from /about) */}
           <ModelResults />
         </main>
 
+        {/* Inside the forest area, so the animation shows through the sky above the footer trees. */}
+        <SiteFooter />
       </div>
-
-      <SiteFooter />
     </div>
   );
 }

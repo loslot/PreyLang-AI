@@ -48,6 +48,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
   const host = useRef<HTMLDivElement>(null);
   const opts = useRef({ insetRight, showLabels, onReady });
   opts.current = { insetRight, showLabels, onReady };
+  const reframe = useRef<(() => void) | null>(null);
   const { reduceMotion, lang } = usePrefs();
   const langRef = useRef(lang);
   langRef.current = lang;
@@ -400,7 +401,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("dblclick", onReset);
 
-    let dist = 40;
+    let dist = 40, lookY = -1.2;
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
@@ -411,6 +412,8 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       const half = Math.tan((camera.fov * Math.PI) / 360);
       // Fit roughly out to Saturn/Uranus horizontally; outer orbits may crop like a film frame.
       dist = THREE.MathUtils.clamp(17.5 / (half * Math.max(visibleAspect, 0.55)), 30, 78);
+      // Beside a panel the Sun sits dead centre; full-width (phones) it rides slightly high.
+      lookY = inset > 0 ? 0 : -1.2;
       if (inset > 0) camera.setViewOffset(w, h, inset / 2, 0, w, h);
       else camera.clearViewOffset();
       camera.updateProjectionMatrix();
@@ -449,7 +452,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       const el2 = THREE.MathUtils.clamp(0.42 + view.el + Math.sin(t * 0.018) * 0.03 - pointer.sy * 0.04, EL_MIN, EL_MAX);
       const d = dist * view.zoom;
       camera.position.set(Math.sin(az) * Math.cos(el2) * d, Math.sin(el2) * d, Math.cos(az) * Math.cos(el2) * d);
-      camera.lookAt(0, -1.2, 0);
+      camera.lookAt(0, lookY, 0);
       sky.position.copy(camera.position);
       farStars.position.copy(camera.position);
       nearStars.position.copy(camera.position).multiplyScalar(0.85);
@@ -567,6 +570,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
     canvas.addEventListener("webglcontextlost", onLost);
 
     resize();
+    reframe.current = resize;
     if (still) render(performance.now()); else start();
 
     // Re-render a still frame when labels/lang change in reduced-motion mode.
@@ -574,6 +578,7 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
 
     return () => {
       disposed = true;
+      reframe.current = null;
       stop();
       if (stillTimer) window.clearInterval(stillTimer);
       ro.disconnect();
@@ -593,6 +598,9 @@ export default function SolarSystemScene({ insetRight = 0, showLabels = true, on
       canvas.remove();
     };
   }, [reduceMotion]);
+
+  // The panel may be measured after the scene mounts (e.g. moving from login to register), so re-centre then.
+  useEffect(() => { reframe.current?.(); }, [insetRight]);
 
   return <div ref={host} className="absolute inset-0 overflow-hidden" />;
 }

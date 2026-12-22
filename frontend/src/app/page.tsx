@@ -212,7 +212,7 @@ function MapScreen() {
   );
 
   return (
-    <div className="bg-bg">
+    <div>
     <PublicHeader />
     {/* Map fills the screen under the sticky 64px header. */}
     <div className="flex h-[calc(100dvh-4rem)] flex-col">

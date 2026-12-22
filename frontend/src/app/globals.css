@@ -1262,12 +1262,15 @@ html[data-theme="light"] .tech-stack {
 }
 .tech-stack { --ts-track: rgb(255 255 255 / 0.08); }
 html[data-theme="light"] .tech-stack { --ts-track: #e4ece7; }
-/* Usage bars grow in once; skipped when the user asks for less motion. */
-@keyframes ts-bar-grow { from { transform: scaleX(0); } }
-.tech-stack .ts-bar { transform-origin: left; }
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="true"]) .tech-stack .ts-bar { animation: ts-bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Tool relays (AgentRelay) use the tech-stack palette so they follow the theme. */
+.tech-stack .ts-relay {
+  --ar-card: var(--ts-chip);
+  --ar-fg: var(--ts-text);
+  --ar-mute: color-mix(in srgb, var(--ts-text) 62%, transparent);
+  --ar-shadow: 0 0 0 1px var(--ts-border);
 }
+.tech-stack .ts-relay .agent-relay__list { flex-basis: 62%; }
+.tech-stack .ts-relay .agent-relay__label { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 600; }
 /* Khmer never takes letter-spacing (see body rules above). */
 :lang(km) .tech-stack .ts-heading {
   letter-spacing: 0;

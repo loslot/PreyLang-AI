@@ -198,7 +198,7 @@ export function SiteFooter() {
   ].filter((s) => s.href);
 
   return (
-    <footer className="bg-bg text-[color:var(--forest-text)]">
+    <footer className="text-[color:var(--forest-text)]">
       <svg
         aria-hidden
         viewBox={`0 0 ${W} ${H}`}

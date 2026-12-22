@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import {
   siDocker,
   siFastapi,
@@ -23,7 +24,8 @@ import {
 } from "simple-icons";
 import { usePrefs } from "@/lib/prefs";
 import type { BiLabel } from "@/lib/scoreLabels";
-import { BlurFade } from "@/components/ui/motion/BlurFade";
+import { Reveal } from "@/components/ui/Reveal";
+import AgentRelay from "@/components/ui/agent-relay/AgentRelay";
 
 /** A tool's mark: an official Simple Icons logo, or a lettered badge where no official icon exists. */
 type Logo = { icon: SimpleIcon } | { letter: string; bg: string; fg: string };
@@ -95,48 +97,67 @@ const TONE: Record<Tone, string> = {
   peach: "bg-(--ts-peach) text-(--ts-peach-fg)",
 };
 
-// Usage bars: the top tool in each card gets the strong tone, the rest a lighter one.
-const BAR_TOP: Record<Tone, string> = {
-  mint: "bg-(--ts-mint-fg)",
-  blue: "bg-(--ts-blue-fg)",
-  lavender: "bg-(--ts-lavender-fg)",
-  peach: "bg-(--ts-peach-fg)",
-};
-const BAR: Record<Tone, string> = {
-  mint: "bg-(--ts-mint-fg)/60",
-  blue: "bg-(--ts-blue-fg)/60",
-  lavender: "bg-(--ts-lavender-fg)/60",
-  peach: "bg-(--ts-peach-fg)/60",
+// Relay accent per layer, used when a tool's brand colour is too dark to read on the card.
+const TONE_FG: Record<Tone, string> = {
+  mint: "var(--ts-mint-fg)",
+  blue: "var(--ts-blue-fg)",
+  lavender: "var(--ts-lavender-fg)",
+  peach: "var(--ts-peach-fg)",
 };
 
 const T = {
   title: { km: "បច្ចេកវិទ្យាដែលប្រើ", en: "Tech stack" },
   tools: { km: "ឧបករណ៍", en: "tools" },
+  files: { km: "នៃឯកសារ", en: "of files" },
+  pick: { km: "ជ្រើសរើសឧបករណ៍", en: "Choose a tool" },
   note: {
     en: "% = share of source files in that layer that use the tool (119 frontend TS/TSX files, 65 backend Python files). Docker: share of services containerized.",
     km: "% = ភាគរយនៃឯកសារកូដក្នុងផ្នែកនោះដែលប្រើឧបករណ៍ (Frontend ១១៩ ឯកសារ, Backend ៦៥ ឯកសារ)។ Docker៖ ភាគរយនៃសេវាកម្មដែលដំណើរការក្នុង container។",
   },
 };
 
-function ToolLogo({ logo }: { logo: Logo }) {
+/** Brand colour of a logo, or null when it is near-black (unreadable as a tint in dark mode). */
+function logoColor(logo: Logo): string | null {
+  const hex = "icon" in logo ? `#${logo.icon.hex}` : logo.bg;
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return lum < 0.12 ? null : hex;
+}
+
+/** Monochrome mark (currentColor) so the relay can recolour it when the tool is selected. */
+function ToolMark({ logo }: { logo: Logo }) {
+  return "icon" in logo ? (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" focusable="false" aria-hidden>
+      <path d={logo.icon.path} />
+    </svg>
+  ) : (
+    <span className="font-display text-[15px] font-bold leading-none">{logo.letter}</span>
+  );
+}
+
+function LayerRelay({ tone, tools }: { tone: Tone; tools: Tool[] }) {
+  const { t } = usePrefs();
+  const ranked = [...tools].sort((a, b) => b.use - a.use);
+  const [selected, setSelected] = useState(ranked[0].name);
+  const current = ranked.find((x) => x.name === selected) ?? ranked[0];
+
   return (
-    <span
-      aria-hidden
-      className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-white shadow-[0_0_0_1px_rgb(16_40_28/0.06),0_1px_2px_rgb(16_40_28/0.08)]"
-    >
-      {"icon" in logo ? (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" focusable="false">
-          <path d={logo.icon.path} fill={`#${logo.icon.hex}`} />
-        </svg>
-      ) : (
-        <span
-          className="grid h-4 w-4 place-items-center rounded-[5px] font-display text-[10px] font-bold leading-none"
-          style={{ background: logo.bg, color: logo.fg }}
-        >
-          {logo.letter}
-        </span>
-      )}
-    </span>
+    <AgentRelay
+      className="ts-relay mt-5"
+      width="100%"
+      spacing={8}
+      value={selected}
+      onChange={setSelected}
+      ariaLabel={t(T.pick)}
+      label={`${current.use}%`}
+      agents={ranked.map(({ name, logo, use }) => ({
+        id: name,
+        name,
+        task: `${use}% ${t(T.files)}`,
+        icon: <ToolMark logo={logo} />,
+        color: logoColor(logo) ?? TONE_FG[tone],
+      }))}
+    />
   );
 }
 
@@ -159,9 +180,9 @@ export function TechStack({ index = "02" }: { index?: string }) {
         <span aria-hidden className="ml-2 h-px flex-1 bg-linear-to-r from-(--ts-border) to-transparent" />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        {GROUPS.map(({ art, tone, title, tools }, i) => (
-          <BlurFade key={title.en} delay={i * 0.05} className="h-full">
+      <Reveal stagger={0.08} className="grid gap-5 md:grid-cols-2">
+        {GROUPS.map(({ art, tone, title, tools }) => (
+          <div key={title.en} className="h-full">
             <article className="ts-card h-full rounded-[20px] border border-(--ts-border) bg-(--ts-card) p-6 motion-safe:transition motion-safe:duration-300 motion-safe:ease-forest motion-safe:hover:-translate-y-0.5">
               <header className="flex items-center gap-3">
                 <span aria-hidden className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl p-1 ${TONE[tone]}`}>
@@ -174,41 +195,13 @@ export function TechStack({ index = "02" }: { index?: string }) {
                 </span>
               </header>
 
-              <ol className="mt-5 grid gap-2" lang="en">
-                {[...tools]
-                  .sort((a, b) => b.use - a.use)
-                  .map(({ name, logo, use }, rank) => (
-                    <li
-                      key={name}
-                      className="rounded-xl border border-(--ts-border) bg-(--ts-chip) px-3 py-2.5 hover:border-(--ts-border-strong) hover:bg-(--ts-chip-hover) motion-safe:transition motion-safe:duration-200"
-                    >
-                      <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-(--ts-text)">
-                        <ToolLogo logo={logo} />
-                        <span className="flex-1">
-                          {rank + 1}. {name}
-                        </span>
-                        <span className="font-mono text-xs font-semibold tabular-nums">{use}%</span>
-                      </div>
-                      <div
-                        role="meter"
-                        aria-label={`${name} usage`}
-                        aria-valuenow={use}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--ts-track)"
-                      >
-                        <div
-                          className={`ts-bar h-full rounded-full ${rank === 0 ? BAR_TOP[tone] : BAR[tone]}`}
-                          style={{ width: `${Math.max(use, 2)}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-              </ol>
+              <div lang="en">
+                <LayerRelay tone={tone} tools={tools} />
+              </div>
             </article>
-          </BlurFade>
+          </div>
         ))}
-      </div>
+      </Reveal>
 
       <p className="mt-4 text-xs text-(--ts-text) opacity-60">{t(T.note)}</p>
     </section>
