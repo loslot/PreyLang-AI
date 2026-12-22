@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Link2Off, Loader2, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
+import { Link2, Link2Off, Loader2, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { fetchTelegramTracking, type TelegramTracking } from "@/lib/api";
@@ -10,7 +10,6 @@ import { cambodiaTime } from "@/lib/time";
 const T = {
   title: { km: "តាមដានអ្នកជាវ និងក្រុមអ្នកល្បាត", en: "Subscribers & ranger groups" },
   refresh: { km: "ធ្វើបច្ចុប្បន្នភាព", en: "Refresh" },
-  close: { km: "បិទ", en: "Close" },
   subs: { km: "អ្នកជាវ Bot", en: "Bot subscribers" },
   total: { km: "សរុប", en: "Total" },
   new7: { km: "ថ្មី ៧ ថ្ងៃ", en: "New, 7 days" },
@@ -48,7 +47,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   );
 }
 
-export default function SubscriberTracker({ onClose }: { onClose: () => void }) {
+export default function SubscriberTracker() {
   const { t, lang } = usePrefs();
   const [data, setData] = useState<TelegramTracking | null>(null);
   const [loading, setLoading] = useState(false);
@@ -71,7 +70,7 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
   const fmt = (n: number) => n.toLocaleString("en-US");
 
   return (
-    <section aria-label={t(T.title)} className="mt-4 rounded-[12px] border border-accent/40 bg-panel p-4">
+    <section aria-label={t(T.title)} className="rounded-[12px] border border-accent/40 bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[17px] font-semibold text-text">{t(T.title)}</h3>
         <div className="flex gap-2">
@@ -83,14 +82,6 @@ export default function SubscriberTracker({ onClose }: { onClose: () => void }) 
           >
             {loading ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
             {t(T.refresh)}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t(T.close)}
-            className="surface inline-flex min-h-10 items-center rounded-[12px] border border-edge px-3 text-text"
-          >
-            <X aria-hidden className="h-4 w-4" />
           </button>
         </div>
       </div>

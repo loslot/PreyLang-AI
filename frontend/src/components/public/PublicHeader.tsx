@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Bot, ChevronDown, ChevronRight, ExternalLink, Info, LayoutDashboard, LogOut, Map as MapIcon, Send, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBars } from "@fortawesome/free-solid-svg-icons";
 import { LangSwitch, Logo, ThemeSwitch } from "@/components/ui/TopBar";
 import { PublicNotificationBell } from "@/components/ui/NotificationBell";
 import { fetchMe, logout as apiLogout, type Me } from "@/lib/api";
@@ -96,12 +98,6 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
           href="/"
           aria-label={`PreyLang-AI \u2014 ${t(LD.home)}`}
           aria-current={path === "/" ? "page" : undefined}
-          onClick={(event) => {
-            if (window.matchMedia("(max-width: 767px)").matches) {
-              event.preventDefault();
-              setDrawerOpen(true);
-            }
-          }}
           className="group mr-0 flex shrink-0 items-center gap-2.5 rounded-xl pr-2 md:mr-8"
         >
           <Logo className="h-9 w-9 rounded-xl bg-raised p-1.5 shadow-sm ring-1 ring-edge transition-transform duration-200 group-hover:scale-[1.03]" />
@@ -200,6 +196,16 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
           >
             <UserRound aria-hidden className="h-5 w-5" strokeWidth={2} />
           </Link>
+          <button
+            type="button"
+            aria-label={lang === "en" ? "Open menu" : "បើកម៉ឺនុយ"}
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+            className="grid h-11 w-11 place-items-center rounded-xl border border-edge/80 text-text transition-colors hover:border-accent/40 hover:bg-raised md:hidden"
+          >
+            <FontAwesomeIcon icon={faBars} aria-hidden className="h-5 w-5" />
+          </button>
         </div>
       </header>
 
@@ -220,10 +226,10 @@ export function PublicHeader({ overlay = false }: { overlay?: boolean }) {
               role="dialog"
               aria-modal="true"
               aria-label={lang === "en" ? "Navigation menu" : "\u1798\u17c9\u17bb\u1799\u179a\u17bb\u1780\u179a\u1780"}
-              className="fixed inset-y-0 left-0 z-[61] flex w-[min(88vw,360px)] flex-col border-r border-edge bg-panel p-5 shadow-2xl"
-              initial={{ x: "-100%" }}
+              className="fixed inset-y-0 right-0 z-[61] flex w-[min(88vw,360px)] flex-col border-l border-edge bg-panel p-5 shadow-2xl"
+              initial={{ x: "100%" }}
               animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
+              exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 340, damping: 34 }}
             >
               <div className="flex items-center justify-between border-b border-edge pb-5">
