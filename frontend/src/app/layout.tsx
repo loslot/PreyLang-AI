@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { MotionFx } from "@/components/ui/MotionFx";
+import { TelegramGate } from "@/components/mini/TelegramGate";
 import localFont from "next/font/local";
 import { PrefsProvider } from "@/lib/prefs";
-import { SiteAssistant } from "@/components/mini/SiteAssistant";
 import { Splash } from "@/components/ui/Splash";
 import { config as faConfig } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
@@ -82,9 +83,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body suppressHydrationWarning className="min-h-dvh antialiased">
         <Splash />
+        <MotionFx />
+        <TelegramGate />
         <PrefsProvider>
           {children}
-          <SiteAssistant />
         </PrefsProvider>
       </body>
     </html>
