@@ -4,8 +4,9 @@
 import { num } from "@/lib/format";
 import { use, useEffect, useRef, useState } from "react";
 import { VoiceNote } from "@/components/ranger/VoiceNote";
+import { ReportMedia } from "@/components/ranger/ReportMedia";
 import { Logo } from "@/components/ui/TopBar";
-import { ArrowUp, Camera, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
+import { ArrowUp, CircleCheck, CircleSlash, Clock3, Droplets, Flame, Loader2, MapPin, Navigation, Send, Sprout, TreePine, Wind, type LucideIcon } from "lucide-react";
 import { fetchRanger, sendRangerReport, type RangerIncident } from "@/lib/api";
 
 import { usePrefs, type Lang } from "@/lib/prefs";
@@ -55,7 +56,6 @@ const RISK_LABEL = {
   MEDIUM: { km: "មធ្យម", en: "Medium" },
   LOW: { km: "ទាប", en: "Low" },
 } as const;
-const choosePhoto = { km: "ថតរូប ឬជ្រើសរូបថត", en: "Take or choose a photo" };
 const COMPASS = { km: ["ជើង", "ឦសាន", "កើត", "អាគ្នេយ៍", "ត្បូង", "នីរតី", "លិច", "ពាយព្យ"], en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] };
 
 export default function RangerPage({ params }: { params: Promise<{ token: string }> }) {
@@ -68,7 +68,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
-  const [photoName, setPhotoName] = useState("");
+  const [media, setMedia] = useState<File | null>(null);
 
   useEffect(() => {
     fetchRanger(token)
@@ -86,13 +86,15 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
     const reporter = String(form.get("reporter") ?? "").trim();
     if (reporter.length < 2) return setFormErr(t(T.needName));
     form.set("reporter", reporter);
-    const photo = form.get("photo");
-    const video = form.get("video");
-    if (photo instanceof File && !photo.name) form.delete("photo");
-    if (video instanceof File && !video.name) form.delete("video");
-    if (photo instanceof File && photo.name && (!photo.type.startsWith("image/") || photo.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
-    if (video instanceof File && video.name && (video.type !== "video/mp4" || video.size > 8 * 1024 * 1024)) return setFormErr(t(T.badPhoto));
-    if (photo instanceof File && photo.name && video instanceof File && video.name) return setFormErr(t(T.badPhoto));
+    // The photo or video is held in state so it can be checked, changed or removed before sending.
+    form.delete("photo");
+    form.delete("video");
+    if (media) {
+      const isVideo = media.type.startsWith("video/") || /\.mp4$/i.test(media.name);
+      const okType = isVideo ? media.type === "video/mp4" || (!media.type && /\.mp4$/i.test(media.name)) : media.type.startsWith("image/");
+      if (!okType || media.size > 8 * 1024 * 1024) return setFormErr(t(T.badPhoto));
+      form.set(isVideo ? "video" : "photo", media, media.name);
+    }
     setBusy(true);
     setFormErr(null);
     try {
@@ -101,7 +103,7 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
       setInc((i) => (i ? { ...i, reports_count: i.reports_count + 1 } : i));
       el.reset();
       setKind("");
-      setPhotoName("");
+      setMedia(null);
     } catch (x) {
       setFormErr(x instanceof Error ? x.message : String(x));
     } finally {
@@ -274,24 +276,13 @@ export default function RangerPage({ params }: { params: Promise<{ token: string
                   </label>
                   <div className={`flex flex-col gap-1.5 ${sub}`}>
                     <span>{t(T.photo)}</span>
-                    <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed border-faint/50 bg-bg px-3 text-text focus-within:border-accent">
-                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-panel">
-                        <Camera className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 truncate text-[16px]">{photoName || t(choosePhoto)}</span>
-                      <input
-                        name="photo"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
-                        onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? "")}
-                        className="sr-only"
-                      />
-                    </label>
-                    <label className="flex min-h-12 cursor-pointer items-center rounded-lg border border-edge bg-panel px-3 text-text">
-                      <span className="mr-2">🎥</span><span className="min-w-0 truncate">{t({ km: "ជ្រើសវីដេអូ MP4", en: "Choose MP4 video" })}</span>
-                      <input name="video" type="file" accept="video/mp4,.mp4" onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? "")} className="sr-only" />
-                    </label>
+                    <ReportMedia
+                      file={media}
+                      onChange={(f) => {
+                        setMedia(f);
+                        setFormErr(null);
+                      }}
+                    />
                     <span className="text-[14px]">{t(T.photoNote)}</span>
                   </div>
                   <p className="text-[14px] text-muted"><span aria-hidden className="text-danger">*</span> {t(T.required)}</p>
