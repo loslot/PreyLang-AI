@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { ChevronUp, Info, WifiOff } from "lucide-react";
+import { ChevronUp, ChevronsLeft, ChevronsRight, Info, WifiOff } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchDetections,
@@ -64,6 +64,8 @@ function MapScreen() {
   const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
   const [sheet, setSheet] = useState(near);
   const [wide, setWide] = useState<boolean | null>(null);
+  /** Desktop side panel: closed by default so the map gets the full width. */
+  const [side, setSide] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -218,14 +220,25 @@ function MapScreen() {
     <div className="flex h-[calc(100dvh-4rem)] flex-col">
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {wide && (
-          <aside className="scroll-quiet flex w-95 shrink-0 flex-col overflow-y-auto border-r border-edge bg-panel">
-            <div className="float-in sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
-              <MapSearch onPick={pickPlace} />
+          <aside id="map-side" aria-label={t(L.rightNow)} inert={!side}
+            className={`shrink-0 overflow-hidden bg-panel transition-[width] duration-300 ease-out motion-reduce:transition-none ${side ? "w-95 border-r border-edge" : "w-0"}`}>
+            <div className="scroll-quiet flex h-full w-95 flex-col overflow-y-auto">
+              <div className="sticky top-0 z-10 bg-panel px-4 pb-1 pt-4">
+                <MapSearch onPick={pickPlace} />
+              </div>
+              {panel}
             </div>
-            {panel}
           </aside>
         )}
         <div className="relative min-w-0 flex-1">
+          {wide && (
+            <button type="button" onClick={() => setSide(!side)} aria-expanded={side} aria-controls="map-side"
+              aria-label={side ? t({ km: "លាក់ផ្ទាំងចំហៀង", en: "Hide side panel" }) : t({ km: "បង្ហាញផ្ទាំងចំហៀង", en: "Show side panel" })}
+              title={side ? t({ km: "លាក់ផ្ទាំងចំហៀង", en: "Hide side panel" }) : t({ km: "បង្ហាញផ្ទាំងចំហៀង", en: "Show side panel" })}
+              className="absolute left-0 top-1/2 z-30 flex h-[300px] w-5 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-edge bg-panel text-muted shadow-(--shadow-card) opacity-50 transition-[color,opacity] hover:text-text hover:opacity-100 focus-visible:opacity-100">
+              {side ? <ChevronsLeft aria-hidden className="h-4 w-4 shrink-0" /> : <ChevronsRight aria-hidden className="h-4 w-4 shrink-0" />}
+            </button>
+          )}
           <FireMap
             className="absolute inset-0"
             hash

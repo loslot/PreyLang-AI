@@ -421,6 +421,8 @@ export default function FireMap({
   // True while the view is the default "all of Cambodia" one; it is then kept centered on resize.
   const homeView = useRef(true);
   const [ready, setReady] = useState(false);
+  /** "Click the map to zoom" hint, shown briefly when the wheel is used before the map is clicked. */
+  const [wheelHint, setWheelHint] = useState(false);
   /** Bumped on every style load (mode switch), so per-style settings are applied again. */
   const [styleTick, setStyleTick] = useState(0);
   const [webgl, setWebgl] = useState(true);
@@ -500,13 +502,49 @@ export default function FireMap({
     });
     map.touchZoomRotate.disableRotation();
     mapRef.current = map;
-    // At the zoom limit the wheel event would fall through and scroll the page.
-    // Swallow it while the pointer is over the map.
+    // The wheel scrolls the page until the map is clicked; after that it zooms the map,
+    // until the pointer leaves the map again. Once the map is zoomed out as far as it goes,
+    // scrolling further down hands the wheel back to the page, so people can scroll past it.
+    // maxBounds stops the zoom above minZoom on big screens, so the real limit is the zoom
+    // at which the map area exactly fills the screen (512 px tiles, Web Mercator).
     const container = box.current;
-    const stopPageScroll = (e: WheelEvent) => {
-      if (interactive) e.preventDefault();
+    let wheelOn = false;
+    const minViewZoom = () => {
+      const b = map.getMaxBounds();
+      if (!b) return map.getMinZoom();
+      const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+      const fx = (b.getEast() - b.getWest()) / 360;
+      const fy = (merc(b.getNorth()) - merc(b.getSouth())) / (2 * Math.PI);
+      const { clientWidth: w, clientHeight: h } = container;
+      return Math.max(map.getMinZoom(), Math.log2(w / (512 * fx)), Math.log2(h / (512 * fy)));
     };
-    container.addEventListener("wheel", stopPageScroll, { passive: false });
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
+    const activate = () => {
+      wheelOn = true;
+      setWheelHint(false);
+    };
+    const deactivate = () => {
+      wheelOn = false;
+    };
+    const stopPageScroll = (e: WheelEvent) => {
+      if (!interactive) return;
+      if (!wheelOn && !e.ctrlKey) {
+        e.stopPropagation(); // MapLibre never sees it; the browser scrolls the page
+        setWheelHint(true);
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => setWheelHint(false), 1500);
+        return;
+      }
+      // Zooming out while already fully zoomed out: let the page scroll down instead.
+      if (e.deltaY > 0 && !e.ctrlKey && map.getZoom() <= minViewZoom() + 0.02) {
+        e.stopPropagation();
+        return;
+      }
+      e.preventDefault();
+    };
+    container.addEventListener("pointerdown", activate);
+    container.addEventListener("mouseleave", deactivate);
+    container.addEventListener("wheel", stopPageScroll, { passive: false, capture: true });
     // Place names in Khmer (OpenStreetMap names + our admin areas) when the site is in Khmer.
     khLabels.current = attachKhmerLabels(map, KHMER_OVERLAY_LABELS);
     khLabels.current.setLang(latest.current.lang);
@@ -605,7 +643,10 @@ export default function FireMap({
       khLabels.current?.destroy();
       khLabels.current = null;
       popup.current?.remove();
-      container.removeEventListener("wheel", stopPageScroll);
+      container.removeEventListener("wheel", stopPageScroll, { capture: true });
+      container.removeEventListener("pointerdown", activate);
+      container.removeEventListener("mouseleave", deactivate);
+      clearTimeout(hintTimer);
       map.remove();
       mapRef.current = null;
     };
@@ -884,6 +925,9 @@ export default function FireMap({
   return (
     <div data-directions={dirTarget ? "open" : undefined} className={`isolate overflow-hidden ${className || "relative h-full w-full"}`}>
       <div ref={box} className="h-full w-full" data-base={tilesFailed ? "outline" : mode} />
+      <p aria-hidden className={`pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-black/60 px-4 py-2 text-[14px] text-white transition-opacity duration-300 ${wheelHint ? "opacity-100" : "opacity-0"}`}>
+        {t({ km: "ចុចលើផែនទី ដើម្បីពង្រីក ឬបង្រួម", en: "Click the map to zoom with the scroll wheel" })}
+      </p>
       {geoMsg && (
         <p role="status" className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-xl border border-edge bg-panel/95 px-3 py-2 text-[14px] text-text shadow-(--shadow-card)">
           {geoMsg}
