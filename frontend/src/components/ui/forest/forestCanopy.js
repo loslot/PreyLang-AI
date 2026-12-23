@@ -15,7 +15,7 @@ export const FOREST_DEFAULTS = {
   zoom: 1,              // above 1 = closer to the trees, below 1 = higher up
   wind: 1,              // wind strength (0 = calm)
   parallax: 1,          // how much the view leans with the mouse
-  assemble: 4.5,        // intro length in seconds (0 = skip it)
+  assemble: 3,          // intro length in seconds (0 = skip it)
   seed: 7,              // change it for a different forest
   background: [6 / 255, 6 / 255, 6 / 255], // colour the forest fades toward, 0 to 1 per channel
   ink: null,            // for light pages: colour of the shaded leaves, e.g. [0.05, 0.30, 0.20]

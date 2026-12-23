@@ -574,6 +574,13 @@ def test_auto_assign_nearest_team_and_sends_private_task(client, scored, monkeyp
     assert client.post("/api/v1/admin/teams", json=team_body("Bad", base_lat=123, base_lon=1)).status_code == 422
 
     assert client.get(f"/api/v1/admin/incidents/{inc_id}/nearest-team").json()["team_name"] == "Near"
+    _db_team(name="Nowhere")  # older team with no base location or area: listed, but not ranked
+    ranking = client.get(f"/api/v1/admin/incidents/{inc_id}/team-ranking").json()
+    assert [r["team_name"] for r in ranking["ranked"]] == ["Near", "Far"]
+    assert [r["rank"] for r in ranking["ranked"]] == [1, 2]
+    assert ranking["ranked"][0]["distance_km"] < ranking["ranked"][1]["distance_km"]
+    assert ranking["ranked"][0]["basis"] == "station" and ranking["ranked"][0]["has_telegram"]
+    assert [u["team_name"] for u in ranking["unranked"]] == ["Nowhere"]
     preview = client.get("/api/v1/admin/auto-assign").json()
     assert preview["pending"] and sent == []  # preview never sends
 
@@ -853,3 +860,34 @@ def test_env_edits_are_picked_up_without_restart(tmp_path, monkeypatch):
         assert config.reload_settings_if_env_changed() is False  # unchanged file: nothing to do
     finally:
         config.get_settings.cache_clear()
+
+
+def test_reset_email_uses_gmail_relay_when_set(monkeypatch):
+    """The HTTPS Gmail relay is used instead of SMTP when it is set, e.g. on Render's free plan."""
+    from app.config import get_settings
+    from app.routers import auth as auth_router
+
+    s = get_settings()
+    monkeypatch.setattr(s, "mail_relay_url", "https://script.example/exec")
+    monkeypatch.setattr(s, "mail_relay_secret", "shh")
+    monkeypatch.setattr(s, "smtp_from", "PreyLang-AI <sender@test.org>")
+    sent = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"ok": True}
+
+    def fake_post(url, json=None, timeout=None, follow_redirects=None):
+        sent.update(url=url, json=json)
+        return _Resp()
+
+    monkeypatch.setattr(auth_router.httpx, "post", fake_post)
+    monkeypatch.setattr(auth_router.smtplib, "SMTP", lambda *a, **k: (_ for _ in ()).throw(AssertionError("SMTP used")))
+    auth_router._send_reset_email("someone@test.org", "tok123")
+    body = sent["json"]
+    assert sent["url"] == "https://script.example/exec" and body["secret"] == "shh"
+    assert body["to"] == "someone@test.org" and body["name"] == "PreyLang-AI"
+    assert "reset-password?token=tok123" in body["html"] and "reset-password?token=tok123" in body["text"]

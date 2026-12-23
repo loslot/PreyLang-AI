@@ -48,7 +48,7 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
     `cd backend && source .venv/bin/activate && python -m scripts.create_admin`
   - Users register themselves at `/register` (always role USER) and land on `/dashboard`.
   - Registration collects village, commune, district, and province. Users and admins can edit their own name, email, password, and location in account settings; changing email requires the current password. Both can add, change, or remove a profile photo there (JPEG, PNG or WebP up to 8 MB; stored in the database as a 512×512 JPEG with all metadata, including GPS, removed).
-  - User sign-in and registration also support Google and Facebook when the corresponding client ID and secret are set in `backend/.env`. Configure each provider's callback as `http://localhost:3000/api/v1/auth/oauth/google/callback` or `/api/v1/auth/oauth/facebook/callback` (replace the origin in production).
+  - User sign-in and registration also support Google when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in `backend/.env`. Configure the callback as `http://localhost:3000/api/v1/auth/oauth/google/callback` (replace the origin in production).
   - User password recovery is at `/forgot-password`. Configure SMTP settings in `backend/.env` for reset emails to be delivered; the reset endpoint gives the same response whether or not the email matches an account.
   - Admins can permanently delete user accounts from **Admin → Users**. Other admin accounts and the current admin account cannot be deleted there.
   - Optional: `TELEGRAM_PUBLIC_URL=https://t.me/<channel>` in `backend/.env` shows the public
@@ -128,7 +128,7 @@ python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 ```
-Open `backend\.env` in an editor if you want Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_PUBLIC_URL`), Gemini (`GEMINI_API_KEY`), social sign-in (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID` / `FACEBOOK_CLIENT_SECRET`), or password reset email (`SMTP_*`). Everything else works with the defaults. Never commit `.env`.
+Open `backend\.env` in an editor if you want Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_PUBLIC_URL`), Gemini (`GEMINI_API_KEY`), Google sign-in (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`), or password reset email (`SMTP_*`). Everything else works with the defaults. Never commit `.env`.
 
 Database tables are created automatically (Alembic migrations) when the API starts.
 

@@ -49,14 +49,15 @@ class Settings(BaseSettings):
     reset_link_minutes: int = 30
     google_client_id: str = ""
     google_client_secret: str = ""
-    facebook_client_id: str = ""
-    facebook_client_secret: str = ""
-    facebook_graph_api_version: str = "v27.0"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    # Google Apps Script mail relay over HTTPS (port 443), for hosts that block SMTP (Render free plan).
+    # See backend/scripts/gmail_relay.gs. Both set = emails go through the relay instead of SMTP.
+    mail_relay_url: str = ""
+    mail_relay_secret: str = ""
 
     # Live NASA FIRMS import (public 7-day South-East Asia VIIRS files, no key needed)
     firms_url_template: str = (

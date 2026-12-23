@@ -671,6 +671,24 @@ export const fetchActivity = (limit = 30) => get<ActivityItem[]>(`/api/v1/admin/
 export const fetchTeams = () => get<Team[]>("/api/v1/admin/teams");
 export const fetchNearestTeam = (incidentId: number) =>
   get<{ team_id: number | null; team_name: string | null; distance_km: number | null }>(`/api/v1/admin/incidents/${incidentId}/nearest-team`);
+export type TeamRanking = {
+  ranked: {
+    rank: number;
+    team_id: number;
+    team_name: string;
+    base_area: string | null;
+    distance_km: number;
+    /** The team is based in the fire's protected area (ranked first, like automatic dispatch). */
+    same_area: boolean;
+    /** station = measured from the exact base location; area = from the edge of the base area. */
+    basis: "station" | "area";
+    has_telegram: boolean;
+    is_assigned: boolean;
+  }[];
+  /** Active teams with no base location or area: their distance cannot be measured. */
+  unranked: { team_id: number; team_name: string }[];
+};
+export const fetchTeamRanking = (incidentId: number) => get<TeamRanking>(`/api/v1/admin/incidents/${incidentId}/team-ranking`);
 export type AutoAssignStatus = {
   enabled: boolean;
   min_score_pct: number;

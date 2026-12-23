@@ -137,3 +137,20 @@
     scale: 0.975;
   }
 }
+
+/* Light running along each wire (source to tool). */
+.agent-relay__spark {
+  stroke-dashoffset: 0.14;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px currentColor);
+  animation: agent-relay-spark 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes agent-relay-spark {
+  0% { stroke-dashoffset: 0.14; opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-relay__spark { display: none; }
+}

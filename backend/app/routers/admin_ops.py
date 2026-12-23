@@ -42,6 +42,7 @@ from app.services.dispatch_service import (
     auto_assign_candidates,
     clean_team_chat_id,
     nearest_team,
+    ranked_teams,
     report_url as incident_report_url,
     run_auto_assign,
     send_team_task,
@@ -415,6 +416,36 @@ def incident_nearest_team(incident_id: int, db: Session = Depends(get_db)) -> Di
     if match is None:
         return {"team_id": None, "team_name": None, "distance_km": None}
     return {"team_id": match[0].id, "team_name": match[0].name, "distance_km": round(match[1], 1)}
+
+
+@router.get("/incidents/{incident_id}/team-ranking")
+def incident_team_ranking(incident_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Every active team ranked by closeness to the fire, so an admin can compare before assigning.
+
+    Same order as automatic dispatch: teams based in the fire's protected area first, then by distance.
+    Teams with no base location or base area cannot be measured and are listed separately.
+    """
+    inc = _incident(db, incident_id)
+    rows = ranked_teams(db, inc.latitude, inc.longitude, area_name=inc.protected_area_name)
+    ranked_ids = {team.id for team, _, _ in rows}
+    unranked = db.query(Team).filter(Team.active.is_(True)).order_by(Team.name).all()
+    return {
+        "ranked": [
+            {
+                "rank": i + 1,
+                "team_id": team.id,
+                "team_name": team.name,
+                "base_area": team.base_area,
+                "distance_km": round(km, 1),
+                "same_area": same_area,
+                "basis": "station" if team.base_lat is not None and team.base_lon is not None else "area",
+                "has_telegram": valid_team_chat_id(team.telegram_chat_id),
+                "is_assigned": team.id == inc.team_id,
+            }
+            for i, (team, km, same_area) in enumerate(rows)
+        ],
+        "unranked": [{"team_id": t.id, "team_name": t.name} for t in unranked if t.id not in ranked_ids],
+    }
 
 
 @router.get("/auto-assign")

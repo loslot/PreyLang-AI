@@ -87,12 +87,13 @@ function initials(name: string) {
  * Profile card: full-bleed portrait, glowing frame, and name / role / description
  * sitting on a deep forest-green fade at the bottom. No stats or follow row.
  */
-function DeveloperCard({ dev }: { dev: Developer }) {
+/** `dim`: this photo is brighter to start with, so it gets 10% less lift than the others. */
+function DeveloperCard({ dev, dim = false }: { dev: Developer; dim?: boolean }) {
   const { t } = usePrefs();
   const name = t(dev.name);
 
   return (
-    <article className="group relative aspect-[308/446] w-full overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0e2a1c] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55),0_0_0_1px_rgba(61,187,126,0.25),0_-6px_24px_-8px_rgba(61,187,126,0.55)] transition duration-300 ease-forest hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.6),0_0_0_1px_rgba(61,187,126,0.45),0_-8px_30px_-6px_rgba(61,187,126,0.75)]">
+    <article data-tilt className="group relative aspect-[308/446] w-full overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0e2a1c] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55),0_0_0_1px_rgba(61,187,126,0.25),0_-6px_24px_-8px_rgba(61,187,126,0.55)] transition duration-300 ease-forest hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.6),0_0_0_1px_rgba(61,187,126,0.45),0_-8px_30px_-6px_rgba(61,187,126,0.75)]">
       {/* Portrait, or initials on a soft gradient when there is no photo yet. */}
       {dev.photo ? (
         <Image
@@ -100,7 +101,7 @@ function DeveloperCard({ dev }: { dev: Developer }) {
           alt={name}
           fill
           sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-          className="object-cover transition duration-500 ease-forest group-hover:scale-[1.03]"
+          className={`object-cover saturate-[1.05] transition duration-500 ease-forest group-hover:scale-[1.03] ${dim ? "brightness-120 group-hover:brightness-125" : "brightness-130 group-hover:brightness-[1.35]"}`}
         />
       ) : (
         <div className="absolute inset-0 flex items-start justify-center bg-gradient-to-b from-[#cfd8d3] via-[#9fb5a9] to-[#2f6b4c] pt-[22%]">
@@ -114,7 +115,7 @@ function DeveloperCard({ dev }: { dev: Developer }) {
       {/* Bottom fade that the text sits on. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-b from-transparent via-[#17603C]/80 to-[#0b3a24]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-b from-transparent via-[#17603C]/45 to-[#0b3a24]/85"
       />
 
       <div className="absolute inset-x-0 bottom-0 p-5 text-left">
@@ -265,7 +266,7 @@ export default function AboutPage() {
                   i === 0 ? "lg:col-start-2" : ""
                 } ${i === TEAM.length - 1 && TEAM.length % 2 === 1 ? "sm:col-start-2 lg:col-start-auto" : ""}`}
               >
-                <DeveloperCard dev={dev} />
+                <DeveloperCard dev={dev} dim={i === 1} />
               </div>
             ))}
           </Reveal>

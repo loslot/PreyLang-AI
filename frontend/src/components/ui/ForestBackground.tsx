@@ -70,7 +70,7 @@ export function ForestBackground() {
         const phone = window.innerWidth < 768;
         forest.current = startForest(canvas, { ...latest.current, leaves: phone ? 300_000 : 1_000_000 });
       }).catch(() => undefined);
-    });
+    }, { rootMargin: "400px 0px" }); // start growing just before it scrolls into view
     sight.observe(el);
     return () => {
       gone = true;

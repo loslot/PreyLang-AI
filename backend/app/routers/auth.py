@@ -6,7 +6,10 @@ import re
 import secrets
 import smtplib
 import ssl
+
+import httpx
 from email.message import EmailMessage
+from email.utils import parseaddr
 from datetime import timedelta
 from typing import Literal, Optional
 
@@ -52,7 +55,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 
 def _smtp_configured() -> bool:
     settings = get_settings()
-    return bool(settings.smtp_host and settings.smtp_from)
+    return bool((settings.smtp_host and settings.smtp_from) or (settings.mail_relay_url and settings.mail_relay_secret))
 
 
 def _reset_link(token: str) -> str:
@@ -83,6 +86,9 @@ def _send_reset_email(recipient: str, token: str) -> None:
 <tr><td style="font-size:13px;line-height:20px;color:#555">If the button does not work, copy this link into your browser:<br><a href="{safe}" style="color:#0369A1;word-break:break-all">{safe}</a></td></tr>
 <tr><td style="font-size:13px;line-height:20px;color:#555;padding-top:24px;border-top:1px solid #eee;margin-top:24px">If you did not ask for this, ignore this email. Your password will not change.</td></tr>
 </table></td></tr></table></body></html>""", subtype="html")
+    if settings.mail_relay_url and settings.mail_relay_secret:
+        _send_with_relay(message, recipient)
+        return
     try:
         tls = ssl.create_default_context()
         if settings.smtp_port == 465:
@@ -100,6 +106,31 @@ def _send_reset_email(recipient: str, token: str) -> None:
     except (OSError, smtplib.SMTPException) as exc:
         # The requester never learns the delivery status; the operator sees it in the server log.
         logger.error("Password reset email could not be sent: %s: %s", type(exc).__name__, exc)
+
+
+def _send_with_relay(message: EmailMessage, recipient: str) -> None:
+    """Send the same email through the Gmail Apps Script relay over HTTPS (scripts/gmail_relay.gs)."""
+    settings = get_settings()
+    text = message.get_body(("plain",))
+    page = message.get_body(("html",))
+    payload = {
+        "secret": settings.mail_relay_secret,
+        "to": recipient,
+        "subject": message["Subject"],
+        "text": text.get_content() if text else "",
+        "html": page.get_content() if page else "",
+        "name": parseaddr(settings.smtp_from)[0] or "PreyLang-AI",
+    }
+    try:
+        # Apps Script answers with a redirect to the result; follow it.
+        r = httpx.post(settings.mail_relay_url, json=payload, timeout=20, follow_redirects=True)
+        r.raise_for_status()
+        if r.json().get("ok") is not True:
+            raise ValueError(str(r.json().get("error", "relay refused"))[:80])
+        logger.info("Password reset email sent (Gmail relay)")
+    except (httpx.HTTPError, ValueError) as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.error("Password reset email could not be sent (Gmail relay): %s %s %s", type(exc).__name__, status or "", exc if isinstance(exc, ValueError) else "")
 
 
 class _Strict(BaseModel):

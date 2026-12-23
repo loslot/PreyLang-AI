@@ -108,19 +108,29 @@ def team_distance_km(team: Team, lat: float, lon: float) -> Optional[float]:
     return haversine_km(lat, lon, edge.y, edge.x)
 
 
-def nearest_team(db: Session, lat: float, lon: float, max_km: Optional[float] = None,
-                 area_name: Optional[str] = None) -> Optional[Tuple[Team, float]]:
-    """Best active team for a fire. Teams whose base area contains the fire come first; then the shortest distance."""
-    best = None  # (rank, km, team)
+def ranked_teams(db: Session, lat: float, lon: float, max_km: Optional[float] = None,
+                 area_name: Optional[str] = None) -> List[Tuple[Team, float, bool]]:
+    """Active teams that can be matched to a fire, best first: (team, km, base area contains the fire).
+
+    Teams whose base area is the fire's protected area come first; then the shortest distance.
+    """
     area_key = (area_name or "").strip().lower()
+    rows = []
     for team in db.query(Team).filter(Team.active.is_(True)):
         km = team_distance_km(team, lat, lon)
         if km is None or (max_km is not None and km > max_km):
             continue
-        rank = 0 if area_key and (team.base_area or "").strip().lower() == area_key else 1
-        if best is None or (rank, km) < (best[0], best[1]):
-            best = (rank, km, team)
-    return (best[2], best[1]) if best else None
+        same_area = bool(area_key) and (team.base_area or "").strip().lower() == area_key
+        rows.append((team, km, same_area))
+    rows.sort(key=lambda r: (0 if r[2] else 1, r[1], r[0].name.lower()))
+    return rows
+
+
+def nearest_team(db: Session, lat: float, lon: float, max_km: Optional[float] = None,
+                 area_name: Optional[str] = None) -> Optional[Tuple[Team, float]]:
+    """Best active team for a fire (first of ranked_teams)."""
+    rows = ranked_teams(db, lat, lon, max_km, area_name)
+    return (rows[0][0], rows[0][1]) if rows else None
 
 
 async def send_team_task(db: Session, incident: Incident, team: Team, actor=None,

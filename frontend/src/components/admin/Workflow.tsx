@@ -44,6 +44,7 @@ import { PhotoViewer, reportPhotoUrl } from "@/components/admin/PhotoViewer";
 import type { BiLabel } from "@/lib/scoreLabels";
 import { btn, INPUT, SelectChevron } from "./PageHeader";
 import { StatusBadge } from "./IncidentBadges";
+import { NearestTeams } from "./NearestTeams";
 
 const REPORT_KIND: Record<string, BiLabel> = {
   fire: { km: "ភ្លើងពិតប្រាកដ", en: "Real fire" },
@@ -227,6 +228,7 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                     {t({ km: `ក្រុមជិតបំផុត៖ ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} គ.ម)`, en: `Nearest team: ${nearest.team_name} (~${Math.round(nearest.distance_km ?? 0)} km)` })}
                   </p>
                 )}
+                <NearestTeams incidentId={d.id} selectedId={teamId} onPick={setTeamId} disabled={!!busy} />
                 <button type="button" className={`${PRIMARY} w-full`} disabled={!teamId || !!busy} onClick={() => act("assign", () => assignTeam(d.id, Number(teamId)))}>
                   {spin("assign") || <UserPlus aria-hidden className="h-4 w-4" />} {t(A.stepAssign)}
                 </button>
@@ -338,6 +340,9 @@ export function Workflow({ incident, onChanged }: { incident: Incident; onChange
                 >
                   {spin("assign")} {t(A.assign)}
                 </button>
+                <div className="w-full">
+                  <NearestTeams incidentId={d.id} selectedId={teamId} onPick={setTeamId} disabled={!!busy} />
+                </div>
               </div>
             )}
             {d.team_id &&

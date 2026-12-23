@@ -1275,3 +1275,59 @@ html[data-theme="light"] .tech-stack { --ts-track: #e4ece7; }
 :lang(km) .tech-stack .ts-heading {
   letter-spacing: 0;
 }
+
+/* ---- Site-wide motion (MotionFx.tsx): card spotlight, lift, tilt. Reveals use the Web Animations API. ---- */
+html.fx main :is(.border.bg-panel, .border.bg-raised, [data-fx]) {
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.3s ease,
+    translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html.fx main :is(.border.bg-panel, .border.bg-raised, [data-fx]):hover {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-edge));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
+    0 18px 40px -22px color-mix(in srgb, var(--color-accent) 55%, rgb(0 0 0 / 0.6));
+  /* Fixed attachment: the glow sits at the pointer's viewport position, set once on <html>. */
+  background-image: radial-gradient(
+    420px circle at var(--fx-x, 50%) var(--fx-y, 50%),
+    color-mix(in srgb, var(--color-accent) 9%, transparent),
+    transparent 65%
+  );
+  background-attachment: fixed;
+}
+/* Clickable cards lift; large panels (tables, forms) only glow. */
+html.fx main :is(a, button):is(.border.bg-panel, .border.bg-raised):hover,
+html.fx main [data-fx]:hover {
+  translate: 0 -3px;
+}
+html.fx main tbody tr {
+  transition: background-color 0.2s ease;
+}
+html.fx main :is(button, a[class*="rounded"]):active {
+  scale: 0.97;
+}
+[data-tilt] {
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out;
+}
+html.fx [data-tilt]:hover {
+  transform: perspective(900px) rotateX(calc(var(--fx-ty, 0) * -8deg)) rotateY(calc(var(--fx-tx, 0) * 10deg));
+}
+[data-tilt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at calc((var(--fx-tx, 0) + 0.5) * 100%) calc((var(--fx-ty, -0.5) + 0.5) * 100%),
+    rgb(255 255 255 / 0.16),
+    transparent 55%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+html.fx [data-tilt]:hover::after {
+  opacity: 1;
+}

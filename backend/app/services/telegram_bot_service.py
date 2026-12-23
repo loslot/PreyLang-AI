@@ -212,7 +212,7 @@ def _msg_start(lang: str) -> Tuple[str, Dict[str, Any]]:
     markup = {"inline_keyboard": [_LANG_ROW, *_menu_markup(lang)["inline_keyboard"]]}
     mini_url = get_settings().mini_app_url
     if mini_url:
-        label = "🚀 បើកកម្មវិធី PreyLang AI" if lang == "km" else "🚀 Open PreyLang AI App"
+        label = "🚀 PreyLang AI Mini App"
         markup["inline_keyboard"].insert(0, [{"text": label, "web_app": {"url": mini_url}}])
     return text, markup
 
@@ -347,20 +347,19 @@ def _msg_safety(lang: str) -> str:
 
 
 def _msg_about(lang: str) -> str:
-    settings = get_settings()
-    map_url = f"{settings.public_web_url.rstrip('/')}/map"
+    # No website link here: inside Telegram, people use the Mini App (the button under /start).
     if lang == "km":
         return (
             "ℹ️ អំពី PreyLang-AI៖\n"
             "• ប្រភពទិន្នន័យ៖ NASA FIRMS (NOAA-20 និង NOAA-21 VIIRS 375 m), Open-Meteo, Open Development Cambodia (ODC), geoBoundaries។\n"
             "• សម្គាល់ AI៖ ចម្លើយសំណួរត្រូវបានសរសេរដោយ AI ផ្អែកលើទិន្នន័យផ្កាយរណប ហើយអាចមិនពេញលេញ ឬខ្វះចន្លោះ។ ផ្កាយរណបឆ្លងកាត់ពីរដងក្នុងមួយថ្ងៃ ហើយពពកអាចបាំងភ្លើង។\n"
-            f"• ផែនទីផ្ទាល់៖ {map_url}"
+            "• ផែនទីផ្ទាល់៖ បើក PreyLang AI Mini App (ប៊ូតុង 🚀 ក្រោម /start)"
         )
     return (
         "ℹ️ About PreyLang-AI:\n"
         "• Data sources: NASA FIRMS (NOAA-20 and NOAA-21 VIIRS 375 m), Open-Meteo, Open Development Cambodia (ODC), geoBoundaries.\n"
         "• AI notice: Answers are written with AI from satellite data and may be incomplete. Satellites pass roughly twice daily and clouds or canopy can hide fires.\n"
-        f"• Live map: {map_url}"
+        "• Live map: open the PreyLang AI Mini App (the 🚀 button under /start)"
     )
 
 

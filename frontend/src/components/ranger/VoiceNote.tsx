@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Mic, Square, Upload } from "lucide-react";
+import { Check, Loader2, Mic, RotateCcw, Square, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePrefs } from "@/lib/prefs";
 
@@ -12,6 +12,10 @@ const T = {
   noMic: { km: "មិនអាចប្រើមីក្រូហ្វូនបានទេ។ សូមអនុញ្ញាតមីក្រូហ្វូន ឬសរសេរដោយដៃ។", en: "The microphone is not available. Allow it, or type the note." },
   useRecorder: { km: "ថតសំឡេងដោយកម្មវិធីថតរបស់ទូរស័ព្ទ", en: "Record with your phone's recorder" },
   noSound: { km: "មិនបានថតសំឡេងទេ។ សូមព្យាយាមម្តងទៀត។", en: "Nothing was recorded. Please try again." },
+  review: { km: "ស្តាប់សំឡេងរបស់អ្នក មុនពេលប្រើវា", en: "Listen to your recording before using it" },
+  useIt: { km: "ប្រើ ហើយសរសេរជាអក្សរ", en: "Use it and turn into text" },
+  again: { km: "ថតម្តងទៀត", en: "Record again" },
+  cancel: { km: "បោះបង់", en: "Cancel" },
   tooBig: { km: "សំឡេងវែងពេក (អតិបរមាប្រហែល ២ នាទី)។", en: "The recording is too long (max about 2 minutes)." },
 };
 const MAX_SECONDS = 120;
@@ -36,7 +40,9 @@ function canRecordLive(): boolean {
  */
 export function VoiceNote({ token, onText }: { token: string; onText: (text: string) => void }) {
   const { t } = usePrefs();
-  const [state, setState] = useState<"idle" | "rec" | "busy">("idle");
+  const [state, setState] = useState<"idle" | "rec" | "review" | "busy">("idle");
+  // The finished recording waits here so the ranger can listen, then use it, record again or cancel.
+  const [take, setTake] = useState<{ blob: Blob; name: string; url: string } | null>(null);
   const [secs, setSecs] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(true);
@@ -52,6 +58,22 @@ export function VoiceNote({ token, onText }: { token: string; onText: (text: str
     rec.current?.stream.getTracks().forEach((tr) => tr.stop());
   }, []);
 
+  // Free the preview audio when it is replaced or the page closes.
+  useEffect(() => () => { if (take) URL.revokeObjectURL(take.url); }, [take]);
+
+  const hold = (blob: Blob, name: string) => {
+    if (!blob.size) { setState("idle"); return setError(t(T.noSound)); }
+    if (blob.size > MAX_BYTES) { setState("idle"); return setError(t(T.tooBig)); }
+    setTake({ blob, name, url: URL.createObjectURL(blob) });
+    setState("review");
+  };
+
+  const discard = () => {
+    setTake(null);
+    setError(null);
+    setState("idle");
+  };
+
   const upload = async (blob: Blob, name: string) => {
     if (!blob.size) return setError(t(T.noSound));
     if (blob.size > MAX_BYTES) return setError(t(T.tooBig));
@@ -63,10 +85,11 @@ export function VoiceNote({ token, onText }: { token: string; onText: (text: str
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Error ${res.status}`);
       if (data.text) onText(data.text);
+      setTake(null);
+      setState("idle");
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setState("idle");
+      setState("review"); // keep the recording so they can try again
     }
   };
 
@@ -74,6 +97,7 @@ export function VoiceNote({ token, onText }: { token: string; onText: (text: str
 
   const start = async () => {
     setError(null);
+    setTake(null);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -100,7 +124,7 @@ export function VoiceNote({ token, onText }: { token: string; onText: (text: str
       stream.getTracks().forEach((tr) => tr.stop());
       const mime = (r.mimeType || chunks[0]?.type || "audio/mp4").split(";")[0];
       const ext = mime.includes("webm") ? "webm" : mime.includes("ogg") ? "ogg" : "m4a";
-      void upload(new Blob(chunks, { type: mime }), `note.${ext}`);
+      hold(new Blob(chunks, { type: mime }), `note.${ext}`);
     };
     rec.current = r;
     // A timeslice makes Safari and older Android hand over data while recording, not only at the end.
@@ -118,15 +142,43 @@ export function VoiceNote({ token, onText }: { token: string; onText: (text: str
     e.target.value = "";
     if (!f) return;
     setError(null);
-    void upload(f, f.name || "note.m4a");
+    hold(f, f.name || "note.m4a");
   };
 
   const busy = state === "busy";
   const btn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-4 text-base font-medium transition-colors disabled:opacity-60";
 
+  const recordAgain = () => {
+    discard();
+    if (live) void start();
+    else fileInput.current?.click();
+  };
+
   return (
     <div className="flex flex-col gap-1.5">
-      {live ? (
+      {take && (state === "review" || busy) ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-edge bg-bg p-3">
+          <p className="text-[14px] text-muted">{t(T.review)}</p>
+          <audio controls src={take.url} className="w-full" />
+          <button
+            type="button"
+            onClick={() => void upload(take.blob, take.name)}
+            disabled={busy}
+            className={`${btn} border-accent bg-accent text-on-accent`}
+          >
+            {busy ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : <Check aria-hidden className="h-5 w-5" />}
+            {busy ? t(T.working) : t(T.useIt)}
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={recordAgain} disabled={busy} className={`${btn} border-edge text-text hover:border-accent`}>
+              <RotateCcw aria-hidden className="h-5 w-5" /> {t(T.again)}
+            </button>
+            <button type="button" onClick={discard} disabled={busy} className={`${btn} border-edge text-danger hover:border-danger`}>
+              <X aria-hidden className="h-5 w-5" /> {t(T.cancel)}
+            </button>
+          </div>
+        </div>
+      ) : live ? (
         <button
           type="button"
           onClick={state === "rec" ? stop : start}

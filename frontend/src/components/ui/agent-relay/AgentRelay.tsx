@@ -182,6 +182,21 @@ export default function AgentRelay({
             vectorEffect="non-scaling-stroke"
           />
         ))}
+        {/* A light that runs along every wire, in the tool's colour, staggered. */}
+        {agents.map((a, i) => (
+          <path
+            key={`spark-${a.id}`}
+            className="agent-relay__spark"
+            d={wire(i)}
+            pathLength="1"
+            stroke={a.color ?? "var(--ar-tint)"}
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeDasharray="0.14 1.2"
+            style={{ animationDelay: `${(i * 0.37) % 2.2}s`, color: a.color ?? "var(--ar-tint)" }}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
         {selected && (
           <g stroke="var(--ar-tint)" strokeWidth="1.6" strokeLinecap="round">
             <path d={d} opacity=".82" vectorEffect="non-scaling-stroke" />
