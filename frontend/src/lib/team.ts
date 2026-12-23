@@ -58,12 +58,12 @@ export const TEAM: Developer[] = [
     photo: "/team/sen-piseth.jpg",
   },
   {
-    name: { en: "NEAM Sovankimheng", km: "NEAM Sovankimheng" },
+    name: { en: "NEAMSOVAN Kimheng", km: "NEAMSOVAN Kimheng" },
     role: { en: "Documentation", km: "ឯកសារ" },
     bio: {
       en: "Wrote the project documents, report and user guides.",
       km: "សរសេរឯកសារគម្រោង របាយការណ៍ និងសៀវភៅណែនាំអ្នកប្រើ។",
     },
-    photo: undefined, // add "/team/neam-sovankimheng.jpg" once the photo is in public/team/
+    photo: "/team/neamsovan-kimheng-v2.jpg",
   },
 ];

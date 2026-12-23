@@ -124,7 +124,7 @@ export function LandingContent() {
       </BlurFade>
 
       <div className="relative">
-        <ForestBackground clouds />
+        <ForestBackground />
         <main className="relative mx-auto max-w-[1440px] px-5 pb-20 pt-2 md:px-10">
           {/* Key figures */}
           <section

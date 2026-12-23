@@ -14,13 +14,14 @@ export const FOREST_DEFAULTS = {
   leafSize: 1,          // leaf pixel scale
   zoom: 1,              // above 1 = closer to the trees, below 1 = higher up
   wind: 1,              // wind strength (0 = calm)
-  push: 1,              // how hard the cursor and clicks blow the leaves
   parallax: 1,          // how much the view leans with the mouse
   assemble: 4.5,        // intro length in seconds (0 = skip it)
   seed: 7,              // change it for a different forest
   background: [6 / 255, 6 / 255, 6 / 255], // colour the forest fades toward, 0 to 1 per channel
   ink: null,            // for light pages: colour of the shaded leaves, e.g. [0.05, 0.30, 0.20]
-  clouds: 0,            // 0 = off; up to 1 = clouds roll in while holding or scrolling (replaces the scroll flocks)
+  air: 0,               // 0 = off; up to 1 = strength of the wind streaks while holding or scrolling
+  airColor: [1, 1, 1],
+  clouds: 0,            // 0 = off; up to 1 = how thick the clouds get while holding or scrolling
   cloudColor: [1, 1, 1],
   reducedMotion: false  // true = still forest, no birds (the system setting is always respected)
 };
@@ -32,8 +33,8 @@ export function startForest(canvas, options = {}) {
   const MARGIN = 1.1;           // forest beyond the screen edge, for wind and parallax
   const CAMERA = 130;           // drone height
   const UNDERGROWTH = 0.08;     // share of leaves on the forest floor
-  const FLOCK_GAP = 0.8;        // seconds between scroll flocks
-  const MAX_BIRDS = 96, BLOWS = 6, RINGS = 4;
+  const FLOCK_GAP = 1.8;        // seconds between scroll flocks, so a flock leaves the screen before its slots are reused
+  const MAX_BIRDS = 280;
 
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: true, powerPreference: "high-performance" });
   if (!gl) return null;
@@ -63,7 +64,10 @@ export function startForest(canvas, options = {}) {
       vec3 fresh = mix(vec3(0.50, 0.78, 0.46), c / max(max(c.r, max(c.g, c.b)), 0.02) * 0.84, 0.5);
       return mix(uBg, mix(uInk.rgb, fresh, smoothstep(0.0, 0.55, dot(c, vec3(0.299, 0.587, 0.114)))), uOpacity * cover);
     }
-    if (uMono) c = vec3(pow(smoothstep(0.02, 0.92, dot(c, vec3(0.299, 0.587, 0.114))), 0.85));
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    float k = pow(smoothstep(0.02, 0.92, l), 0.85);
+    // Colour: same contrast as grayscale, but each crown keeps its own (slightly muted) green.
+    c = uMono ? vec3(k) : mix(vec3(l), c, 0.85) * (k / max(l, 0.02));
     return mix(uBg, min(c, 1.0), uOpacity);
   }
   const vec4 HIDDEN = vec4(2.0, 2.0, 2.0, 1.0);
@@ -78,9 +82,6 @@ export function startForest(canvas, options = {}) {
   uniform float uLeaf;
   uniform float uIntro;                 // 0 to 1
   uniform float uWind;
-  uniform float uPush;
-  uniform vec4 uBlow[${BLOWS}];         // x, y, strength, radius
-  uniform vec4 uRing[${RINGS}];         // x, y, start time, strength
   flat out vec3 vColor;
 
   const vec2 WIND = vec2(0.90, -0.436);
@@ -112,35 +113,6 @@ export function startForest(canvas, options = {}) {
     vec2 flutter = vec2(sin(beat), cos(beat * 0.83 + r * 9.0));
     p.xy += flutter * 0.07 * (0.25 + g) * min(uWind, 2.0) * step(0.5, p.z);
     float light = 1.0 + 0.16 * min(g, 1.5) * flutter.x;
-
-    // Cursor downwash: leaves part outward, get pressed down and shiver, then settle as strength fades.
-    vec2 shove = vec2(0.0);
-    float pressed = 0.0;
-    for (int i = 0; i < ${BLOWS}; i++) {
-      vec4 b = uBlow[i];
-      if (b.z < 0.004) continue;
-      vec2 d = p.xy - b.xy;
-      float q = dot(d, d) / (b.w * b.w);
-      if (q >= 1.0) continue;
-      float len = max(length(d), 0.05), w = (1.0 - q) * (1.0 - q) * b.z;
-      shove += d / len * w * smoothstep(0.0, 0.16, q) * (0.75 + 0.5 * r + 0.22 * sin(len * 2.4 - uTime * 15.0));
-      pressed += w;
-    }
-    // Click: a ring of wind travels outward.
-    for (int i = 0; i < ${RINGS}; i++) {
-      vec4 k = uRing[i];
-      float age = uTime - k.z;
-      if (k.w <= 0.0 || age < 0.0 || age > 3.2) continue;
-      vec2 d = p.xy - k.xy;
-      float len = max(length(d), 0.05), x = (len - age * 27.0) / 3.6;
-      float w = exp(-x * x) * k.w * (1.0 - age / 3.2);
-      shove += d / len * w * (0.8 + 0.7 * r);
-      light += 0.6 * w;
-    }
-    float amount = length(shove);
-    if (amount > 0.0) shove *= min(amount, 1.6) / amount;
-    p.xy += shove * uPush * 3.8 * (0.35 + 0.65 * min(high, 1.2));
-    p.z *= 1.0 - 0.42 * min(pressed * uPush, 1.0);
 
     // Slow cloud shadows.
     vec2 c = p.xy * 0.032 - uTime * vec2(0.045, -0.022);
@@ -241,46 +213,68 @@ export function startForest(canvas, options = {}) {
     o = vec4(vColor.rgb * a, a);
   }`;
 
-  // Clouds between the drone and the trees: one full-screen triangle of warped noise.
-  const CLOUD_VS = `#version 300 es
+  // Moving air over the trees: soft clouds that drift without changing shape (morphing noise reads as water),
+  // and thin streaks that run with the wind, each fading in and out along its length.
+  const AIR_VS = `#version 300 es
   out vec2 vAt;
   void main() {
     vAt = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
     gl_Position = vec4(vAt, 0.0, 1.0);
   }`;
 
-  const CLOUD_FS = `#version 300 es
+  const AIR_FS = `#version 300 es
   precision highp float;
   in vec2 vAt;
   uniform vec2 uHalf;     // half the view, in world units
-  uniform float uFlow;    // drift clock
+  uniform float uFlow;    // distance the air has travelled, in world units
   uniform float uSlide;   // moves with the scroll
-  uniform float uAmount;  // 0 clear, 1 cloudy
+  uniform float uPixel;   // one screen pixel, in world units
+  uniform float uAmount;  // 0 calm, 1 windy
   uniform float uStrength;
-  uniform vec3 uBg;
   uniform vec3 uColor;
+  uniform float uClouds;
+  uniform vec3 uCloudColor;
+  uniform vec3 uBg;
   out vec4 o;
   float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
-  float fbm(vec2 p) {
-    float sum = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { sum += a * noise(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.03 + 11.7; a *= 0.5; }
+  // Large separate shapes with puffy edges.
+  float puffs(vec2 p) {
+    float sum = 0.62 * noise(p), a = 0.21;
+    for (int i = 0; i < 4; i++) { p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.1 + 11.7; sum += a * noise(p); a *= 0.5; }
     return sum;
   }
+  // One set of streaks: rows across the wind, at most one streak per cell of a row.
+  float streaks(vec2 p, float row, float cell, float speed, float seed) {
+    p.y += 2.4 * sin(p.x * 0.07 + seed) + 0.5 * sin(p.x * 0.17 + seed * 2.0); // curved, so it never reads as rain
+    float lane = floor(p.y / row);
+    float r = hash(vec2(lane + 80.0, seed));
+    float x = (p.x - uFlow * speed * (0.75 + 0.5 * r)) / cell + r * 17.0;
+    float id = floor(x), h = hash(vec2(id + 300.0, lane + seed * 7.0));
+    float along = fract(x) / (0.45 + 0.5 * h);
+    if (h < 0.62 || along >= 1.0) return 0.0;
+    float off = abs(p.y - (lane + 0.3 + 0.4 * hash(vec2(lane + 9.0, id + 500.0))) * row);
+    float wide = max(0.17, uPixel) * (0.4 + 0.6 * along);
+    // Long thin tail, soft head.
+    return exp(-off * off / (wide * wide)) * along * along * smoothstep(1.0, 0.86, along) * (0.5 + 0.5 * h);
+  }
   void main() {
-    vec2 p = vAt * uHalf * 0.05 + vec2(-uFlow * 0.22, uFlow * 0.07 - uSlide) + 40.0;
-    vec2 bend = vec2(fbm(p + uFlow * 0.05), fbm(p + 5.2 - uFlow * 0.04));
-    vec2 q = p + 1.1 * bend;
-    float n = fbm(q);
-    // More of the sky fills in as the amount grows, instead of one flat fade.
-    float low = mix(0.78, 0.34, uAmount);
-    float body = smoothstep(low, low + 0.30, n) * smoothstep(0.0, 0.25, uAmount);
-    float sun = clamp(0.62 + 2.6 * (n - fbm(q + vec2(-0.16, 0.16))), 0.0, 1.0); // lit from the upper left
-    float a = body * uStrength;
-    o = vec4(mix(mix(uBg, uColor, 0.62), uColor, sun) * a, a);
+    vec2 w = normalize(vec2(1.0, -0.10));
+    vec2 p = vAt * uHalf + vec2(0.0, uSlide);
+    p = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
+    float a = streaks(p, 9.0, 60.0, 1.0, 1.0) + 0.6 * streaks(p, 6.5, 44.0, 0.7, 4.0);
+    a = min(a, 1.0) * uAmount * uStrength;
+
+    vec2 c = (p - vec2(uFlow * 0.3, 0.0)) * vec2(0.042, 0.058) + 60.0;
+    float n = puffs(c);
+    float low = mix(0.80, 0.47, uAmount); // clouds grow from their centres as the wind picks up
+    float body = smoothstep(low, low + 0.26, n) * smoothstep(0.0, 0.3, uAmount) * uClouds;
+    float sun = clamp(0.6 + 1.8 * (n - puffs(c + vec2(-0.14, 0.16))), 0.0, 1.0); // lit from the upper left
+    vec3 cloud = mix(mix(uBg, uCloudColor, 0.72), uCloudColor, sun);
+    o = vec4(cloud * body * (1.0 - a) + uColor * a, body + a - body * a);
   }`;
 
   function program(vs, fs) {
@@ -315,12 +309,13 @@ export function startForest(canvas, options = {}) {
     };
   }
 
-  const PALETTE = [ // colour, share of trees
-    [[0.46, 0.88, 0.62], 0.16], // mint
-    [[0.56, 0.84, 0.28], 0.20], // lime
-    [[0.36, 0.64, 0.28], 0.32], // mid green
-    [[0.18, 0.42, 0.22], 0.24], // dark green
-    [[0.72, 0.84, 0.28], 0.08]  // yellow-green
+  const PALETTE = [ // colour, share of trees: lowland evergreen forest seen from above
+    [[0.30, 0.52, 0.24], 0.30], // mid green
+    [[0.20, 0.40, 0.20], 0.26], // deep green
+    [[0.42, 0.56, 0.26], 0.18], // olive
+    [[0.36, 0.58, 0.38], 0.12], // blue-green
+    [[0.58, 0.66, 0.28], 0.09], // yellow-green new leaves
+    [[0.56, 0.46, 0.26], 0.05]  // bronze flush / dry crown
   ];
 
   /** Large trees first, then medium, then small ones in the gaps. */
@@ -355,7 +350,7 @@ export function startForest(canvas, options = {}) {
         const dx = Math.cos(th) * rr, dy = Math.sin(th) * rr, dome = Math.sqrt(Math.max(0, 1 - q * q * 0.96));
         clumps.push({
           tree, x: t.x + dx, y: t.y + dy, z: t.h * (0.40 + 0.60 * dome) + (rand() - 0.5) * size * 0.9,
-          r: size * (0.72 + 0.6 * rand()), nx: dx / t.r, ny: dy / t.r, nz: dome, tone: 0.82 + 0.36 * rand()
+          r: size * (0.72 + 0.6 * rand()), nx: dx / t.r, ny: dy / t.r, nz: dome, tone: 0.72 + 0.56 * rand()
         });
       }
     });
@@ -416,7 +411,7 @@ export function startForest(canvas, options = {}) {
       const face = Math.max(0, (nx * sun[0] + ny * sun[1] + nz * sun[2]) / n);
       X[i] = clamp(x, -hw, hw); Y[i] = clamp(y, -hh, hh); Z[i] = z; owner[i] = c.tree;
       // Sun on the leaf, darker between clumps and low in the crown.
-      lit[i] = (0.16 + 1.05 * face * face) * (0.42 + 0.58 * up) * (0.35 + 0.65 * smooth(0.3, 0.85, z / t.h)) * c.tone * (0.78 + 0.44 * rand());
+      lit[i] = (0.16 + 1.05 * face * face) * (0.42 + 0.58 * up) * (0.35 + 0.65 * smooth(0.3, 0.85, z / t.h)) * c.tone * (0.9 + 0.2 * rand());
       const g = (((Y[i] + hh) / cell) | 0) * cols + (((X[i] + hw) / cell) | 0);
       if (z > height[g]) height[g] = z;
     }
@@ -450,7 +445,7 @@ export function startForest(canvas, options = {}) {
           X[i] = (rand() * 2 - 1) * hw; Y[i] = (rand() * 2 - 1) * hh;
           if (at(height, X[i], Y[i]) < 1.5) break;
         }
-        Z[i] = rand() * rand() * 1.1; lit[i] = 0.10 + 0.22 * rand();
+        Z[i] = rand() * rand() * 1.1; lit[i] = 0.05 + 0.13 * rand();
         base = PALETTE[3][0]; tx = X[i]; ty = Y[i]; phase = rand();
       } else {
         const t = trees[owner[i]];
@@ -513,7 +508,6 @@ export function startForest(canvas, options = {}) {
       birdsUntil = Math.max(birdsUntil, start + life);
     }
     birdsChanged = true;
-    addRing(x, y, 0.35); // the take-off shakes the leaves a little
   }
 
   let lastFlock = -Infinity;
@@ -522,12 +516,12 @@ export function startForest(canvas, options = {}) {
     if (!forest || still || !visible || !ready() || time - lastFlock < FLOCK_GAP || CONFIG.flock < 1) return;
     lastFlock = time;
     const x = (Math.random() - 0.5) * forest.viewW * 0.6, y = (0.12 + Math.random() * 0.25) * forest.viewH;
-    release(Math.min(CONFIG.flock, MAX_BIRDS), x, up ? -y : y, (up ? 1 : -1) * Math.PI / 2, 5.5);
+    release(Math.min(CONFIG.flock, MAX_BIRDS), x, up ? -y : y, (up ? 1 : -1) * Math.PI / 2, 9);
   }
 
   // ------------------------------------------------------------------ GPU objects
 
-  let cloudProg, noVao;
+  let airProg, noVao;
   let leafProg, birdProg, leafVao, birdVao, birdBuffer, birdCount, leafBuffers = [];
 
   function buffer(loc, data, size, type, normalised, stride = 0, offset = 0, divisor = 0) {
@@ -543,7 +537,7 @@ export function startForest(canvas, options = {}) {
   function setupGl() {
     leafProg = program(LEAF_VS, LEAF_FS);
     birdProg = program(BIRD_VS, BIRD_FS);
-    cloudProg = program(CLOUD_VS, CLOUD_FS);
+    airProg = program(AIR_VS, AIR_FS);
     noVao = gl.createVertexArray();
     const pts = birdPoints();
     birdCount = pts.length / 4;
@@ -590,15 +584,9 @@ export function startForest(canvas, options = {}) {
   const intro = () => (still || !introLength() ? 1 : clamp((time - introStart) / introLength(), 0, 1));
   const ready = () => intro() >= 1;
 
-  const mouse = { x: 0, y: 0, inside: false, sx: 0, sy: 0, power: 0, leanX: 0, leanY: 0, travel: 0, dx: 0, dy: 0, lastBirds: -Infinity, dropX: 0, dropY: 0 };
-  const blows = new Float32Array(BLOWS * 4), rings = new Float32Array(RINGS * 4);
-  let nextBlow = 1, nextRing = 0;
-  const sky = { amount: 0, flow: 0, slide: 0, slideTo: 0, heldAt: Infinity, scrollUntil: -Infinity };
+  const mouse = { x: 0, y: 0, inside: false, leanX: 0, leanY: 0, travel: 0, dx: 0, dy: 0, lastBirds: -Infinity };
+  const air = { amount: 0, flow: 0, slide: 0, slideTo: 0, heldAt: Infinity, scrollUntil: -Infinity };
 
-  function addRing(x, y, power) {
-    rings.set([x, y, time, power], nextRing * 4);
-    nextRing = (nextRing + 1) % RINGS;
-  }
   const local = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const over = (px, py) => px >= 0 && py >= 0 && px <= width && py <= height;
   // Canvas pixels to world, at the height of an average tree top.
@@ -658,7 +646,7 @@ export function startForest(canvas, options = {}) {
       const dx = x - mouse.x, dy = y - mouse.y;
       mouse.travel += Math.hypot(dx, dy);
       mouse.dx = mouse.dx * 0.8 + dx; mouse.dy = mouse.dy * 0.8 + dy;
-    } else { mouse.sx = mouse.dropX = x; mouse.sy = mouse.dropY = y; mouse.travel = 0; mouse.dx = mouse.dy = 0; }
+    } else { mouse.travel = 0; mouse.dx = mouse.dy = 0; }
     mouse.x = x; mouse.y = y; mouse.inside = true;
     mouse.leanToX = clamp((px / width) * 2 - 1, -1, 1);
     mouse.leanToY = clamp(1 - (py / height) * 2, -1, 1);
@@ -673,26 +661,22 @@ export function startForest(canvas, options = {}) {
   window.addEventListener("blur", leave, { signal });
   window.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") leave(); }, { passive: true, signal });
   window.addEventListener("pointercancel", leave, { passive: true, signal });
-  window.addEventListener("pointerdown", (e) => {
-    const [px, py] = local(e);
-    if (!still && forest && visible && over(px, py)) addRing(...toWorld(px, py), 1);
-  }, { passive: true, signal });
 
-  // Press and hold: clouds gather after a short moment, so plain clicks do not trigger them.
-  const letGo = () => { sky.heldAt = Infinity; };
+  // Press and hold: the wind picks up after a short moment, so plain clicks do not trigger them.
+  const letGo = () => { air.heldAt = Infinity; };
   window.addEventListener("pointerdown", (e) => {
     // Dragging a slider or pressing a button is not "holding the forest".
     if (e.target instanceof Element && e.target.closest("a, button, input, select, textarea, label, [role=slider]")) return;
-    if (!still && visible && e.button === 0 && over(...local(e))) sky.heldAt = time;
+    if (!still && visible && e.button === 0 && over(...local(e))) air.heldAt = time;
   }, { passive: true, signal });
   for (const type of ["pointerup", "pointercancel", "contextmenu", "dragstart", "blur"]) window.addEventListener(type, letGo, { signal });
 
   /** d = scrolled distance in pixels, positive when moving down the page. */
   function scrolled(d) {
-    if (!(CONFIG.clouds > 0)) return scrollFlock(d > 0);
     if (still || !visible) return;
-    sky.scrollUntil = time + 0.45;
-    sky.slideTo += clamp(d, -160, 160) * 0.0011;
+    scrollFlock(d > 0);
+    air.scrollUntil = time + 0.45;
+    air.slideTo += clamp(d, -160, 160) * 0.012;
   }
 
   window.addEventListener("wheel", (e) => { if (e.deltaY) scrolled(e.deltaY * 0.25); }, { passive: true, signal });
@@ -726,42 +710,34 @@ export function startForest(canvas, options = {}) {
 
   function updateInput(dt) {
     const near = (rate) => 1 - Math.exp(-dt * rate);
-    mouse.sx += (mouse.x - mouse.sx) * near(12);
-    mouse.sy += (mouse.y - mouse.sy) * near(12);
-    mouse.power += ((mouse.inside ? 1 : 0) - mouse.power) * near(mouse.inside ? 5 : 2);
     mouse.leanX += ((mouse.leanToX || 0) - mouse.leanX) * near(2.5);
     mouse.leanY += ((mouse.leanToY || 0) - mouse.leanY) * near(2.5);
-    // Slot 0 follows the cursor; the others are left behind as a wake that fades out.
-    blows.set([mouse.sx, mouse.sy, mouse.power, 7.5], 0);
-    for (let i = 1; i < BLOWS; i++) blows[i * 4 + 2] *= Math.exp(-dt * 2.4);
-    if (mouse.inside && Math.hypot(mouse.sx - mouse.dropX, mouse.sy - mouse.dropY) > 3.5) {
-      blows.set([mouse.dropX, mouse.dropY, 0.6 * mouse.power, 6], nextBlow * 4);
-      nextBlow = (nextBlow % (BLOWS - 1)) + 1;
-      mouse.dropX = mouse.sx; mouse.dropY = mouse.sy;
-    }
   }
 
-  function updateSky(dt) {
-    if (!(CONFIG.clouds > 0)) { sky.amount = 0; return; }
-    const target = time - sky.heldAt > 0.18 ? 1 : time < sky.scrollUntil ? 0.8 : 0;
-    sky.amount += (target - sky.amount) * (1 - Math.exp(-dt * (target > sky.amount ? 2.2 : 0.9)));
-    if (target === 0 && sky.amount < 0.004) sky.amount = 0;
-    sky.flow += dt * (0.35 + 0.9 * sky.amount);
-    sky.slide += (sky.slideTo - sky.slide) * (1 - Math.exp(-dt * 4));
+  function updateAir(dt) {
+    if (!(CONFIG.air > 0)) { air.amount = 0; return; }
+    const target = time - air.heldAt > 0.18 ? 1 : time < air.scrollUntil ? 0.8 : 0;
+    air.amount += (target - air.amount) * (1 - Math.exp(-dt * (target > air.amount ? 2.2 : 0.9)));
+    if (target === 0 && air.amount < 0.004) air.amount = 0;
+    air.flow += dt * (9 + 17 * air.amount);
+    air.slide += (air.slideTo - air.slide) * (1 - Math.exp(-dt * 4));
   }
 
-  function drawSky() {
-    if (still || sky.amount <= 0) return;
-    const u = cloudProg.u;
-    gl.useProgram(cloudProg.prog);
+  function drawAir() {
+    if (still || air.amount <= 0) return;
+    const u = airProg.u;
+    gl.useProgram(airProg.prog);
     gl.bindVertexArray(noVao);
     gl.uniform2f(u.uHalf, width / unit / 2, height / unit / 2);
-    gl.uniform1f(u.uFlow, sky.flow);
-    gl.uniform1f(u.uSlide, sky.slide);
-    gl.uniform1f(u.uAmount, sky.amount);
-    gl.uniform1f(u.uStrength, clamp(CONFIG.clouds, 0, 1));
+    gl.uniform1f(u.uFlow, air.flow);
+    gl.uniform1f(u.uSlide, air.slide);
+    gl.uniform1f(u.uAmount, air.amount);
+    gl.uniform1f(u.uPixel, 1 / (unit * dpr));
+    gl.uniform1f(u.uStrength, clamp(CONFIG.air, 0, 1));
+    gl.uniform3fv(u.uColor, CONFIG.airColor);
+    gl.uniform1f(u.uClouds, clamp(CONFIG.clouds, 0, 1));
+    gl.uniform3fv(u.uCloudColor, CONFIG.cloudColor);
     gl.uniform3fv(u.uBg, CONFIG.background);
-    gl.uniform3fv(u.uColor, CONFIG.cloudColor);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -796,13 +772,11 @@ export function startForest(canvas, options = {}) {
     const thin = Math.min(1, forest.count / 1e6) * quality;
     gl.uniform1f(u.uLeaf, (0.165 * CONFIG.leafSize) / Math.sqrt(thin) / Math.max(0.2, CONFIG.zoom));
     gl.uniform1f(u.uIntro, intro());
-    gl.uniform1f(u.uWind, still ? 0 : Math.max(0, CONFIG.wind));
-    gl.uniform1f(u.uPush, still ? 0 : Math.max(0, CONFIG.push));
-    gl.uniform4fv(u.uBlow, blows);
-    gl.uniform4fv(u.uRing, rings);
+    gl.uniform1f(u.uWind, still ? 0 : Math.max(0, CONFIG.wind) * (1 + 0.9 * air.amount)); // scrolling sends a gust through the trees
     gl.bindVertexArray(leafVao);
     gl.drawArrays(gl.POINTS, 0, Math.round(forest.count * quality));
 
+    drawAir(); // over the trees, under the birds
     if (still || time > birdsUntil) return;
     gl.bindVertexArray(birdVao);
     if (birdsChanged) {
@@ -833,12 +807,11 @@ export function startForest(canvas, options = {}) {
       const dt = clamp(ms / 1000, 0, 0.1);
       time += dt;
       updateInput(dt);
-      updateSky(dt);
+      updateAir(dt);
       if (forest) watchSpeed(ms);
       if (forest && !introFlock && time - introStart > introLength() + 0.6) { introFlock = true; scrollFlock(true); }
     }
     draw();
-    if (forest) drawSky();
     if (!still && visible && !document.hidden) raf = requestAnimationFrame(frame);
   }
   function wake() {
@@ -852,7 +825,7 @@ export function startForest(canvas, options = {}) {
   const applyMotion = () => {
     if (still === wantsStill()) return;
     still = wantsStill();
-    blows.fill(0); rings.fill(0); mouse.power = mouse.leanX = mouse.leanY = 0; mouse.inside = false;
+    mouse.leanX = mouse.leanY = 0; mouse.inside = false;
     birdData.fill(0); birdsUntil = 0; birdsChanged = true;
     introStart = time - introLength(); introFlock = true;
     wake();

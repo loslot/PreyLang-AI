@@ -7,35 +7,46 @@ type Forest = { update: (next: object) => void; stop: () => void };
 
 // Page colours (--color-bg in globals.css), so the forest fades into the page without an edge.
 const PAGE = { dark: [15, 26, 20], light: [246, 250, 247] };
-/** How strongly the forest and the birds show behind the text, 0 to 1. */
-const OPACITY = { dark: 0.1, light: 0.19 };
+/** How strongly the forest shows behind the text, 0 to 1. */
+const OPACITY = { dark: 0.13, light: 0.19 };
 /** Light theme: green trees with this colour in the shade, since grey on white looks like stone. */
 const INK = { dark: null, light: [0.1, 0.42, 0.25] };
-const BIRD_SIZE = 0.55;
+/** Birds stand out more than the trees, so the flock is seen taking off. */
+const BIRD_OPACITY = { dark: 0.48, light: 0.5 };
+/** Many small birds rather than a few big ones. */
+const BIRD_SIZE = 0.22;
+const FLOCK = 38;
+const HOVER_BIRDS = 8;
+/** How clearly the wind streaks show, 0 to 1, and their colour. */
+const AIR = { dark: 0.22, light: 0.9 };
+const AIR_COLOR = { dark: [0.78, 0.9, 0.84], light: [1, 1, 1] };
 /** How thick the clouds get, 0 to 1, and their colour. */
-const CLOUDS = { dark: 0.3, light: 0.85 };
+const CLOUDS = { dark: 0.32, light: 0.88 };
 const CLOUD_COLOR = { dark: [0.62, 0.74, 0.69], light: [1, 1, 1] };
 
 /**
  * Living forest canopy behind a page section. Fills the nearest `relative` parent, which must have no
  * background of its own, and stops drawing while that parent is off screen. Decoration only.
+ * Scrolling sends a gust of wind through the trees, brings in drifting clouds and startles a flock of birds.
  */
-export function ForestBackground({ clouds = false }: {
-  /** Clouds roll in while the visitor holds the mouse or scrolls, instead of the scroll flocks. */
-  clouds?: boolean;
-}) {
+export function ForestBackground() {
   const { theme, reduceMotion } = usePrefs();
   const host = useRef<HTMLDivElement>(null);
   const forest = useRef<Forest | null>(null);
   const mode = theme === "light" ? "light" : "dark";
   const look = {
     background: PAGE[mode].map((c) => c / 255),
+    blackAndWhite: false, // natural greens; grayscale read as static noise
     opacity: OPACITY[mode],
-    birdOpacity: OPACITY[mode] * (mode === "light" ? 2.6 : 1),
+    birdOpacity: BIRD_OPACITY[mode],
     ink: INK[mode],
-    clouds: clouds ? CLOUDS[mode] : 0,
+    air: AIR[mode],
+    airColor: AIR_COLOR[mode],
+    clouds: CLOUDS[mode],
     cloudColor: CLOUD_COLOR[mode],
     birdSize: BIRD_SIZE,
+    flock: FLOCK,
+    hoverBirds: HOVER_BIRDS,
     leafSize: 0.85,
     reducedMotion: reduceMotion,
   };
@@ -72,7 +83,7 @@ export function ForestBackground({ clouds = false }: {
 
   useEffect(() => {
     forest.current?.update(latest.current);
-  }, [mode, reduceMotion, clouds]);
+  }, [mode, reduceMotion]);
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">

@@ -202,21 +202,18 @@ export default function AboutPage() {
 
       {/* Starts under the hero's wavy edge and runs through the footer, so the forest shows in both gaps. */}
       <div className="relative -mt-28 flex flex-1 flex-col overflow-x-clip pt-28 md:-mt-36 md:pt-36">
-      <ForestBackground clouds />
+      <ForestBackground />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-20 px-5 py-14 md:px-8 md:py-20">
         {/* Mission & vision */}
         <section>
           <SectionHeading index="01">{t(T.purposeTitle)}</SectionHeading>
-          <div className="relative px-1 pb-16 pt-16 md:px-4 md:pb-28 md:pt-28">
-            {/* Big faded words behind the cards. */}
-            <span aria-hidden className="pointer-events-none absolute right-2 top-0 select-none text-5xl font-black leading-none tracking-tight text-text/10 md:right-4 md:text-[7rem]">
+          <div className="relative px-1 md:px-4">
+            {/* Big faded words above and below the cards (in flow, so the cards never cover them). */}
+            <span aria-hidden className="pointer-events-none -mb-2 block select-none text-right text-5xl font-black leading-none tracking-tight text-text/15 md:-mb-4 md:text-[7rem]">
               {PURPOSE[0].word}
             </span>
-            <span aria-hidden className="pointer-events-none absolute bottom-0 left-2 select-none text-5xl font-black leading-none tracking-tight text-text/10 md:left-4 md:text-[7rem]">
-              {PURPOSE[1].word}
-            </span>
 
-            <div className="relative space-y-12 md:space-y-16">
+            <div className="relative space-y-8 md:space-y-10">
               {PURPOSE.map(({ image, title, body }, i) => {
                 const flip = i % 2 === 1; // Vision: text left, photo right.
                 return (
@@ -242,6 +239,10 @@ export default function AboutPage() {
                 );
               })}
             </div>
+
+            <span aria-hidden className="pointer-events-none -mt-2 block select-none text-left text-5xl font-black leading-none tracking-tight text-text/15 md:-mt-4 md:text-[7rem]">
+              {PURPOSE[1].word}
+            </span>
           </div>
         </section>
 
