@@ -35,6 +35,10 @@ async def lifespan(_: FastAPI):
         from app.services.scheduler import live_import_loop
 
         tasks.append(asyncio.create_task(live_import_loop()))
+    if s.mini_audio_warmup:
+        from app.services.mini_audio import warm_quiz_audio
+
+        tasks.append(asyncio.create_task(warm_quiz_audio()))
     # Always started: it reads AUTO_*_ENABLED and the times from backend/.env on every tick.
     from app.services.scheduler import dispatch_loop
 

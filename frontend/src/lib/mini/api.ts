@@ -126,6 +126,8 @@ export const mini = {
   lessons: () => json<Lesson[]>("GET", "/lessons"),
   quiz: () => json<QuizQuestion[]>("GET", "/quiz"),
   check: (question_id: number, choice: number) => json<QuizCheck>("POST", "/quiz/check", { question_id, choice }),
+  /** MP3 of the question and its choices, or of the right answer and why, read aloud. */
+  quizAudioUrl: (id: number, lang: "km" | "en", part: "question" | "answer") => `/api/v1/mini/quiz/${id}/audio?lang=${lang}&part=${part}`,
   submitQuiz: (answers: Record<number, number>) => json<{ score: number; total: number; saved: boolean }>("POST", "/quiz/submit", { answers }),
   me: () => json<MiniMe>("GET", "/me"),
   setLanguage: (language: Lang) => json<MiniMe>("PUT", "/me", { language }),

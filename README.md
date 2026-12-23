@@ -20,7 +20,7 @@ docker compose up -d postgres
 **Terminal 2 – Backend** (FastAPI on http://localhost:8002):
 ```bash
 cd /d/competition/PreyLang-AI/backend
-source .venv/bin/activate
+source .venv/Scripts/activate
 uvicorn app.main:app --reload --port 8002
 ```
 

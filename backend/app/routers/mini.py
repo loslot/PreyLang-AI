@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -29,7 +29,7 @@ from app.models import (
     User,
 )
 from app.security import aware, client_ip, require_admin, utcnow
-from app.services import mini_chat_service
+from app.services import mini_audio, mini_chat_service
 from app.services.audit import log_event
 from app.services.mini_auth import mini_user, mini_user_optional
 from app.services.mini_chat_service import PROVINCES_KM
@@ -105,6 +105,20 @@ def quiz(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
     """Questions without the answers; /quiz/check gives the answer after the user chose."""
     return [{"id": q.id, "question": {"en": q.question_en, "km": q.question_km},
              "options": {"en": q.options_en, "km": q.options_km}} for q in _questions(db)]
+
+
+@router.get("/quiz/{qid}/audio")
+async def quiz_audio(qid: int, lang: Literal["km", "en"] = "km", part: Literal["question", "answer"] = "question",
+                     db: Session = Depends(get_db)) -> Response:
+    """The question with its choices (part=question), or the right answer and why (part=answer), read aloud."""
+    q = db.get(MiniQuizQuestion, qid)
+    if q is None or not q.published:
+        raise HTTPException(status_code=404, detail="Question not found.")
+    try:
+        data = await mini_audio.speech(db, mini_audio.quiz_text(q, lang, part), lang)
+    except mini_audio.AudioUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Sound is not available right now.") from exc
+    return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 class CheckIn(BaseModel):

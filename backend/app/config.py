@@ -100,6 +100,8 @@ class Settings(BaseSettings):
 
     # Telegram Mini App (/mini). Sign-in data from Telegram is accepted for this many hours.
     mini_auth_max_age_hours: int = 24
+    # Make every quiz read-aloud recording in the background when the server starts.
+    mini_audio_warmup: bool = True
     # Local testing in a normal browser without Telegram. Ignored when ENVIRONMENT=production.
     mini_dev_login: bool = False
 

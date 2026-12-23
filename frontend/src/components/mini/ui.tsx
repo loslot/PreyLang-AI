@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, MessageCircle, Phone } from "lucide-react";
+import { ChevronRight, Loader2, MessageCircle, Phone, Square, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { S } from "@/lib/mini/strings";
 import { openUrl, tap } from "@/lib/mini/telegram";
@@ -205,4 +205,67 @@ export function useLoad<T>(fn: () => Promise<T>, key: string): { data: T | null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` describes everything fn depends on
   }, [key, n]);
   return { data: state.key === key ? state.data : null, error: state.key === key ? state.error : null, retry: () => setN((x) => x + 1) };
+}
+
+// One player for the whole app, so starting a new sound stops the last one.
+let player: HTMLAudioElement | null = null;
+let stopOwner: (() => void) | null = null;
+
+/** 🔊 button: plays an MP3 read-aloud (Khmer or English). Tap again to stop. */
+export function Speak({ src, className = "" }: { src: string; className?: string }) {
+  const { t } = useMini();
+  const [state, setState] = useState<"idle" | "loading" | "playing" | "error">("idle");
+
+  useEffect(() => {
+    setState("idle");
+    return () => {
+      if (player && player.dataset.src === src) {
+        player.pause();
+        stopOwner = null;
+      }
+    };
+  }, [src]);
+
+  const toggle = () => {
+    tap();
+    if (state === "playing" || state === "loading") {
+      player?.pause();
+      setState("idle");
+      return;
+    }
+    stopOwner?.();
+    player?.pause();
+    player = player ?? new Audio();
+    const p = player;
+    p.dataset.src = src;
+    p.src = src;
+    const done = () => setState("idle");
+    stopOwner = done;
+    p.onplaying = () => setState("playing");
+    p.onended = done;
+    p.onpause = done;
+    p.onerror = () => setState("error");
+    setState("loading");
+    p.play().catch((e: unknown) => {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setState("error");
+    });
+  };
+
+  const label = state === "playing" ? t(S.stopSound) : state === "loading" ? t(S.soundLoading) : t(S.listen);
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={label}
+        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-[1.5px] px-3.5 py-1.5 text-[14px] font-semibold transition-transform active:scale-[0.97] ${
+          state === "playing" ? "border-accent bg-accent text-on-accent" : "border-edge bg-panel text-text"
+        }`}
+      >
+        {state === "playing" ? <Square aria-hidden className="h-4 w-4" /> : state === "loading" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Volume2 aria-hidden className="h-4 w-4" />}
+        {label}
+      </button>
+      {state === "error" && <span role="status" className="text-[13px] text-muted">{t(S.noSound)}</span>}
+    </span>
+  );
 }
