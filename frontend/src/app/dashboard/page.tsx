@@ -37,6 +37,7 @@ import { S } from "@/lib/strings";
 import { cambodiaTime } from "@/lib/time";
 import { SAFETY_STEPS, U } from "@/lib/userStrings";
 import { LD } from "@/lib/publicStrings";
+import { Reveal } from "@/components/ui/Reveal";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { FireAnalytics } from "@/components/live/FireAnalytics";
 import { AreaPicker } from "@/components/user/AreaPicker";
@@ -292,68 +293,70 @@ export default function UserDashboard() {
 
       <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
         {/* Status: one clear answer for the followed areas. Never "safe". */}
-        <section
-          aria-live="polite"
-          className={`${CARD} p-5 md:p-6`}
-        >
-          <p className="text-sm text-muted">{t(D.hello)}{me?.name ? `, ${me.name}` : ""}</p>
-          {failed ? (
-            <p className="mt-3 text-xl text-text">{t(S.serverDown)}</p>
-          ) : !status ? (
-            <div className="mt-4 space-y-3">
-              <div className="h-10 w-2/3 animate-pulse rounded-lg bg-raised" />
-              <div className="grid grid-cols-3 gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-raised" />)}</div>
-            </div>
-          ) : (
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.page, ease: EASE }}>
-              <div className="mt-3 flex items-center gap-4">
-                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${hot ? "bg-fire/15 text-fire" : "bg-raised text-muted"}`}>
-                  {hot ? <Flame aria-hidden className="h-6 w-6" /> : <CircleDashed aria-hidden className="h-6 w-6" />}
-                </span>
-                <div className="min-w-0">
-                  <h1 className="text-2xl font-semibold leading-tight tracking-tight text-text md:text-3xl">
-                    {hot ? t(U.statusFires) : status === "no_fires_detected" ? t(U.statusNone) : status === "no_data" ? t(U.statusNoData) : t(U.statusNoAreas)}
-                  </h1>
-                  {hot && (
-                    <p className="mt-0.5 text-sm text-muted">
-                      {t(D.areasWithFires)}: <span className="num text-text">{withFire.length} / {followed.length}</span>
-                    </p>
-                  )}
-                </div>
+        <Reveal distance={24}>
+          <section
+            aria-live="polite"
+            className={`${CARD} p-5 md:p-6`}
+          >
+            <p className="text-sm text-muted">{t(D.hello)}{me?.name ? `, ${me.name}` : ""}</p>
+            {failed ? (
+              <p className="mt-3 text-xl text-text">{t(S.serverDown)}</p>
+            ) : !status ? (
+              <div className="mt-4 space-y-3">
+                <div className="h-10 w-2/3 animate-pulse rounded-lg bg-raised" />
+                <div className="grid grid-cols-3 gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-raised" />)}</div>
               </div>
+            ) : (
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.page, ease: EASE }}>
+                <div className="mt-3 flex items-center gap-4">
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${hot ? "bg-fire/15 text-fire" : "bg-raised text-muted"}`}>
+                    {hot ? <Flame aria-hidden className="h-6 w-6" /> : <CircleDashed aria-hidden className="h-6 w-6" />}
+                  </span>
+                  <div className="min-w-0">
+                    <h1 className="text-2xl font-semibold leading-tight tracking-tight text-text md:text-3xl">
+                      {hot ? t(U.statusFires) : status === "no_fires_detected" ? t(U.statusNone) : status === "no_data" ? t(U.statusNoData) : t(U.statusNoAreas)}
+                    </h1>
+                    {hot && (
+                      <p className="mt-0.5 text-sm text-muted">
+                        {t(D.areasWithFires)}: <span className="num text-text">{withFire.length} / {followed.length}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
 
-              {status === "no_areas" && (
-                <button type="button" onClick={openEditor} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 font-medium text-on-accent transition hover:brightness-110">
-                  <MapPinned aria-hidden className="h-4 w-4" /> {t(U.follow)}
-                </button>
-              )}
+                {status === "no_areas" && (
+                  <button type="button" onClick={openEditor} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 font-medium text-on-accent transition hover:brightness-110">
+                    <MapPinned aria-hidden className="h-4 w-4" /> {t(U.follow)}
+                  </button>
+                )}
 
-              {followed.length > 0 && (
-                <dl className="mt-5 grid grid-cols-3 divide-x divide-edge border-y border-edge py-4">
-                  <Stat label={t(D.firesInAreas)} hot={firesInAreas > 0} value={status === "no_data" ? "—" : <RollingNumber value={firesInAreas} />} />
-                  <Stat
-                    label={t(D.newSinceShort)}
-                    hot={!!ov?.new_since_last_visit}
-                    value={ov?.previous_visit === null ? "—" : <RollingNumber value={ov?.new_since_last_visit ?? 0} />}
-                  />
-                  <Stat label={t(D.following)} value={followed.length} />
-                </dl>
-              )}
+                {followed.length > 0 && (
+                  <dl className="mt-5 grid grid-cols-3 divide-x divide-edge border-y border-edge py-4">
+                    <Stat label={t(D.firesInAreas)} hot={firesInAreas > 0} value={status === "no_data" ? "—" : <RollingNumber value={firesInAreas} />} />
+                    <Stat
+                      label={t(D.newSinceShort)}
+                      hot={!!ov?.new_since_last_visit}
+                      value={ov?.previous_visit === null ? "—" : <RollingNumber value={ov?.new_since_last_visit ?? 0} />}
+                    />
+                    <Stat label={t(D.following)} value={followed.length} />
+                  </dl>
+                )}
 
-              <p className="mt-4 text-sm text-muted">
-                {day && <>{t(U.nasaDay)} <span className="text-text">{day}</span> · </>}
-                {t(U.lastUpdate)}: <span className="num text-text">{ov?.last_import_finished_at ? `${cambodiaTime(ov.last_import_finished_at, lang)} ICT` : "—"}</span>
-                {ov?.stale && <span className="ml-1 text-warn">· {t(S.oldData)}</span>}
-              </p>
-              {ov?.previous_visit === null && <p className="mt-1 text-[14px] text-muted">{t(U.firstVisit)}</p>}
-              {(status === "no_fires_detected" || hot) && (
-                <p className="mt-2 flex gap-2 text-[14px] text-muted">
-                  <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" /> {t(U.missNote)}
+                <p className="mt-4 text-sm text-muted">
+                  {day && <>{t(U.nasaDay)} <span className="text-text">{day}</span> · </>}
+                  {t(U.lastUpdate)}: <span className="num text-text">{ov?.last_import_finished_at ? `${cambodiaTime(ov.last_import_finished_at, lang)} ICT` : "—"}</span>
+                  {ov?.stale && <span className="ml-1 text-warn">· {t(S.oldData)}</span>}
                 </p>
-              )}
-            </motion.div>
-          )}
-        </section>
+                {ov?.previous_visit === null && <p className="mt-1 text-[14px] text-muted">{t(U.firstVisit)}</p>}
+                {(status === "no_fires_detected" || hot) && (
+                  <p className="mt-2 flex gap-2 text-[14px] text-muted">
+                    <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" /> {t(U.missNote)}
+                  </p>
+                )}
+              </motion.div>
+            )}
+          </section>
+        </Reveal>
 
         {/* Map on phones and tablets sits right under the status */}
         {wide === false && (
@@ -363,63 +366,67 @@ export default function UserDashboard() {
         )}
 
         {/* Followed areas with a 7-day trend */}
-        <section className={`${CARD} p-5 md:p-6`}>
-          <CardTitle
-            icon={MapPinned}
-            action={
-              <button type="button" onClick={openEditor}
-                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-edge px-3 text-sm text-text transition hover:border-accent">
-                <Pencil aria-hidden className="h-4 w-4" /> {followed.length ? t(U.editAreas) : t(U.follow)}
-              </button>
-            }
-          >
-            {t(U.myAreas)}
-          </CardTitle>
-          {ov && ov.areas.length > 0 ? (
-            <ul className="-mx-3 divide-y divide-edge border-t border-edge">
-              {areas.map((a) => {
-                const fires = a.fires_today ?? 0;
-                const box = areaBox(a.name);
-                return (
-                  <li key={a.name}>
-                    <button
-                      type="button"
-                      disabled={!box}
-                      onClick={() => { if (box) { focusOn({ bbox: box }); scrollToMap(); } }}
-                      title={t(D.showOnMap)}
-                      className="group flex w-full items-center gap-3 px-3 py-3.5 text-left transition-colors enabled:hover:bg-raised/50 disabled:cursor-default"
-                    >
-                      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${fires > 0 ? "bg-fire" : "bg-edge"}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium leading-snug text-text">{a.name}</span>
-                        <span className="text-sm text-muted">
-                          {a.fires_today === null ? t(S.noDataDay) : <><span className={`num ${fires > 0 ? "text-fire" : "text-text"}`}>{num(a.fires_today)}</span> {t(U.firesToday)}</>}
+        <Reveal distance={24} delay={0.08}>
+          <section className={`${CARD} p-5 md:p-6`}>
+            <CardTitle
+              icon={MapPinned}
+              action={
+                <button type="button" onClick={openEditor}
+                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-edge px-3 text-sm text-text transition hover:border-accent">
+                  <Pencil aria-hidden className="h-4 w-4" /> {followed.length ? t(U.editAreas) : t(U.follow)}
+                </button>
+              }
+            >
+              {t(U.myAreas)}
+            </CardTitle>
+            {ov && ov.areas.length > 0 ? (
+              <ul className="-mx-3 divide-y divide-edge border-t border-edge">
+                {areas.map((a) => {
+                  const fires = a.fires_today ?? 0;
+                  const box = areaBox(a.name);
+                  return (
+                    <li key={a.name}>
+                      <button
+                        type="button"
+                        disabled={!box}
+                        onClick={() => { if (box) { focusOn({ bbox: box }); scrollToMap(); } }}
+                        title={t(D.showOnMap)}
+                        className="group flex w-full items-center gap-3 px-3 py-3.5 text-left transition-colors enabled:hover:bg-raised/50 disabled:cursor-default"
+                      >
+                        <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${fires > 0 ? "bg-fire" : "bg-edge"}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium leading-snug text-text">{a.name}</span>
+                          <span className="text-sm text-muted">
+                            {a.fires_today === null ? t(S.noDataDay) : <><span className={`num ${fires > 0 ? "text-fire" : "text-text"}`}>{num(a.fires_today)}</span> {t(U.firesToday)}</>}
+                          </span>
                         </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-1">
-                        <Trend values={a.trend_7d} days={ov.days} />
-                        <span className="text-[13px] text-faint">{t(U.trend7)}</span>
-                      </span>
-                      <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent ${box ? "" : "invisible"}`} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            ov && <p className="text-sm text-muted">{t(U.statusNoAreas)}</p>
-          )}
-        </section>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <Trend values={a.trend_7d} days={ov.days} />
+                          <span className="text-[13px] text-faint">{t(U.trend7)}</span>
+                        </span>
+                        <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent ${box ? "" : "invisible"}`} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              ov && <p className="text-sm text-muted">{t(U.statusNoAreas)}</p>
+            )}
+          </section>
+        </Reveal>
 
         {/* Is anything near me? (browser only) */}
-        <section className={`${CARD} p-5 md:p-6`}>
-          <CardTitle icon={LocateFixed}>{t(D.nearMeTitle)}</CardTitle>
-          <NearMe
-            cells={cells}
-            date={cellDate}
-            onHere={(h) => { setHere(h); if (h) { focusOn({ lat: h.lat, lon: h.lon, zoom: 9 }); scrollToMap(); } }}
-          />
-        </section>
+        <Reveal distance={24} delay={0.08}>
+          <section className={`${CARD} p-5 md:p-6`}>
+            <CardTitle icon={LocateFixed}>{t(D.nearMeTitle)}</CardTitle>
+            <NearMe
+              cells={cells}
+              date={cellDate}
+              onHere={(h) => { setHere(h); if (h) { focusOn({ lat: h.lat, lon: h.lon, zoom: 9 }); scrollToMap(); } }}
+            />
+          </section>
+        </Reveal>
       </div>
 
       {/* Desktop: map stays in view (header is h-16) */}
@@ -429,28 +436,30 @@ export default function UserDashboard() {
 
       {/* Full width below the map: what to do, then forecast and Telegram */}
       <div className="flex min-w-0 flex-col gap-4 px-4 pb-6 md:px-6 lg:col-span-2">
-        <section className={`${CARD} p-5 md:p-6`}>
-          <CardTitle
-            icon={ShieldAlert}
-            action={
-              <a href="tel:118" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:brightness-110">
-                <Phone aria-hidden className="h-4 w-4" /> {t(D.call)}
-              </a>
-            }
-          >
-            {t(U.safetyTitle)}
-          </CardTitle>
-          <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
-            {SAFETY_STEPS.map((s, i) => (
-              <li key={i} className="flex gap-3 lg:flex-col lg:gap-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/15 font-mono text-sm font-semibold text-accent">{i + 1}</span>
-                <span className="text-sm text-text">{t(s)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Reveal distance={24}>
+          <section className={`${CARD} p-5 md:p-6`}>
+            <CardTitle
+              icon={ShieldAlert}
+              action={
+                <a href="tel:118" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:brightness-110">
+                  <Phone aria-hidden className="h-4 w-4" /> {t(D.call)}
+                </a>
+              }
+            >
+              {t(U.safetyTitle)}
+            </CardTitle>
+            <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
+              {SAFETY_STEPS.map((s, i) => (
+                <li key={i} className="flex gap-3 lg:flex-col lg:gap-2">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/15 font-mono text-sm font-semibold text-accent">{i + 1}</span>
+                  <span className="text-sm text-text">{t(s)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </Reveal>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <Reveal stagger={0.1} distance={24} className="grid gap-4 lg:grid-cols-2">
           <div className={`${CARD} p-5 md:p-6`}>
             <ForecastHistory detections={cells.reduce((sum, cell) => sum + cell.detections, 0)} />
           </div>
@@ -464,7 +473,7 @@ export default function UserDashboard() {
               </p>
             )}
           </div>
-        </div>
+        </Reveal>
       </div>
 
       <AnimatePresence>
