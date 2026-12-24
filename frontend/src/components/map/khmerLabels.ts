@@ -121,6 +121,8 @@ export function attachKhmerLabels(map: maplibregl.Map, overlayLayerIds: string[]
   map.getCanvas().after(root);
 
   let lang: "km" | "en" = "en";
+  /** A style has loaded. (isStyleLoaded() is also false while tiles load, which would lose a language change.) */
+  let styled = false;
   const placed = new Map<string, Placed>();
   let targets: string[] = [];
   let frame = 0;
@@ -228,6 +230,7 @@ export function attachKhmerLabels(map: maplibregl.Map, overlayLayerIds: string[]
   const onMoveEnd = () => later();
   const onData = (e: { dataType?: string }) => e.dataType === "source" && later(200);
   const onStyle = () => {
+    styled = true;
     clear();
     origOpacity = new Map();
     hideMapText(lang === "km");
@@ -244,7 +247,7 @@ export function attachKhmerLabels(map: maplibregl.Map, overlayLayerIds: string[]
     setLang(next: "km" | "en") {
       if (next === lang) return;
       lang = next;
-      if (!map.isStyleLoaded()) return; // style.load applies it
+      if (!styled) return; // style.load applies it
       hideMapText(lang === "km");
       if (lang === "km") later();
       else clear();

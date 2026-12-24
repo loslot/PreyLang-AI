@@ -27,6 +27,7 @@ GAZETTEER = ROOT / "backend" / "data" / "cambodia_geography_2025.csv"
 PROVINCES = ROOT / "frontend" / "public" / "geo" / "provinces.geojson"
 DISTRICTS = ROOT / "frontend" / "public" / "geo" / "districts.geojson"
 COMMUNES = ROOT / "backend" / "data" / "admin_communes.geojson"
+FIRE_PLACES = ROOT / "frontend" / "public" / "geo" / "place_names_km.json"
 
 # geoBoundaries spelling -> MEF spelling, where the two are too far apart to match by spelling.
 ALIASES = {
@@ -92,6 +93,20 @@ def main() -> None:
             COMMUNES,
             lambda p: _match(p.get("commune"), communes.get(district_km(p.get("district"), p.get("province")) or "", {})),
         )
+        write_fire_places()
+
+
+def write_fire_places() -> None:
+    """Small English -> Khmer lookup for the place names of fire points: "province", "province|district"
+    and "province|district|commune", spelled as the detections spell them (both come from these files)."""
+    names = {}
+    for path, keys in ((PROVINCES, ("name",)), (DISTRICTS, ("province", "name")), (COMMUNES, ("province", "district", "commune"))):
+        for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
+            p = f["properties"]
+            if p.get("name_km"):
+                names["|".join(str(p.get(k)) for k in keys)] = p["name_km"]
+    FIRE_PLACES.write_text(json.dumps(names, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{FIRE_PLACES.name}: {len(names)} names")
 
 
 if __name__ == "__main__":

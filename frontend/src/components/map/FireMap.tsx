@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
 import { M } from "@/lib/mapStrings";
 import { usePrefs } from "@/lib/prefs";
+import { firePlaceFull, firePlaceKm, loadKhmerPlaces, type KhmerPlaces } from "@/lib/firePlaces";
 import { ageText, localTime } from "@/lib/time";
 import { zoneLabel } from "@/lib/timezone";
 import { CAMBODIA_BOUNDS, DEFAULT_LAYERS, type Focus, type LayerKey } from "./mapTypes";
@@ -44,8 +45,15 @@ export interface FireMapProps {
   focus?: (Focus & { key: number }) | null;
   selectedId?: number | null;
   onSelect?: (d: Detection | null) => void;
-  /** Map mode switcher and zoom buttons, bottom-right. */
-  controls?: boolean;
+  /**
+   * Map mode switcher and zoom buttons, bottom-right. "simple" (Mini App): bigger zoom / location /
+   * whole-country buttons only, always the satellite map, and the wheel zooms at once.
+   */
+  controls?: boolean | "simple";
+  /** false: a selected fire gets its ring but no card (the page shows the details itself). */
+  popups?: boolean;
+  /** English name of a province whose border is drawn stronger. */
+  province?: string;
   /** Layer toggles (rendered by the map when onLayersChange is given). */
   onLayersChange?: (next: Record<LayerKey, boolean>) => void;
   padding?: maplibregl.PaddingOptions;
@@ -96,7 +104,7 @@ function routeGeoJSON(target: DirectionsTarget | null, start: [number, number] |
   return { type: "FeatureCollection", features };
 }
 
-function detectionsGeoJSON(list: Detection[], now: number, fresh: Set<number>): GeoJSON.FeatureCollection {
+function detectionsGeoJSON(list: Detection[], now: number, fresh: Set<number>, km: KhmerPlaces): GeoJSON.FeatureCollection {
   return {
     type: "FeatureCollection",
     features: list.map((d) => ({
@@ -111,6 +119,8 @@ function detectionsGeoJSON(list: Detection[], now: number, fresh: Set<number>): 
         sat_label: d.satellite === "N20" ? "NOAA-20" : "NOAA-21",
         // close-up label: the most precise place name we have for this fire
         place: d.commune || d.district || d.province || d.protected_area || "",
+        name_km: firePlaceKm(d, km) ?? "", // drawn by khmerLabels in Khmer mode
+        name_en: d.commune || d.district || d.province || d.protected_area || "",
         critical: d.frp >= 100 ? 1 : 0,
         risk_n: RISK_N[d.risk_level ?? ""] ?? 0,
         fresh: fresh.has(d.id) ? 1 : 0,
@@ -233,6 +243,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
     { id: "village-point", type: "circle", source: "villages", minzoom: 8, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4], "circle-color": "#FDE68A", "circle-stroke-color": "#1F2937", "circle-stroke-width": 1, "circle-opacity": 0.9 } },
     { id: "village-label", type: "symbol", source: "villages", minzoom: 10, layout: { "text-field": ["get", "display_name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 10, 9, 13, 11], "text-offset": [0, 0.9], "text-anchor": "top", "text-max-width": 12, "text-allow-overlap": false }, paint: { "text-color": light ? "#FFF7D6" : "#FEF3C7", "text-halo-color": light ? "#1F2937" : "#111827", "text-halo-width": 1.2 } },
     { id: "prov-line", type: "line", source: "provinces", paint: { "line-color": adminLine, "line-width": 1, "line-opacity": 0.45 } },
+    { id: "prov-on", type: "line", source: "provinces", filter: ["==", ["get", "name"], ""], paint: { "line-color": "#08CBD8", "line-width": 3 } },
     { id: "prov-label", type: "symbol", source: "provinces", minzoom: 5, maxzoom: 9, layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-max-width": 10, "text-allow-overlap": false }, paint: { "text-color": adminText, "text-halo-color": adminHalo, "text-halo-width": 1.5 } },
     { id: "dist-line", type: "line", source: "districts", minzoom: 7, paint: { "line-color": adminLine, "line-width": 0.7, "line-opacity": 0.38, "line-dasharray": [3, 2] } },
     { id: "dist-label", type: "symbol", source: "districts", minzoom: 7, maxzoom: 11, layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 7, 9, 10, 11], "text-max-width": 9, "text-allow-overlap": false }, paint: { "text-color": adminText, "text-halo-color": adminHalo, "text-halo-width": 1.4 } },
@@ -357,7 +368,7 @@ function overlayLayers(light: boolean): LayerSpecification[] {
 const LAYER_GROUPS: Record<LayerKey, string[]> = {
   fires: [...WAVES.map((w) => w.id), "fire-clusters", "fire-cluster-count", "fire-single", "fire-heat", "fire-footprint", "fire-footprint-line", "fire-pulse", "fire-dots-glow", "fire-dots", "fire-sat-label", "fire-new", "fire-selected"],
   protected: ["pa-fill", "pa-line"],
-  admin: ["prov-line", "prov-label", "dist-line", "dist-label", "commune-line", "commune-label"],
+  admin: ["prov-line", "prov-on", "prov-label", "dist-line", "dist-label", "commune-line", "commune-label"],
   wind: ["wind-line"],
   risk: ["risk-fill", "risk-line"],
   zones: ["zones-fill", "zones-line"],
@@ -365,8 +376,8 @@ const LAYER_GROUPS: Record<LayerKey, string[]> = {
   villages: ["village-point", "village-label"],
 };
 
-/** Overlay labels shown in Khmer in Khmer mode (their data has name_km / village_names_kh). */
-const KHMER_OVERLAY_LABELS = ["prov-label", "dist-label", "commune-label", "village-label"];
+/** Overlay labels shown in Khmer in Khmer mode (their data has name_km / village_names_kh), fire points included. */
+const KHMER_OVERLAY_LABELS = ["prov-label", "dist-label", "commune-label", "village-label", "fire-sat-label"];
 
 function withOverlay(base: StyleSpecification, light: boolean, layers: Record<LayerKey, boolean>): StyleSpecification {
   const vis = (id: string) => {
@@ -408,6 +419,8 @@ export default function FireMap({
   selectedId = null,
   onSelect,
   controls = true,
+  popups = true,
+  province = "",
   onLayersChange,
   padding,
   className = "",
@@ -417,6 +430,8 @@ export default function FireMap({
   here = null,
 }: FireMapProps) {
   const { t, lang, reduceMotion } = usePrefs();
+  const simple = controls === "simple";
+  const [kmPlaces, setKmPlaces] = useState<KhmerPlaces>({});
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   // True while the view is the default "all of Cambodia" one; it is then kept centered on resize.
@@ -452,22 +467,33 @@ export default function FireMap({
   const freshIds = useRef<Set<number>>(new Set());
   const byId = useMemo(() => new Map(detections.map((d) => [d.id, d])), [detections]);
   const routeData = useMemo(() => routeGeoJSON(dirTarget, dirStart, route), [dirTarget, dirStart, route]);
-  const latest = useRef({ detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData });
-  latest.current = { detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData };
+  const latest = useRef({ detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData, kmPlaces });
+  latest.current = { detections, now, layers, riskCells, wind, byId, lang, selectedId, routeData, kmPlaces };
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
 
   // Restore the remembered map mode / projection once.
   useEffect(() => {
+    if (simple) return; // no mode switcher: always the satellite map
     setMode(readPref<BaseMode>(MODE_KEY, BASE_MODES, "satellite"));
     setProj(readPref<ProjectionMode>(PROJ_KEY, ["mercator", "globe"], "mercator"));
-  }, []);
+  }, [simple]);
+
+  // Khmer place names for the fire points. If they can't load, the English names stay.
+  useEffect(() => {
+    if (lang !== "km") return;
+    let alive = true;
+    loadKhmerPlaces().then((names) => alive && setKmPlaces(names)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [lang]);
 
   const pushData = useCallback(() => {
     const map = mapRef.current;
     if (!map || !map.getSource("fires")) return;
     const { detections: list, now: at, riskCells: rc, wind: w } = latest.current;
-    const fc = detectionsGeoJSON(list, at ?? Date.now(), freshIds.current);
+    const fc = detectionsGeoJSON(list, at ?? Date.now(), freshIds.current, latest.current.kmPlaces);
     (map.getSource("fires") as GeoJSONSource | undefined)?.setData(fc);
     (map.getSource("fires-c") as GeoJSONSource | undefined)?.setData(fc);
     (map.getSource("footprints") as GeoJSONSource | undefined)?.setData(footprintsGeoJSON(list));
@@ -509,7 +535,7 @@ export default function FireMap({
     // maxBounds stops the zoom above minZoom on big screens, so the real limit is the zoom
     // at which the map area exactly fills the screen (512 px tiles, Web Mercator).
     const container = box.current;
-    let wheelOn = false;
+    let wheelOn = simple; // the Mini App map has no page to scroll past
     const minViewZoom = () => {
       const b = map.getMaxBounds();
       if (!b) return map.getMinZoom();
@@ -525,7 +551,7 @@ export default function FireMap({
       setWheelHint(false);
     };
     const deactivate = () => {
-      wheelOn = false;
+      wheelOn = simple;
     };
     const stopPageScroll = (e: WheelEvent) => {
       if (!interactive) return;
@@ -580,8 +606,10 @@ export default function FireMap({
           return;
         }
       }
-      const feats = map.queryRenderedFeatures(e.point, { layers: hit.filter((l) => map.getLayer(l)) });
-      const f = feats[0];
+      const hitLayers = { layers: hit.filter((l) => map.getLayer(l)) };
+      const { x, y } = e.point;
+      // A finger is bigger than a dot: when nothing is right under it, look just around the tap.
+      const f = map.queryRenderedFeatures(e.point, hitLayers)[0] ?? map.queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], hitLayers)[0];
       if (!f) {
         selectRef.current?.(null);
         return;
@@ -730,6 +758,12 @@ export default function FireMap({
     source?.setData(layers.villages ? "/api/v1/layers/villages" : EMPTY);
   }, [layers.villages, ready, styleTick]);
 
+  // The chosen province's border (Mini App).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (ready && map?.getLayer("prov-on")) map.setFilter("prov-on", ["==", ["get", "name"], province]);
+  }, [province, ready, styleTick]);
+
   // Data. New detections (after the first load) get a short fade-in ring.
   useEffect(() => {
     if (seen.current === null) {
@@ -742,6 +776,9 @@ export default function FireMap({
     pushData();
   }, [detections, now, riskCells, wind, ready, pushData]);
 
+  // Khmer names arrived: put them on the points (without counting any fire as new).
+  useEffect(pushData, [kmPlaces, pushData]);
+
   // Selected detection: ring + popup + fly-to.
   useEffect(() => {
     const map = mapRef.current;
@@ -750,9 +787,14 @@ export default function FireMap({
     popup.current?.remove();
     const d = selectedId != null ? byId.get(selectedId) : undefined;
     if (!d) return;
+    if (!popups) {
+      // Close enough to read the place name beside the point.
+      map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 9.6), duration: reduceMotion ? 0 : 900, essential: true, padding: NO_PADDING });
+      return;
+    }
     popup.current = new maplibregl.Popup({ closeButton: true, anchor: "bottom", maxWidth: "min(290px, calc(100vw - 72px))", offset: 14, className: "fire-popup" })
       .setLngLat([d.lon, d.lat])
-      .setHTML(popupHTML(d, lang, t))
+      .setHTML(popupHTML(d, lang, t, latest.current.kmPlaces))
       .addTo(map);
     // The card sits above the point: move the point down by half the card so the card is centred on the map.
     const cardH = popup.current.getElement()?.offsetHeight ?? 340;
@@ -762,7 +804,7 @@ export default function FireMap({
       map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom() + 2, 15), duration: reduceMotion ? 0 : 900, essential: true, padding });
     });
     popup.current.getElement()?.querySelector("[data-fp=dir]")?.addEventListener("click", () => {
-      const place = d.protected_area || [d.commune, d.district].filter(Boolean).join(", ") || d.province || t(M.fireDetection);
+      const place = d.protected_area || firePlaceFull(d, lang, latest.current.kmPlaces) || t(M.fireDetection);
       setRoute(null);
       setDirTarget({ to: [d.lon, d.lat], name: place });
       popup.current?.remove();
@@ -771,7 +813,7 @@ export default function FireMap({
       if (latest.current.selectedId === d.id) selectRef.current?.(null);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, ready, lang]);
+  }, [selectedId, ready, lang, kmPlaces]);
 
   // Show the "you are here" point: the live position wins over one the page passed in.
   const point = me ?? here;
@@ -895,7 +937,7 @@ export default function FireMap({
     );
   }
 
-  const btn = "grid h-9 w-9 sm:h-11 sm:w-11 place-items-center text-text transition-colors hover:bg-raised focus-visible:outline-2";
+  const btn = (simple ? "h-11 w-11" : "h-9 w-9 sm:h-11 sm:w-11") + " grid place-items-center text-text transition-colors hover:bg-raised focus-visible:outline-2";
 
   const locate = () => {
     setGeoMsg(null);
@@ -1009,9 +1051,9 @@ export default function FireMap({
                 <Layers aria-hidden className="h-4 w-4" />
               </button>
             )}
-            <button type="button" className={`${btn} border-t border-edge ${menu === "mode" ? "text-accent" : ""}`} aria-expanded={menu === "mode"} aria-label={t(M.mapMode)} title={t(M.mapMode)} onClick={() => setMenu(menu === "mode" ? null : "mode")}>
+            {!simple && <button type="button" className={`${btn} border-t border-edge ${menu === "mode" ? "text-accent" : ""}`} aria-expanded={menu === "mode"} aria-label={t(M.mapMode)} title={t(M.mapMode)} onClick={() => setMenu(menu === "mode" ? null : "mode")}>
               {proj === "globe" ? <Globe2 aria-hidden className="h-4 w-4" /> : <MapModeIcon mode={tilesFailed ? "outline" : mode} />}
-            </button>
+            </button>}
           </div>
         </div>
       )}
@@ -1054,8 +1096,8 @@ const icon = (name: keyof typeof ICON, cls = "") =>
 /** Detections this recent get the "New" badge (same cut-off as the map legend's newest colour). */
 const NEW_MS = 6 * 3600_000;
 
-function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
-  const place = [d.commune, d.district, d.province].filter(Boolean).join(", ");
+function popupHTML(d: Detection, lang: "km" | "en", t: T, km: KhmerPlaces): string {
+  const place = firePlaceFull(d, lang, km);
   const conf = (M.conf as Record<string, { km: string; en: string }>)[d.confidence];
   const confTone = d.confidence === "high" ? "warn" : d.confidence === "low" ? "muted" : "ok";
   const isNew = Date.now() - Date.parse(d.time_utc) <= NEW_MS;
