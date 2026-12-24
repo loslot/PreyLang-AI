@@ -72,11 +72,6 @@ const D = {
   nearMeTitle: { km: "នៅជិតខ្ញុំ", en: "Near me" },
 };
 
-function unionBox(boxes: Place["bbox"][]): Place["bbox"] | null {
-  if (!boxes.length) return null;
-  return boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
-}
-
 /** One number in the status strip. The label wraps instead of being cut off. */
 function Stat({ label, value, hot = false }: { label: string; value: React.ReactNode; hot?: boolean }) {
   return (
@@ -143,16 +138,6 @@ export default function UserDashboard() {
   /** Position from the near-me check, shown on the map as "you are here" (never sent anywhere). */
   const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
-  const framed = useRef(false);
-  const [wide, setWide] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -202,7 +187,6 @@ export default function UserDashboard() {
     try {
       await saveMyAreas(draft);
       setEditing(false);
-      framed.current = false;
       setOv(await fetchMyOverview());
     } finally {
       setSaving(false);
@@ -215,16 +199,6 @@ export default function UserDashboard() {
     [places],
   );
   const focusOn = (f: Focus) => setFocus({ ...f, key: Date.now() });
-
-  // Frame the followed areas once they and the place index are loaded.
-  useEffect(() => {
-    if (framed.current || !places.length || !followed.length) return;
-    const box = unionBox(followed.map(areaBox).filter((b): b is Place["bbox"] => !!b));
-    if (box) {
-      framed.current = true;
-      setFocus({ bbox: box, key: Date.now() });
-    }
-  }, [places, followed, areaBox]);
 
   const start = end - windowHours * 3_600_000;
   const shown = useMemo(
@@ -279,7 +253,7 @@ export default function UserDashboard() {
 
   return (
     <>
-    <div className="mx-auto grid w-full max-w-[1500px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <div className="mx-auto flex w-full max-w-[1500px] flex-col">
       {me && !me.onboarded && available.length > 0 && (
         <Welcome
           available={available}
@@ -291,9 +265,16 @@ export default function UserDashboard() {
         />
       )}
 
-      <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
+      {/* Map first, full width */}
+      <div className="p-4 pb-0 md:p-6 md:pb-0">
+        <section id="map" className={`${CARD} relative h-[58vh] min-h-95 overflow-hidden md:h-[calc(100dvh-112px)] md:min-h-120`}>
+          {map}
+        </section>
+      </div>
+
+      <div className="grid min-w-0 items-start gap-4 p-4 md:p-6 lg:grid-cols-2">
         {/* Status: one clear answer for the followed areas. Never "safe". */}
-        <Reveal distance={24}>
+        <Reveal distance={24} className="lg:col-span-2">
           <section
             aria-live="polite"
             className={`${CARD} p-5 md:p-6`}
@@ -357,13 +338,6 @@ export default function UserDashboard() {
             )}
           </section>
         </Reveal>
-
-        {/* Map on phones and tablets sits right under the status */}
-        {wide === false && (
-          <section id="map" className={`${CARD} relative h-[58vh] min-h-[380px] overflow-hidden`}>
-            {map}
-          </section>
-        )}
 
         {/* Followed areas with a 7-day trend */}
         <Reveal distance={24} delay={0.08}>
@@ -429,13 +403,8 @@ export default function UserDashboard() {
         </Reveal>
       </div>
 
-      {/* Desktop: map stays in view (header is h-16) */}
-      <aside className="hidden p-6 pl-0 lg:block">
-        <div className={`${CARD} sticky top-[88px] h-[calc(100dvh-112px)] overflow-hidden`}>{wide && map}</div>
-      </aside>
-
-      {/* Full width below the map: what to do, then forecast and Telegram */}
-      <div className="flex min-w-0 flex-col gap-4 px-4 pb-6 md:px-6 lg:col-span-2">
+      {/* What to do, then forecast and Telegram */}
+      <div className="flex min-w-0 flex-col gap-4 px-4 pb-6 md:px-6">
         <Reveal distance={24}>
           <section className={`${CARD} p-5 md:p-6`}>
             <CardTitle

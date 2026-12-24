@@ -7,12 +7,14 @@ import { fetchPublicOverview } from "@/lib/api";
  * Public social links, shared by the navbar and the footer.
  * Telegram: the backend's TELEGRAM_PUBLIC_URL / TELEGRAM_BOT_USERNAME (via /public/overview) win; these
  * fallbacks are only used until it answers or when it cannot be reached.
- * Facebook: no project page exists yet; set NEXT_PUBLIC_FACEBOOK_URL (build time) to show the icon.
+ * Facebook: the team page below; NEXT_PUBLIC_FACEBOOK_URL (build time) overrides it.
  */
 const FALLBACK_CHANNEL = "https://t.me/preylangAI_alert";
 const FALLBACK_BOT = "https://t.me/PreyLangbot";
 
-export const FACEBOOK_URL = process.env.NEXT_PUBLIC_FACEBOOK_URL || "";
+export const FACEBOOK_URL = process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://www.facebook.com/share/1ENsZcs77c/";
+/** Team contact address for the footer's email link; NEXT_PUBLIC_CONTACT_EMAIL (build time) overrides it. */
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "preylang.ai.me@gmail.com";
 
 export interface TelegramLinks {
   channel: string;

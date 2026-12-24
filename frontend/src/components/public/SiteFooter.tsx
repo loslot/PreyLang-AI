@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Facebook, Send } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowUpRight, Facebook, Mail, Send } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
-import { FACEBOOK_URL, useTelegramLinks } from "@/lib/social";
+import { CONTACT_EMAIL, FACEBOOK_URL, useTelegramLinks } from "@/lib/social";
+import { Logo } from "@/components/ui/TopBar";
 
 const T = {
   tagline: {
@@ -14,9 +15,14 @@ const T = {
     km: "ការពារព្រៃឈើកម្ពុជា តាមរយៈបច្ចេកវិទ្យាឆ្លាតវៃ។",
   },
   telegram: { en: "Telegram channel", km: "ឆានែល Telegram" },
-  telegramNav: { en: "Telegram", km: "តេឡេក្រាម" },
-  facebook: { en: "Facebook page", km: "ទំព័រ Facebook" },
+  bot: { en: "Telegram bot", km: "Bot Telegram" },
   footerNav: { en: "Footer", km: "បាតទំព័រ" },
+  explore: { en: "Explore", km: "ស្វែងរក" },
+  follow: { en: "Follow us", km: "តាមដានយើង" },
+  rights: { en: "All rights reserved.", km: "រក្សាសិទ្ធិគ្រប់យ៉ាង។" },
+  openMap: { en: "Open the live fire map", km: "បើកផែនទីភ្លើងផ្ទាល់" },
+  source: { en: "Fire data: NASA FIRMS", km: "ទិន្នន័យភ្លើង៖ NASA FIRMS" },
+  top: { en: "Back to top", km: "ត្រឡប់ទៅខាងលើ" },
 };
 
 /* ── Misty forest ──────────────────────────────────────────────────────────────────────────────────
@@ -181,7 +187,7 @@ function useForestRise() {
 }
 
 export function SiteFooter() {
-  const { t } = usePrefs();
+  const { t, reduceMotion } = usePrefs();
   const forest = useForestRise();
   const path = usePathname();
   const tg = useTelegramLinks();
@@ -189,13 +195,19 @@ export function SiteFooter() {
 
   const links = [
     { href: "/map", label: t(P.map) },
-    { href: tg.channel, label: t(T.telegramNav), external: true },
+    { href: tg.channel, label: t(T.telegram), external: true },
+    { href: tg.bot, label: t(T.bot), external: true },
     { href: "/about", label: t(P.about) },
   ];
+  const handle = (url: string) => `@${url.replace(/\/+$/, "").split("/").pop()}`;
   const socials = [
-    { href: tg.channel, label: t(T.telegram), Icon: Send },
-    { href: FACEBOOK_URL, label: t(T.facebook), Icon: Facebook },
+    { href: tg.channel, label: "Telegram", note: handle(tg.channel), Icon: Send },
+    { href: FACEBOOK_URL, label: "Facebook", note: "PreyLang-AI", Icon: Facebook },
+    { href: CONTACT_EMAIL && `mailto:${CONTACT_EMAIL}`, label: "Gmail", note: CONTACT_EMAIL, Icon: Mail },
   ].filter((s) => s.href);
+  const heading = "text-[12px] font-semibold uppercase tracking-[0.16em] opacity-60";
+  const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
+  const toTop = () => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
 
   return (
     <footer className="text-[color:var(--forest-text)]">
@@ -244,42 +256,95 @@ export function SiteFooter() {
       </svg>
       <div className="-mt-px bg-[var(--forest-deep)]">
 
-      <div className="mx-auto grid max-w-[1440px] gap-6 px-5 pb-8 pt-2 text-center md:grid-cols-3 md:items-center md:px-10 md:pb-10 md:text-left">
-        <div className="min-w-0">
-          <p className="text-[16px] font-semibold" lang="en">© 2026 PreyLang AI</p>
-          <p className="mt-1 text-[15px] leading-relaxed opacity-85">{t(T.tagline)}</p>
+      {/* Three columns split by thin lines: brand, links, socials */}
+      <div className="mx-auto grid max-w-300 gap-10 px-5 pb-12 pt-6 text-left md:grid-cols-[1.35fr_1fr_1fr] md:gap-0 md:px-10 md:pb-14">
+        {/* Brand */}
+        <div className="flex min-w-0 flex-col items-start gap-4 md:pr-10">
+          <Link href="/" className={`group flex items-center gap-3 rounded-xl ${focus}`}>
+            <Logo className="h-11 w-11 rounded-xl bg-white/90 p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-[1.04]" />
+            <span className="text-[20px] font-semibold tracking-[-0.02em]" lang="en">PreyLang-AI</span>
+          </Link>
+          <p className="max-w-xs text-[15px] leading-relaxed opacity-80">{t(T.tagline)}</p>
+          <Link
+            href="/map"
+            className={`group mt-1 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--forest-text)] px-5 text-[14px] font-semibold text-[var(--forest-deep)] shadow-sm transition-[filter] hover:brightness-95 ${focus}`}
+          >
+            <span aria-hidden className="live-dot h-2 w-2 rounded-full bg-success" />
+            {t(T.openMap)}
+            <ArrowRight aria-hidden className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </Link>
         </div>
 
-        <nav aria-label={t(T.footerNav)} className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
-          {links.map((l) => {
-            const cls =
-              "inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium underline-offset-4 transition-colors hover:bg-black/10 hover:underline focus-visible:outline-2 focus-visible:outline-current";
-            return "external" in l ? (
-              <a key={l.label} href={l.href} target="_blank" rel="noreferrer" className={cls}>
-                {l.label}
-              </a>
-            ) : (
-              <Link key={l.label} href={l.href} className={cls}>
-                {l.label}
-              </Link>
-            );
-          })}
+        {/* Explore */}
+        <nav aria-label={t(T.footerNav)} className="flex flex-col items-start gap-4 border-t border-current/15 pt-8 md:border-l md:border-t-0 md:px-10 md:pt-0">
+          <p className={heading}>{t(T.explore)}</p>
+          <ul className="-mx-3 flex flex-col items-start">
+            {links.map((l) => {
+              const cls = `group inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-[15px] font-medium opacity-90 transition-[background-color,opacity] hover:bg-black/10 hover:opacity-100 ${focus}`;
+              const inner = (
+                <>
+                  {l.label}
+                  {"external" in l ? (
+                    <ArrowUpRight aria-hidden className="h-3.5 w-3.5 opacity-50 transition-[opacity,transform] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  ) : (
+                    <ArrowRight aria-hidden className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                  )}
+                </>
+              );
+              return (
+                <li key={l.label}>
+                  {"external" in l ? (
+                    <a href={l.href} target="_blank" rel="noreferrer" className={cls}>{inner}</a>
+                  ) : (
+                    <Link href={l.href} className={cls}>{inner}</Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        <div className="flex items-center justify-center gap-2 md:justify-end">
-          {socials.map(({ href, label, Icon }) => (
-            <a
-              key={label}
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={label}
-              title={label}
-              className="grid h-11 w-11 place-items-center rounded-full bg-black/10 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-current"
-            >
-              <Icon aria-hidden className="h-5 w-5" />
-            </a>
-          ))}
+        {/* Follow us */}
+        <div className="flex min-w-0 flex-col items-start gap-4 border-t border-current/15 pt-8 md:border-l md:border-t-0 md:pl-10 md:pt-0">
+          <p className={heading}>{t(T.follow)}</p>
+          <ul className="-mx-3 flex w-full flex-col gap-1">
+            {socials.map(({ href, label, note, Icon }) => (
+              <li key={label}>
+                <a
+                  href={href}
+                  {...(href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })}
+                  className={`group flex min-h-12 items-center gap-3 rounded-xl px-3 py-1.5 transition-colors hover:bg-black/10 ${focus}`}
+                >
+                  <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-current/15 transition-transform duration-200 group-hover:-translate-y-0.5">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold leading-tight" lang="en">{label}</span>
+                    <span className="block truncate text-[13px] opacity-65" lang="en">{note}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Bottom bar */}
+      <div className="bg-black/15">
+        <div className="mx-auto flex max-w-300 flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-[13px] md:px-10">
+          <p className="opacity-80">
+            <span lang="en">© 2026 PreyLang-AI.</span> {t(T.rights)}
+          </p>
+          <p className="opacity-65 md:ml-auto">{t(T.source)}</p>
+          <button
+            type="button"
+            onClick={toTop}
+            aria-label={t(T.top)}
+            title={t(T.top)}
+            className={`grid h-9 w-9 place-items-center rounded-full border border-current/30 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-black/10 ${focus}`}
+          >
+            <ArrowUp aria-hidden className="h-4 w-4" />
+          </button>
         </div>
       </div>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CheckCircle2, CircleAlert, Clock3, KeyRound, Languages, Loader2, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { Camera, CheckCircle2, CircleAlert, Clock3, KeyRound, Languages, Loader2, LogOut, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { changePassword, deleteAccount, deleteProfilePhoto, sendEmailChangeCode, updateProfile, uploadProfilePhoto } from "@/lib/api";
@@ -59,13 +59,14 @@ const T = {
   },
   deleteBtn: { km: "លុបគណនីជាអចិន្ត្រៃយ៍", en: "Delete account for good" },
   confirm: { km: "តើអ្នកប្រាកដទេ? មិនអាចដកវិញបានទេ។", en: "Are you sure? This cannot be undone." },
+  logout: { km: "ចាកចេញ", en: "Log out" },
 };
 
 type Msg = { ok: boolean; text: string } | null;
 
 export function AccountSettings({ admin = false }: { admin?: boolean }) {
   const { t, lang, setLang } = usePrefs();
-  const { me, refresh } = useAuth();
+  const { me, refresh, logout } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
@@ -397,6 +398,22 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           </div>
         </form>
       )}
+
+      {/* Log out: the header button is hidden on phones, so it lives here too */}
+      <div className="mt-6 flex justify-center">
+        <button
+          type="button"
+          disabled={busy === "logout"}
+          onClick={() => {
+            setBusy("logout");
+            // logout() still signs you out and redirects if the server call fails; it only re-throws the error
+            logout().catch(() => undefined).finally(() => setBusy(null));
+          }}
+          className={`${btn} surface w-full border border-edge text-text hover:border-accent sm:w-auto`}
+        >
+          {busy === "logout" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LogOut aria-hidden className="h-4 w-4" />} {t(T.logout)}
+        </button>
+      </div>
     </div>
   );
 }

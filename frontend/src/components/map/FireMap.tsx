@@ -655,11 +655,19 @@ export default function FireMap({
     map.on("moveend", () => {
       if (!selfMove) homeView.current = false;
     });
+    // Zooming out stops at the "whole Cambodia" view for this box size, so the country
+    // always fills the map instead of shrinking into the sea around it.
+    const fitMinZoom = () => {
+      const cam = map.cameraForBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24 });
+      if (cam?.zoom !== undefined && Number.isFinite(cam.zoom)) map.setMinZoom(Math.max(5.5, cam.zoom));
+    };
     const recenter = () => {
-      if (!homeView.current || !mapRef.current) return;
+      if (!mapRef.current) return;
+      const home = homeView.current;
       selfMove = true;
       map.resize();
-      map.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: 0 });
+      fitMinZoom(); // may nudge the zoom up; that is not the user moving the map
+      if (home) map.fitBounds(CAMBODIA_BOUNDS, { padding: padding ?? 24, duration: 0 });
       selfMove = false;
     };
     map.once("load", recenter);
