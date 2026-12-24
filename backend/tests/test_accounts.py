@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from conftest import ADMIN_EMAIL, login, make_user, new_client, post_report
+from conftest import ADMIN_EMAIL, email_code, login, make_user, new_client, post_report
 
 from app.database import SessionLocal
 from app.models import User
@@ -83,7 +83,7 @@ def _register(c, email="user@test.org", password=PW, **extra):
     c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf")
     # A real chain from the MEF 2025 list (the location dropdowns only offer real ones).
     address = {"village": "Ou Thum", "commune": "Banteay Neang", "district": "Mangkul Bourei", "province": "Banteay Meanchey"}
-    r = c.post("/api/v1/auth/register", json={"name": "Dara", "email": email, "password": password, **address, **extra})
+    r = c.post("/api/v1/auth/register", json={"name": "Dara", "email": email, "email_code": email_code(email), "password": password, **address, **extra})
     c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf") or ""
     return r
 
@@ -112,6 +112,94 @@ def test_register_rules():
     assert _register(c, email="not-an-email").status_code == 422
     assert _register(c, email="Same@Test.org").status_code == 201
     assert _register(new_client(), email="same@test.org").status_code == 409
+
+
+def _post(c, path, body, method="post"):
+    c.headers["X-Auth-Scope"] = "user"
+    c.get("/api/v1/auth/csrf?scope=user")
+    c.headers["X-CSRF-Token"] = c.cookies.get("pl_user_csrf")
+    return getattr(c, method)(f"/api/v1/auth/{path}", json=body)
+
+
+def _catch_mail(monkeypatch, ok=True):
+    """Pretend a mailbox is configured; returns the (address, code) pairs "sent"."""
+    from app.routers import auth as auth_router
+
+    sent = []
+    monkeypatch.setattr(auth_router, "_smtp_configured", lambda: True)
+    monkeypatch.setattr(auth_router, "_send_code_email", lambda to, code: (sent.append((to, code)), ok)[1])
+    return sent
+
+
+REG = {"name": "Dara", "password": PW, "village": "Ou Thum", "commune": "Banteay Neang",
+       "district": "Mangkul Bourei", "province": "Banteay Meanchey"}
+
+
+def test_register_needs_the_code_sent_to_the_email(monkeypatch):
+    sent, c = _catch_mail(monkeypatch), new_client()
+    assert _post(c, "register", {**REG, "email": "real@test.org"}).status_code == 422  # no code at all
+    assert _post(c, "register", {**REG, "email": "real@test.org", "email_code": "000000"}).status_code == 400
+    assert _post(c, "email-code", {"email": "not-an-email"}).status_code == 422
+    assert _post(c, "email-code", {"email": "Real@Test.org"}).status_code == 202
+    assert _post(c, "email-code", {"email": "real@test.org"}).status_code == 429  # wait a minute
+    (to, code), = sent
+    assert to == "real@test.org" and re.fullmatch(r"[0-9]{6}", code)
+    assert _post(c, "register", {**REG, "email": "fake@test.org", "email_code": code}).status_code == 400  # other address
+    with SessionLocal() as db:
+        assert db.query(User).filter(User.email.in_(["real@test.org", "fake@test.org"])).count() == 0
+    assert _post(c, "register", {**REG, "email": "real@test.org", "email_code": code}).status_code == 201
+    assert _post(new_client(), "email-code", {"email": "real@test.org"}).status_code == 409
+
+
+def test_email_code_stops_after_five_wrong_tries_and_expires(monkeypatch):
+    from app.models import EmailCode
+
+    sent, c = _catch_mail(monkeypatch), new_client()
+    _post(c, "email-code", {"email": "guess@test.org"})
+    code = sent[0][1]
+    wrong = "111111" if code != "111111" else "222222"
+    for _ in range(5):
+        assert _post(c, "register", {**REG, "email": "guess@test.org", "email_code": wrong}).status_code == 400
+    assert _post(c, "register", {**REG, "email": "guess@test.org", "email_code": code}).status_code == 400
+    code = email_code("late@test.org")
+    with SessionLocal() as db:
+        db.query(EmailCode).filter_by(email="late@test.org").update({"expires_at": utcnow() - timedelta(seconds=1)})
+        db.commit()
+    assert _post(c, "register", {**REG, "email": "late@test.org", "email_code": code}).status_code == 400
+
+
+def test_email_code_send_failure_and_missing_mail_setup(monkeypatch):
+    from app.config import get_settings
+    from app.routers import auth as auth_router
+
+    _catch_mail(monkeypatch, ok=False)
+    c = new_client()
+    assert _post(c, "email-code", {"email": "bounce@test.org"}).status_code == 502
+    assert _post(c, "email-code", {"email": "bounce@test.org"}).status_code == 502  # no wait after a failure
+    monkeypatch.setattr(auth_router, "_smtp_configured", lambda: False)
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    assert _post(c, "email-code", {"email": "bounce@test.org"}).status_code == 503
+
+
+def test_email_change_needs_the_password_and_the_code_sent_to_the_new_email(monkeypatch):
+    sent, c = _catch_mail(monkeypatch), new_client()
+    make_user("old@test.org", PW)
+    make_user("taken@test.org", PW)
+    assert _post(new_client(), "me/email-code", {"email": "new@test.org", "current_password": PW}).status_code == 401
+    login(c, "old@test.org", PW)
+    assert _post(c, "me/email-code", {"email": "new@test.org", "current_password": "wrong-password"}).status_code == 400
+    assert _post(c, "me/email-code", {"email": "taken@test.org", "current_password": PW}).status_code == 409
+    assert _post(c, "me/email-code", {"email": "new@test.org", "current_password": PW}).status_code == 202
+    (to, code), = sent
+    assert to == "new@test.org"
+    change = {"name": "Changed", "email": "new@test.org", "current_password": PW}
+    assert _post(c, "me", change, "patch").status_code == 400  # no code
+    assert _post(new_client(), "register", {**REG, "email": "new@test.org", "email_code": code}).status_code == 400  # other purpose
+    me = c.get("/api/v1/auth/me").json()
+    assert (me["email"], me["name"]) == ("old@test.org", "Test")  # nothing half-saved
+    r = _post(c, "me", {**change, "email_code": code}, "patch")
+    assert r.status_code == 200 and (r.json()["email"], r.json()["name"]) == ("new@test.org", "Changed")
+    assert login(new_client(), "new@test.org", PW).status_code == 200
 
 
 def test_admin_units_list_each_level():
@@ -151,6 +239,25 @@ def test_profile_location_update_needs_a_full_real_chain():
     assert r.status_code == 200, r.text
     assert r.json()["village"] == "Phnum"
     assert c.patch("/api/v1/auth/me", json={"name": "Dara K"}).status_code == 200  # no location: untouched
+
+
+def test_timezone_defaults_to_cambodia_and_can_be_changed():
+    c = new_client()
+    assert _register(c, email="tz@test.org").json()["timezone"] == "Asia/Phnom_Penh"
+    assert c.patch("/api/v1/auth/me", json={"timezone": "Mars/Base"}).status_code == 422
+    assert c.patch("/api/v1/auth/me", json={"timezone": "Asia/Tokyo"}).json()["timezone"] == "Asia/Tokyo"
+    assert c.patch("/api/v1/auth/me", json={"name": "Dara K"}).json()["timezone"] == "Asia/Tokyo"  # untouched
+
+
+def test_timezone_list_matches_the_website():
+    from pathlib import Path
+
+    from app.routers.auth import TIMEZONES
+
+    page = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "timezone.ts"
+    if not page.exists():
+        pytest.skip("backend checked out alone")
+    assert tuple(re.findall(r'\{ id: "([^"]+)"', page.read_text(encoding="utf-8"))) == TIMEZONES
 
 
 def test_session_cookie_is_httponly_samesite():

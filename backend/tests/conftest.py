@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +35,8 @@ os.environ["MINI_AUDIO_WARMUP"] = "false"
 os.environ["DATABASE_URL"] = f"sqlite:///{TMP_DIR / 'test.db'}"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["SMTP_HOST"] = ""  # the developer's .env may hold a real mailbox: tests never send email
+os.environ["MAIL_RELAY_URL"] = ""
 os.environ["CAMBODIA_BORDER_PATH"] = str(TMP_DIR / "border.geojson")
 os.environ["LIVE_IMPORT_ENABLED"] = "false"
 os.environ["AUTO_EARLY_WARNING_ENABLED"] = "false"  # timed sends are tested by calling dispatch_tick
@@ -200,6 +203,19 @@ def make_user(email: str, password: str, role: str = "USER", name: str = "Test")
         return u.id
 
 
+def email_code(email: str, user_id: int | None = None) -> str:
+    """Store a valid code for this address, as if the email had arrived."""
+    from app.models import EmailCode
+    from app.routers.auth import code_hash
+    from app.security import utcnow
+
+    with SessionLocal() as db:
+        db.add(EmailCode(email=email.lower(), user_id=user_id, code_hash=code_hash(email.lower(), "123456"),
+                         expires_at=utcnow() + timedelta(minutes=10)))
+        db.commit()
+    return "123456"
+
+
 def login(c: TestClient, email: str, password: str, scope: str = "user"):
     c.headers["X-Auth-Scope"] = scope
     c.get(f"/api/v1/auth/csrf?scope={scope}")
@@ -251,7 +267,7 @@ def clean_db(client):  # noqa: ARG001
         tables = WildfireHotspot.metadata.tables
         for name in ("ai_advisories", "field_reports", "alerts", "wildfire_hotspots", "incidents",
                      "weather_observations", "import_runs", "audit_events", "followed_areas",
-                     "password_resets", "teams", "user_photos"):
+                     "password_resets", "email_codes", "teams", "user_photos"):
             db.execute(tables[name].delete())
         users = tables["users"]
         keep = db.execute(users.select().where(users.c.email == ADMIN_EMAIL)).first()

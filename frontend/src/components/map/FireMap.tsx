@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Detection, FireCell, WindCell } from "@/lib/api";
 import { M } from "@/lib/mapStrings";
 import { usePrefs } from "@/lib/prefs";
-import { ageText, cambodiaTime } from "@/lib/time";
+import { ageText, localTime } from "@/lib/time";
+import { zoneLabel } from "@/lib/timezone";
 import { CAMBODIA_BOUNDS, DEFAULT_LAYERS, type Focus, type LayerKey } from "./mapTypes";
 import { BASE_MODES, BASE_SOURCES, FONT, buildBaseStyle, isLightBase, outlineStyle, type BaseMode, type ProjectionMode } from "./basemaps";
 import { attachKhmerLabels } from "./khmerLabels";
@@ -1071,8 +1072,8 @@ function popupHTML(d: Detection, lang: "km" | "en", t: T): string {
   </header>
   <section class="fp-when">
     <p class="fp-l">${esc(t(M.detected))}</p>
-    <p class="fp-time">${icon("clock")}<span class="num">${esc(cambodiaTime(d.time_utc, lang))}</span></p>
-    <p class="fp-sub">${esc(t(M.ict))} · ${esc(ageText(d.time_utc, lang))}</p>
+    <p class="fp-time">${icon("clock")}<span class="num">${esc(localTime(d.time_utc, lang))}</span></p>
+    <p class="fp-sub">${esc(zoneLabel(Date.parse(d.time_utc)))} · ${esc(ageText(d.time_utc, lang))}</p>
   </section>
   <section class="fp-grid">
     <div class="fp-col">

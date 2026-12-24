@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CalendarDays, Clock3 } from "lucide-react";
-import { formatDay, usePrefs } from "@/lib/prefs";
+import { usePrefs } from "@/lib/prefs";
+import { localTimeZone } from "@/lib/time";
 
 type Run = { at: string; horizon: number; detections: number; range: string };
 const KEY = "preylang_dashboard_history_v1";
@@ -46,7 +47,7 @@ export function ForecastHistory({ detections }: { detections: number }) {
         <ul className="mt-2 divide-y divide-edge border-y border-edge">
           {runs.slice(0, 5).map((run, i) => <li key={`${run.at}-${i}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
             <span className="text-text">+{run.horizon} {km ? "ថ្ងៃ" : run.horizon === 1 ? "day" : "days"} · {run.detections} {km ? "ការរកឃើញក្នុងទិដ្ឋភាព" : "detections in view"}</span>
-            <time className="font-mono text-[14px] text-muted" dateTime={run.at}>{formatDay(run.at.slice(0, 10), lang, "short")} {run.at.slice(11, 16)} UTC</time>
+            <time className="font-mono text-[14px] text-muted" dateTime={run.at}>{localTimeZone(run.at, lang)}</time>
           </li>)}
         </ul>
       )}

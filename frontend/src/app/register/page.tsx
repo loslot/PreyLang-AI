@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2, Mail, MapPin, UserPlus, UserRound } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Loader2, Mail, MapPin, UserPlus, UserRound } from "lucide-react";
 import { useState } from "react";
-import { register } from "@/lib/api";
+import { register, sendRegisterCode } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { SpaceAuthLayout } from "@/components/auth/SpaceAuthLayout";
 import { AuthCard3D } from "@/components/auth/AuthCard3D";
 import { AuthHeading } from "@/components/auth/AuthHeading";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
+import { EmailCodeField, sendCodeError, WRONG_CODE } from "@/components/auth/EmailCodeField";
 import { Req, RequiredLegend } from "@/components/ui/Required";
 import { EMPTY_LOCATION, LocationSelect, type Location } from "@/components/ui/LocationSelect";
 
@@ -33,6 +34,10 @@ const T = {
   blank: { km: "សូមបំពេញ៖ ", en: "Please fill in: " },
   hint: { km: "យ៉ាងហោចណាស់ ១០ តួអក្សរ", en: "At least 10 characters" },
   submit: { km: "បង្កើតគណនី", en: "Create account" },
+  next: { km: "បន្ត", en: "Continue" },
+  codeTitle: { km: "បញ្ជាក់អ៊ីមែលរបស់អ្នក", en: "Confirm your email" },
+  codeLead: { km: "បញ្ចូលលេខកូដដែលយើងបានផ្ញើ ដើម្បីបង្កើតគណនី។", en: "Enter the code we emailed you to create your account." },
+  edit: { km: "ត្រឡប់ទៅកែព័ត៌មាន", en: "Back to edit details" },
   have: { km: "មានគណនីរួចហើយ?", en: "Already have an account?" },
   login: { km: "ចូល", en: "Log in" },
   exists: { km: "អ៊ីមែលនេះមានគណនីរួចហើយ", en: "An account with this email already exists" },
@@ -46,8 +51,26 @@ export default function RegisterPage() {
   const [location, setLocation] = useState<Location>(EMPTY_LOCATION);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [step, setStep] = useState<"details" | "code">("details");
+  const [codeFor, setCodeFor] = useState(""); // address the last code was sent to
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function sendCode() {
+    const address = email.trim();
+    setError(null);
+    try {
+      await sendRegisterCode(address);
+      setCodeFor(address);
+      setCode("");
+    } catch (err) {
+      const known = sendCodeError(err);
+      const status = (err as { status?: number }).status;
+      setError(status === 409 ? t(T.exists) : known ? t(known) : err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,14 +79,23 @@ export default function RegisterPage() {
     if (blank.length) return setError(t(T.blank) + blank.join(", "));
     if (password !== confirm) return setError(t(T.mismatch));
     setBusy(true);
+    if (step === "details") {
+      try {
+        if (codeFor !== email.trim()) await sendCode(); // going back without changing the email keeps the code
+        setStep("code");
+      } catch {
+        // sendCode shows the reason
+      }
+      return setBusy(false);
+    }
     try {
       // The server always creates a User; no role is sent.
-      const me = await register({ name: name.trim(), email: email.trim(), password, language: lang, ...location });
+      const me = await register({ name: name.trim(), email: email.trim(), email_code: code, password, language: lang, ...location });
       router.replace(me.home);
       router.refresh();
     } catch (err) {
       const status = (err as { status?: number }).status;
-      setError(status === 409 ? t(T.exists) : err instanceof Error ? err.message : String(err));
+      setError(status === 409 ? t(T.exists) : status === 400 ? t(WRONG_CODE) : err instanceof Error ? err.message : String(err));
       setBusy(false);
     }
   }
@@ -76,9 +108,12 @@ export default function RegisterPage() {
   return (
     <SpaceAuthLayout>
       <AuthCard3D>
-        <AuthHeading icon={UserPlus} title={t(T.title)} subtitle={t(T.lead)} />
-        <SocialAuthButtons />
+        <AuthHeading icon={step === "code" ? Mail : UserPlus} title={t(step === "code" ? T.codeTitle : T.title)} subtitle={t(step === "code" ? T.codeLead : T.lead)} />
+        {step === "details" && <SocialAuthButtons />}
         <form onSubmit={submit} className="flex flex-col gap-5">
+          {step === "code" ? (
+            <EmailCodeField key={codeFor} email={codeFor} value={code} onChange={setCode} onResend={sendCode} inputClassName={input} />
+          ) : (<>
           <RequiredLegend />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="name" className={label}>{t(T.name)}<Req /></label>
@@ -108,6 +143,7 @@ export default function RegisterPage() {
               selectClassName={`${input} min-h-11`} labelClassName="flex flex-col gap-1.5 text-[14px] text-muted"
               gridClassName="grid grid-cols-1 gap-3" />
           </fieldset>
+          </>)}
 
           {error && (
             <p role="alert" className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-3 text-sm text-text">
@@ -116,13 +152,20 @@ export default function RegisterPage() {
           )}
 
           <button
-            type="submit" disabled={busy || password.length < 10 || confirm !== password}
+            type="submit" disabled={busy || password.length < 10 || confirm !== password || (step === "code" && code.length !== 6)}
             className="auth3d-key group mt-1 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl font-semibold text-on-accent focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60"
           >
             {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
-            {t(T.submit)}
+            {t(step === "code" ? T.submit : T.next)}
             {!busy && <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
           </button>
+
+          {step === "code" && (
+            <button type="button" disabled={busy} onClick={() => { setStep("details"); setError(null); }}
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 text-sm ${link}`}>
+              <ArrowLeft aria-hidden className="h-4 w-4" /> {t(T.edit)}
+            </button>
+          )}
 
           <p className="rounded-xl border border-edge bg-panel px-4 py-3 text-center text-sm text-muted">
             {t(T.have)} <Link href="/login" className={link}>{t(T.login)}</Link>

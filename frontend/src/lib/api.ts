@@ -571,6 +571,8 @@ export interface Me {
   /** "Admin" for MANAGER, "User" for USER. */
   role_label: string;
   language: "km" | "en";
+  /** Zone the website shows times in, e.g. "Asia/Phnom_Penh" (see lib/timezone.ts). */
+  timezone: string;
   onboarded: boolean;
   village: string | null;
   commune: string | null;
@@ -595,10 +597,15 @@ export const deleteProfilePhoto = () => send<Me>("DELETE", "/api/v1/auth/me/phot
 
 export const fetchMe = () => get<Me>("/api/v1/auth/me");
 export const login = (email: string, password: string) => send<Me>("POST", "/api/v1/auth/login", { email, password });
-export const register = (data: { name: string; email: string; password: string; language: "km" | "en"; village: string; commune: string; district: string; province: string }) =>
+/** Emails a 6-digit code to the address; register() needs it. */
+export const sendRegisterCode = (email: string) => send<void>("POST", "/api/v1/auth/email-code", { email });
+/** Emails a 6-digit code to the new address; updateProfile() needs it to change the email. */
+export const sendEmailChangeCode = (email: string, current_password: string) =>
+  send<void>("POST", "/api/v1/auth/me/email-code", { email, current_password });
+export const register = (data: { name: string; email: string; email_code: string; password: string; language: "km" | "en"; village: string; commune: string; district: string; province: string }) =>
   send<Me>("POST", "/api/v1/auth/register", data);
 export const logout = () => send<void>("POST", "/api/v1/auth/logout");
-export const updateProfile = (p: Partial<Pick<Me, "name" | "email" | "language" | "onboarded" | "village" | "commune" | "district" | "province">> & { current_password?: string }) =>
+export const updateProfile = (p: Partial<Pick<Me, "name" | "email" | "language" | "timezone" | "onboarded" | "village" | "commune" | "district" | "province">> & { current_password?: string; email_code?: string }) =>
   send<Me>("PATCH", "/api/v1/auth/me", p);
 export const changePassword = (current_password: string, new_password: string) =>
   send<void>("POST", "/api/v1/auth/change-password", { current_password, new_password });

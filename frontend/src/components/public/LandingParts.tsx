@@ -7,7 +7,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Flame, Minus, TriangleAlert, type Lucid
 import type { Detection } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { LD, P } from "@/lib/publicStrings";
-import { ageText, cambodiaTime } from "@/lib/time";
+import { ageText, localTimeZone } from "@/lib/time";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 
 /* ------------------------------------------------------------------ shared */
@@ -193,7 +193,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                     </span>
                   </div>
                   <p className="num mt-1 truncate text-[14px] text-muted">
-                    {cambodiaTime(d.time_utc, lang)} ICT · <span className="font-mono">{d.satellite_label}</span>
+                    {localTimeZone(d.time_utc, lang)} · <span className="font-mono">{d.satellite_label}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
@@ -238,7 +238,7 @@ export function ActivityTable({ items, loading }: { items: Detection[]; loading:
                         {placeOf(d, t(P.outside))}
                       </Link>
                     </td>
-                    <td className={`${TD} num whitespace-nowrap text-muted`}>{cambodiaTime(d.time_utc, lang)} ICT</td>
+                    <td className={`${TD} num whitespace-nowrap text-muted`}>{localTimeZone(d.time_utc, lang)}</td>
                     <td className={`${TD} whitespace-nowrap font-mono text-[15px] text-muted`}>{d.satellite_label}</td>
                     <td className={`${TD} whitespace-nowrap`}>
                       <span className="flex items-center gap-2.5">

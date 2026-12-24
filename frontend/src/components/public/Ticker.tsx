@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Detection } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { P } from "@/lib/publicStrings";
-import { cambodiaTime } from "@/lib/time";
+import { localTime } from "@/lib/time";
 
 function dotColor(frp: number): string {
   if (frp >= 100) return "var(--color-fire-critical)";
@@ -37,7 +37,7 @@ export function Ticker({ items }: { items: Detection[] }) {
       return (
         <li key={`${dup ? "d" : "o"}-${it.id}-${i}`} className="flex shrink-0 items-center gap-2.5 px-5" aria-hidden={dup || undefined}>
           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: dotColor(it.frp) }} />
-          <span className="num text-[15px] text-text">{cambodiaTime(it.time_utc, lang)}</span>
+          <span className="num text-[15px] text-text">{localTime(it.time_utc, lang)}</span>
           <span className="text-[15px] text-muted" lang="en">{place}</span>
           <span className="rounded border border-edge px-1.5 py-0.5 font-mono text-[13px] text-muted">
             {it.satellite_label}

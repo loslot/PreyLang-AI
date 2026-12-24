@@ -4,7 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { L } from "@/lib/liveStrings";
 import { usePrefs } from "@/lib/prefs";
-import { cambodiaTime } from "@/lib/time";
+import { localTime } from "@/lib/time";
 
 export type WindowHours = 24 | 72 | 168;
 export const WINDOWS: WindowHours[] = [24, 72, 168];
@@ -83,10 +83,10 @@ export function TimeSlider({ windowHours, setWindowHours, cursor, setCursor, end
         </button>
         <input type="range" min={start} max={end} step={60_000} value={Math.min(Math.max(cursor, start), end)}
           onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }}
-          aria-label={t(L.window)} aria-valuetext={cambodiaTime(cursor, lang)}
+          aria-label={t(L.window)} aria-valuetext={localTime(cursor, lang)}
           className="time-range h-7 min-w-0 flex-1" />
         <span className="num shrink-0 whitespace-nowrap text-right text-[11px] text-text">
-          {atNow ? t(L.now) : cambodiaTime(cursor, lang)}
+          {atNow ? t(L.now) : localTime(cursor, lang)}
         </span>
       </div>
     </div>

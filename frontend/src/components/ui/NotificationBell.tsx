@@ -5,7 +5,7 @@ import { Bell, BellOff, BellRing, Camera, CheckCheck, ShieldCheck, Volume2, X } 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAdminNotifications, fetchPublicAlerts, type AdminNotification, type PublicAlert } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { cambodiaTime } from "@/lib/time";
+import { cambodiaTime, localTimeZone } from "@/lib/time";
 
 const T = {
   title: { km: "ការជូនដំណឹង", en: "Notifications" },
@@ -272,7 +272,7 @@ export function PublicNotificationBell() {
                       {a.top_level ? `${LEVEL_DOT[a.top_level] ?? ""} ` : ""}{label(a)}{a.forecast_date ? ` · ${a.forecast_date}` : ""}
                     </p>
                     <p lang={lang} className="mt-1 line-clamp-4 whitespace-pre-line text-muted">{lang === "km" ? a.summary_km : a.summary_en}</p>
-                    <p className="num mt-1 text-[13px] text-faint">{cambodiaTime(a.sent_at, lang)}</p>
+                    <p className="num mt-1 text-[13px] text-faint">{localTimeZone(a.sent_at, lang)}</p>
                   </div>
                   <ClearOne onClick={() => clear([String(a.id)])} />
                 </li>

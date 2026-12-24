@@ -46,7 +46,6 @@ export const M = {
   fireDetection: { km: "ការរកឃើញភ្លើង", en: "Fire detection" },
   newBadge: { km: "ថ្មី", en: "New" },
   detailsTitle: { km: "ព័ត៌មានលម្អិតនៃការរកឃើញ", en: "Detection details" },
-  ict: { km: "ម៉ោងកម្ពុជា (ICT)", en: "Cambodia time (ICT)" },
   source: { km: "ប្រភព", en: "Source" },
   directions: { km: "ផ្លូវទៅ", en: "Directions" },
   // directions panel (Khmer wording: NEEDS REVIEW BY A NATIVE SPEAKER)

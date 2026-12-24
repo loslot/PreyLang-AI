@@ -3,12 +3,16 @@
 import { MotionConfig } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { BiLabel } from "@/lib/scoreLabels";
+import { applyZone, DEFAULT_ZONE, savedZone } from "@/lib/timezone";
 
 export type Lang = "km" | "en";
 
 interface Prefs {
   lang: Lang;
   setLang: (lang: Lang) => void;
+  /** Zone for times on user-facing pages. remember=false: this page only (admin area). */
+  timeZone: string;
+  setTimeZone: (zone: string, remember?: boolean) => void;
   theme: "dark" | "light";
   toggleTheme: () => void;
   t: (label: BiLabel) => string;
@@ -24,12 +28,14 @@ const THEME_KEY = "preylang_theme";
 
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("km");
+  const [timeZone, setZoneState] = useState(DEFAULT_ZONE);
   const [osReduce, setOsReduce] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
     const saved = window.localStorage.getItem(LANG_KEY);
     if (saved === "en" || saved === "km") setLangState(saved);
+    setZoneState(applyZone(savedZone(), false));
     window.localStorage.removeItem("preylang_reduce_motion"); // old manual switch, now removed
     const savedTheme = window.localStorage.getItem(THEME_KEY);
     const themeQuery = window.matchMedia("(prefers-color-scheme: light)");
@@ -60,6 +66,8 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(LANG_KEY, next);
   }, []);
 
+  const setTimeZone = useCallback((zone: string, remember = true) => setZoneState(applyZone(zone, remember)), []);
+
   const toggleTheme = useCallback(() => {
     setTheme((current) => {
       const next = current === "dark" ? "light" : "dark";
@@ -72,12 +80,14 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       lang,
       setLang,
+      timeZone,
+      setTimeZone,
       theme,
       toggleTheme,
       t: (label) => label[lang],
       reduceMotion,
     }),
-    [lang, setLang, theme, toggleTheme, reduceMotion],
+    [lang, setLang, timeZone, setTimeZone, theme, toggleTheme, reduceMotion],
   );
 
   return (

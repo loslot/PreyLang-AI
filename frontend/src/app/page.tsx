@@ -29,6 +29,7 @@ import { MapSearch, loadPlaces, type Place } from "@/components/map/MapSearch";
 import { TimeSlider, type WindowHours } from "@/components/map/TimeSlider";
 import { DEFAULT_LAYERS, type Focus, type LayerKey } from "@/components/map/mapTypes";
 import { SCORE_MEANING } from "@/lib/scoreLabels";
+import { localTimeZone } from "@/lib/time";
 
 const FireMap = dynamic(() => import("@/components/map/FireMap"), {
   ssr: false,
@@ -38,7 +39,7 @@ const FireMap = dynamic(() => import("@/components/map/FireMap"), {
 const REFRESH_MS = 10 * 60_000;
 
 function MapScreen() {
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   const params = useSearchParams();
   const near = params.get("near") === "1";
   /** Deep link from the globe or fire lists below the map: /?fire=<detection id>. */
@@ -193,7 +194,7 @@ function MapScreen() {
                   className="flex min-h-12 w-full items-center gap-3 rounded-[10px] border border-edge bg-raised px-3 py-2.5 text-left transition-colors hover:border-accent">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium text-text">{[d.province, d.district].filter(Boolean).join(" · ") || d.satellite_label}</span>
-                    <span className="num text-[13px] text-muted">{new Date(d.time_utc).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })} ICT</span>
+                    <span className="num text-[13px] text-muted">{localTimeZone(d.time_utc, lang)}</span>
                   </span>
                   <span className="num text-[17px] font-semibold text-fire-medium">{Math.round((d.score ?? 0) * 100)}%</span>
                 </button>

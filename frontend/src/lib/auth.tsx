@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { fetchMe, logout as apiLogout, updateProfile, type Me } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
+import { DEFAULT_ZONE } from "@/lib/timezone";
 
 interface Auth {
   me: Me | null;
@@ -19,7 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const isAdmin = pathname.startsWith("/admin");
-  const { lang, setLang } = usePrefs();
+  const { lang, setLang, setTimeZone } = usePrefs();
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -46,6 +47,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [me, langApplied, setLang]);
 
+  // Times follow the account's zone. The admin area does not replace the zone remembered for the user pages.
+  const zone = me?.timezone;
+  useEffect(() => {
+    if (zone) setTimeZone(zone, !isAdmin);
+  }, [zone, isAdmin, setTimeZone]);
+
   // Later switches are saved to the account, so the choice follows the person.
   useEffect(() => {
     if (me && langApplied && me.language !== lang) {
@@ -60,10 +67,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiLogout();
     } finally {
       setMe(null);
+      if (!isAdmin) setTimeZone(DEFAULT_ZONE); // the next person on this browser starts from Cambodia time
       router.replace(isAdmin ? "/admin/login" : "/login");
       router.refresh();
     }
-  }, [isAdmin, router]);
+  }, [isAdmin, router, setTimeZone]);
 
   return <AuthContext.Provider value={{ me, loading, refresh, logout }}>{children}</AuthContext.Provider>;
 }

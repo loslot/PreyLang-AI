@@ -12,7 +12,7 @@ import {
   type SummaryFilters,
 } from "@/lib/api";
 import { EASE, formatDay, usePrefs } from "@/lib/prefs";
-import { cambodiaTime } from "@/lib/time";
+import { localTimeZone } from "@/lib/time";
 import { useOnline } from "@/lib/useOnline";
 import { loadPlaces, type Place } from "@/components/map/MapSearch";
 import { RollingNumber } from "@/components/ui/RollingNumber";
@@ -164,7 +164,7 @@ export function FireAnalytics({ className = "", bare = false }: { className?: st
             {summary?.last_import_utc && (
               <span className="text-[14px] text-muted">
                 {t(T.lastUpdate)}:{" "}
-                <span className="num">{cambodiaTime(summary.last_import_utc, lang)} ICT</span>
+                <span className="num">{localTimeZone(summary.last_import_utc, lang)}</span>
               </span>
             )}
             <a

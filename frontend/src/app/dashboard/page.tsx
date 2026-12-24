@@ -34,7 +34,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { DUR, EASE, formatDay, usePrefs } from "@/lib/prefs";
 import { S } from "@/lib/strings";
-import { cambodiaTime } from "@/lib/time";
+import { localTimeZone } from "@/lib/time";
 import { SAFETY_STEPS, U } from "@/lib/userStrings";
 import { LD } from "@/lib/publicStrings";
 import { Reveal } from "@/components/ui/Reveal";
@@ -344,7 +344,7 @@ export default function UserDashboard() {
 
                 <p className="mt-4 text-sm text-muted">
                   {day && <>{t(U.nasaDay)} <span className="text-text">{day}</span> · </>}
-                  {t(U.lastUpdate)}: <span className="num text-text">{ov?.last_import_finished_at ? `${cambodiaTime(ov.last_import_finished_at, lang)} ICT` : "—"}</span>
+                  {t(U.lastUpdate)}: <span className="num text-text">{ov?.last_import_finished_at ? `${localTimeZone(ov.last_import_finished_at, lang)}` : "—"}</span>
                   {ov?.stale && <span className="ml-1 text-warn">· {t(S.oldData)}</span>}
                 </p>
                 {ov?.previous_visit === null && <p className="mt-1 text-[14px] text-muted">{t(U.firstVisit)}</p>}

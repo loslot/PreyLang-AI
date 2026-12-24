@@ -1,13 +1,16 @@
 "use client";
 
-import { Camera, CheckCircle2, CircleAlert, KeyRound, Languages, Loader2, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { Camera, CheckCircle2, CircleAlert, Clock3, KeyRound, Languages, Loader2, MapPin, Save, ShieldCheck, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { changePassword, deleteAccount, deleteProfilePhoto, updateProfile, uploadProfilePhoto } from "@/lib/api";
+import { changePassword, deleteAccount, deleteProfilePhoto, sendEmailChangeCode, updateProfile, uploadProfilePhoto } from "@/lib/api";
 import { Avatar } from "@/components/ui/Avatar";
 import { useAuth } from "@/lib/auth";
 import { usePrefs, type Lang } from "@/lib/prefs";
+import { localTime } from "@/lib/time";
+import { DEFAULT_ZONE, zoneLabel, ZONES } from "@/lib/timezone";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { EmailCodeField, sendCodeError, WRONG_CODE } from "@/components/auth/EmailCodeField";
 import { Req } from "@/components/ui/Required";
 import { EMPTY_LOCATION, LocationSelect, type Location } from "@/components/ui/LocationSelect";
 import { CARD } from "@/components/public/LandingParts";
@@ -31,11 +34,16 @@ const T = {
   name: { km: "ឈ្មោះ", en: "Name" },
   email: { km: "អ៊ីមែល", en: "Email" },
   emailHint: { km: "បញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្នដើម្បីប្តូរអ៊ីមែល", en: "Enter your current password to change your email." },
+  wrongPw: { km: "ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវ", en: "The current password is wrong" },
+  sendCode: { km: "ផ្ញើលេខកូដទៅអ៊ីមែលថ្មី", en: "Send a code to the new email" },
   village: { km: "ភូមិ", en: "Village" },
   commune: { km: "ឃុំ/សង្កាត់", en: "Commune" },
   district: { km: "ស្រុក/ខណ្ឌ", en: "District" },
   province: { km: "ខេត្ត/រាជធានី", en: "Province" },
   language: { km: "ភាសា", en: "Language" },
+  timezone: { km: "ល្វែងម៉ោង", en: "Time zone" },
+  timezoneHint: { km: "ម៉ោងនៅលើគេហទំព័រនឹងបង្ហាញតាមល្វែងម៉ោងនេះ។ ចំនួនភ្លើងប្រចាំថ្ងៃ និងសារ Telegram នៅតែប្រើម៉ោងកម្ពុជា។", en: "Times on the website use this zone. Daily fire counts and Telegram messages stay in Cambodia time." },
+  timezoneNow: { km: "ម៉ោងឥឡូវនេះ៖", en: "Time now:" },
   save: { km: "រក្សាទុក", en: "Save" },
   saved: { km: "បានរក្សាទុក", en: "Saved" },
   pwTitle: { km: "ប្តូរពាក្យសម្ងាត់", en: "Change password" },
@@ -61,7 +69,10 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
+  const [codeFor, setCodeFor] = useState(""); // new address the last code was sent to
+  const [code, setCode] = useState("");
   const [location, setLocation] = useState<Location>(EMPTY_LOCATION);
+  const [zone, setZone] = useState(DEFAULT_ZONE);
   const [nameMsg, setNameMsg] = useState<Msg>(null);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
@@ -77,6 +88,7 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
     if (me) {
       setName(me.name);
       setEmail(me.email);
+      setZone(me.timezone);
       setLocation({ village: me.village ?? "", commune: me.commune ?? "", district: me.district ?? "", province: me.province ?? "" });
     }
   }, [me]);
@@ -114,7 +126,22 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
       </div>
     </div>
   );
-  const emailChanging = email.trim().toLowerCase() !== me?.email;
+  const newEmail = email.trim().toLowerCase();
+  const emailChanging = newEmail !== me?.email;
+  const codeSent = emailChanging && codeFor === newEmail;
+
+  async function sendCode() {
+    setNameMsg(null);
+    try {
+      await sendEmailChangeCode(newEmail, emailPassword);
+      setCodeFor(newEmail);
+      setCode("");
+    } catch (err) {
+      const known = (err as { status?: number }).status === 400 ? T.wrongPw : sendCodeError(err);
+      setNameMsg({ ok: false, text: known ? t(known) : err instanceof Error ? err.message : String(err) });
+      throw err;
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:py-8">
@@ -202,14 +229,26 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           if (emailChanging && !emailPassword) {
             return setNameMsg({ ok: false, text: t(T.fillIn) + t(T.current) });
           }
+          if (emailChanging && !codeSent) {
+            // The new address must receive a code first; nothing is saved yet.
+            setBusy("name");
+            sendCode().catch(() => undefined).finally(() => setBusy(null));
+            return;
+          }
           run("name", async () => {
-            const emailChanged = email.trim().toLowerCase() !== me?.email;
+            const emailUpdate = emailChanging ? { email: newEmail, current_password: emailPassword, email_code: code } : {};
             const locationUpdate = Object.fromEntries(Object.entries(location).filter(([, value]) => value.trim()).map(([key, value]) => [key, value.trim()])) as Partial<typeof location>;
             const profile = admin
-              ? (emailChanged ? { email: email.trim(), current_password: emailPassword } : {})
-              : { name, language: lang, ...locationUpdate, ...(emailChanged ? { email: email.trim(), current_password: emailPassword } : {}) };
-            await updateProfile(profile);
+              ? emailUpdate
+              : { name, language: lang, timezone: zone, ...locationUpdate, ...emailUpdate };
+            try {
+              await updateProfile(profile);
+            } catch (err) {
+              throw emailChanging && (err as { status?: number }).status === 400 ? new Error(t(WRONG_CODE)) : err;
+            }
             setEmailPassword("");
+            setCodeFor("");
+            setCode("");
             await refresh();
             setNameMsg({ ok: true, text: t(T.saved) });
           }, setNameMsg);
@@ -233,6 +272,11 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           <div className="rounded-lg border border-edge bg-raised/50 p-4">
             <PasswordField id="email-password" label={t(T.current)} value={emailPassword} onChange={setEmailPassword} autoComplete="current-password" />
             <p className="mt-1.5 text-[14px] text-muted">{t(T.emailHint)}</p>
+            {codeSent && (
+              <div className="mt-4 border-t border-edge pt-4">
+                <EmailCodeField key={codeFor} email={codeFor} value={code} onChange={setCode} onResend={sendCode} inputClassName={input} />
+              </div>
+            )}
           </div>
         )}
 
@@ -268,9 +312,26 @@ export function AccountSettings({ admin = false }: { admin?: boolean }) {
           </fieldset>
         )}
 
+        {!admin && (
+          <div className="flex flex-col gap-3 border-t border-edge pt-5">
+            <label htmlFor="timezone" className="inline-flex items-center gap-2 text-sm font-medium text-text">
+              <Clock3 aria-hidden className="h-4 w-4 text-accent" /> {t(T.timezone)}
+            </label>
+            <select id="timezone" value={zone} onChange={(e) => setZone(e.target.value)} className={input} aria-describedby="timezone-hint">
+              {ZONES.map((z) => (
+                <option key={z.id} value={z.id}>({zoneLabel(Date.now(), z.id)}) {t(z.label)}</option>
+              ))}
+            </select>
+            <p id="timezone-hint" className="text-[14px] text-muted">
+              {me && <>{t(T.timezoneNow)} <span className="num text-text">{localTime(Date.now(), lang, true, zone)}</span>. </>}
+              {t(T.timezoneHint)}
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-3 border-t border-edge pt-5">
-          <button type="submit" disabled={busy === "name"} className={`${btn} bg-accent text-on-accent hover:brightness-110`}>
-            {busy === "name" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Save aria-hidden className="h-4 w-4" />} {t(T.save)}
+          <button type="submit" disabled={busy === "name" || (codeSent && code.length !== 6)} className={`${btn} bg-accent text-on-accent hover:brightness-110`}>
+            {busy === "name" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Save aria-hidden className="h-4 w-4" />} {t(emailChanging && !codeSent ? T.sendCode : T.save)}
           </button>
           {msg(nameMsg)}
         </div>

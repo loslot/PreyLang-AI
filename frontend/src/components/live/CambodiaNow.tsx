@@ -6,7 +6,7 @@ import { AlertTriangle, Bot, Flame, Send, TreePine, UserPlus } from "lucide-reac
 import type { RankedPlace, Summary } from "@/lib/api";
 import { L } from "@/lib/liveStrings";
 import { usePrefs } from "@/lib/prefs";
-import { ageText, cambodiaTime } from "@/lib/time";
+import { ageText, localTime, localTimeZone } from "@/lib/time";
 import { useNow } from "@/lib/useOnline";
 
 export function Skeleton({ className = "" }: { className?: string }) {
@@ -56,7 +56,7 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
             <span className="text-[13px] font-semibold uppercase tracking-wide text-accent">{t(L.live)}</span>
             <h1 className="truncate text-[14px] font-medium text-text">{t(L.rightNow)}</h1>
           </span>
-          <span className="num shrink-0 text-[13px] text-muted">{now ? `${cambodiaTime(now, lang, false)} ICT` : ""}</span>
+          <span className="num shrink-0 text-[13px] text-muted">{now ? `${localTimeZone(now, lang, false)}` : ""}</span>
         </div>
 
         <div className="flex items-end justify-between gap-3">
@@ -69,13 +69,13 @@ export function CambodiaNow({ summary, loading, error, onRetry, onLargest, onPro
             <p className="mt-1.5 text-[13px] text-muted">{t(L.fires24)}</p>
           </div>
           <div className="shrink-0 text-right text-[13px] leading-normal text-muted">
-            <p title={summary?.last_import_utc ? cambodiaTime(summary.last_import_utc, lang) : undefined}>
+            <p title={summary?.last_import_utc ? localTime(summary.last_import_utc, lang) : undefined}>
               {t(L.lastUpdate)}{" "}
               <span className={`num ${stale ? "text-warn" : "text-text"}`}>{now ? ageText(summary?.last_import_utc, lang, now) : "—"}</span>
             </p>
-            <p title={summary?.latest_detection_utc ? cambodiaTime(summary.latest_detection_utc, lang) : undefined}>
+            <p title={summary?.latest_detection_utc ? localTime(summary.latest_detection_utc, lang) : undefined}>
               {t(L.latestPass)}{" "}
-              <span className="num text-text">{summary?.latest_detection_utc ? `${cambodiaTime(summary.latest_detection_utc, lang, false)} ICT` : "—"}</span>
+              <span className="num text-text">{summary?.latest_detection_utc ? `${localTimeZone(summary.latest_detection_utc, lang, false)}` : "—"}</span>
             </p>
           </div>
         </div>

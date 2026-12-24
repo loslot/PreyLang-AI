@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import ROLE_MANAGER, ROLE_USER, PasswordReset, User, UserPhoto
+from app.models import ROLE_MANAGER, ROLE_USER, EmailCode, PasswordReset, User, UserPhoto
 from app.services import geography_service
 from app.security import (
     LIMIT_AUTH,
@@ -53,6 +53,17 @@ logger = logging.getLogger("preylang.auth")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 
 
+# Choices in account settings, the same list as frontend/src/lib/timezone.ts.
+TIMEZONES = (
+    "Asia/Phnom_Penh", "Pacific/Honolulu", "America/Anchorage", "America/Los_Angeles", "America/Denver",
+    "America/Chicago", "America/New_York", "America/Sao_Paulo", "UTC", "Europe/London",
+    "Europe/Paris", "Africa/Cairo", "Africa/Nairobi", "Asia/Dubai", "Asia/Karachi",
+    "Asia/Kolkata", "Asia/Kathmandu", "Asia/Dhaka", "Asia/Yangon", "Asia/Bangkok",
+    "Asia/Singapore", "Asia/Shanghai", "Asia/Seoul", "Asia/Tokyo", "Australia/Sydney",
+    "Pacific/Auckland",
+)
+
+
 def _smtp_configured() -> bool:
     settings = get_settings()
     return bool((settings.smtp_host and settings.smtp_from) or (settings.mail_relay_url and settings.mail_relay_secret))
@@ -60,6 +71,81 @@ def _smtp_configured() -> bool:
 
 def _reset_link(token: str) -> str:
     return f"{get_settings().public_web_url.rstrip('/')}/reset-password?token={token}"
+
+
+CODE_MINUTES = 10
+CODE_TRIES = 5  # wrong tries per code
+CODE_WAIT_SECONDS = 60  # between two codes to one address
+CODES_PER_HOUR = 5  # to one address
+LIMIT_CODE = "5/minute;30/hour"  # per visitor
+
+
+def code_hash(email: str, code: str) -> str:
+    return token_hash(f"{email}:{code}")
+
+
+def _send_code(db: Session, email: str, user_id: Optional[int] = None) -> dict:
+    """Email a one-time code to an address nobody has proven yet. Raises when it cannot be sent."""
+    settings = get_settings()
+    dev_console = not _smtp_configured()
+    if dev_console and settings.is_production:
+        raise HTTPException(status_code=503, detail="Email is not configured. Contact your administrator.")
+    now = utcnow()
+    db.query(EmailCode).filter(EmailCode.created_at < now - timedelta(days=1)).delete(synchronize_session=False)
+    recent = [aware(t) for (t,) in db.query(EmailCode.created_at).filter(
+        EmailCode.email == email, EmailCode.created_at > now - timedelta(hours=1))]
+    if len(recent) >= CODES_PER_HOUR or any(t > now - timedelta(seconds=CODE_WAIT_SECONDS) for t in recent):  # type: ignore[operator]
+        raise HTTPException(status_code=429, detail="A code was just sent. Check your inbox and spam, or try again later.")
+    code = f"{secrets.randbelow(10**6):06d}"
+    row = EmailCode(email=email, user_id=user_id, code_hash=code_hash(email, code), created_at=now,
+                    expires_at=now + timedelta(minutes=CODE_MINUTES))
+    db.add(row)
+    db.commit()
+    if dev_console:
+        # Local development without SMTP: print the code to the backend log instead of emailing it.
+        logger.warning("SMTP not configured. Email code for %s (dev only): %s", email, code)
+    elif not _send_code_email(email, code):
+        db.delete(row)  # nothing arrived, so the next try does not have to wait
+        db.commit()
+        raise HTTPException(status_code=502, detail="The email could not be sent. Check the address and try again.")
+    return {"minutes": CODE_MINUTES, "wait_seconds": CODE_WAIT_SECONDS}
+
+
+def _use_code(db: Session, email: str, code: str, user_id: Optional[int] = None) -> None:
+    """Accept the newest code sent to this address for this purpose, once. The caller commits."""
+    bad = HTTPException(status_code=400, detail="The code is wrong or has expired.")
+    row = db.query(EmailCode).filter(
+        EmailCode.email == email,
+        EmailCode.user_id.is_(None) if user_id is None else EmailCode.user_id == user_id,
+    ).order_by(EmailCode.id.desc()).first()
+    if row is None or row.used_at is not None or aware(row.expires_at) <= utcnow():  # type: ignore[operator]
+        raise bad
+    # Count the try first, in one statement, so parallel guesses cannot go over the limit.
+    counted = db.query(EmailCode).filter(EmailCode.id == row.id, EmailCode.attempts < CODE_TRIES).update(
+        {EmailCode.attempts: EmailCode.attempts + 1}, synchronize_session=False)
+    db.commit()
+    if not counted or not secrets.compare_digest(row.code_hash, code_hash(email, code)):
+        raise bad
+    row.used_at = utcnow()
+
+
+def _send_code_email(recipient: str, code: str) -> bool:
+    message = EmailMessage()
+    message["Subject"] = f"{code} is your PreyLangAI code"
+    message["From"] = get_settings().smtp_from
+    message["To"] = recipient
+    km = f"លេខកូដផ្ទៀងផ្ទាត់អ៊ីមែលរបស់អ្នក។ វាមានសុពលភាព {CODE_MINUTES} នាទី។"
+    en = f"This is the code to confirm your email address. It is valid for {CODE_MINUTES} minutes."
+    ignore = "If you did not ask for this, ignore this email."
+    message.set_content(f"{code}\n\n{km}\n{en}\n\n{ignore}")
+    message.add_alternative(f"""<!doctype html><html><body style="margin:0;background:#f4f5f7;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#111">
+<div style="max-width:416px;margin:0 auto;background:#fff;border-radius:12px;padding:32px">
+<p style="margin:0 0 16px;font-size:18px;font-weight:bold">PreyLangAI</p>
+<p style="margin:0 0 20px;font-size:34px;font-weight:bold;letter-spacing:8px">{code}</p>
+<p style="margin:0 0 8px;font-size:15px;line-height:24px">{km}</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:22px">{en}</p>
+<p style="margin:0;font-size:13px;color:#555">{ignore}</p></div></body></html>""", subtype="html")
+    return _deliver(message, recipient, "Email code")
 
 
 def _send_reset_email(recipient: str, token: str) -> None:
@@ -86,9 +172,14 @@ def _send_reset_email(recipient: str, token: str) -> None:
 <tr><td style="font-size:13px;line-height:20px;color:#555">If the button does not work, copy this link into your browser:<br><a href="{safe}" style="color:#0369A1;word-break:break-all">{safe}</a></td></tr>
 <tr><td style="font-size:13px;line-height:20px;color:#555;padding-top:24px;border-top:1px solid #eee;margin-top:24px">If you did not ask for this, ignore this email. Your password will not change.</td></tr>
 </table></td></tr></table></body></html>""", subtype="html")
+    _deliver(message, recipient, "Password reset email")
+
+
+def _deliver(message: EmailMessage, recipient: str, what: str) -> bool:
+    """Send one email through the relay or SMTP. False = not sent (the reason is in the server log)."""
+    settings = get_settings()
     if settings.mail_relay_url and settings.mail_relay_secret:
-        _send_with_relay(message, recipient)
-        return
+        return _send_with_relay(message, recipient, what)
     try:
         tls = ssl.create_default_context()
         if settings.smtp_port == 465:
@@ -102,13 +193,15 @@ def _send_reset_email(recipient: str, token: str) -> None:
                 if settings.smtp_username:
                     smtp.login(settings.smtp_username, settings.smtp_password)
                 smtp.send_message(message)
-        logger.info("Password reset email sent")
+        logger.info("%s sent", what)
+        return True
     except (OSError, smtplib.SMTPException) as exc:
-        # The requester never learns the delivery status; the operator sees it in the server log.
-        logger.error("Password reset email could not be sent: %s: %s", type(exc).__name__, exc)
+        # Password reset never tells the requester the delivery status; the operator sees it in the server log.
+        logger.error("%s could not be sent: %s: %s", what, type(exc).__name__, exc)
+        return False
 
 
-def _send_with_relay(message: EmailMessage, recipient: str) -> None:
+def _send_with_relay(message: EmailMessage, recipient: str, what: str) -> bool:
     """Send the same email through the Gmail Apps Script relay over HTTPS (scripts/gmail_relay.gs)."""
     settings = get_settings()
     text = message.get_body(("plain",))
@@ -127,10 +220,12 @@ def _send_with_relay(message: EmailMessage, recipient: str) -> None:
         r.raise_for_status()
         if r.json().get("ok") is not True:
             raise ValueError(str(r.json().get("error", "relay refused"))[:80])
-        logger.info("Password reset email sent (Gmail relay)")
+        logger.info("%s sent (Gmail relay)", what)
+        return True
     except (httpx.HTTPError, ValueError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
-        logger.error("Password reset email could not be sent (Gmail relay): %s %s %s", type(exc).__name__, status or "", exc if isinstance(exc, ValueError) else "")
+        logger.error("%s could not be sent (Gmail relay): %s %s %s", what, type(exc).__name__, status or "", exc if isinstance(exc, ValueError) else "")
+        return False
 
 
 class _Strict(BaseModel):
@@ -148,6 +243,7 @@ def _check_email(v: str) -> str:
 class RegisterIn(_Strict):
     name: str = Field(min_length=1, max_length=100)
     email: str
+    email_code: str = Field(pattern=r"^[0-9]{6}$")  # from POST /email-code
     password: str = Field(min_length=MIN_PASSWORD_LEN, max_length=256)
     language: Literal["km", "en"] = "km"
     village: str = Field(min_length=1, max_length=100)
@@ -221,11 +317,17 @@ class ResetRequestIn(_Strict):
     _email = field_validator("email")(_check_email)
 
 
+class EmailChangeCodeIn(ResetRequestIn):
+    current_password: str = Field(min_length=1, max_length=256)
+
+
 class ProfileIn(_Strict):
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     email: Optional[str] = None
     current_password: Optional[str] = Field(default=None, max_length=256)
+    email_code: Optional[str] = Field(default=None, max_length=6)  # needed with a new email
     language: Optional[Literal["km", "en"]] = None
+    timezone: Optional[str] = None
     onboarded: Optional[bool] = None
     village: Optional[str] = Field(default=None, max_length=100)
     commune: Optional[str] = Field(default=None, max_length=100)
@@ -236,6 +338,13 @@ class ProfileIn(_Strict):
     @classmethod
     def _email(cls, v: Optional[str]) -> Optional[str]:
         return _check_email(v) if v is not None else None
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in TIMEZONES:
+            raise ValueError("Choose a time zone from the list.")
+        return v
 
     @field_validator("village", "commune", "district", "province")
     @classmethod
@@ -255,6 +364,7 @@ class MeOut(BaseModel):
     role: str
     role_label: str
     language: str
+    timezone: str
     onboarded: bool
     village: Optional[str] = None
     commune: Optional[str] = None
@@ -274,7 +384,7 @@ def _photo_url(u: User) -> Optional[str]:
 
 def me_out(u: User) -> MeOut:
     return MeOut(photo_url=_photo_url(u), id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
-                 language=u.language, onboarded=u.onboarded,
+                 language=u.language, timezone=u.timezone, onboarded=u.onboarded,
                  village=u.village, commune=u.commune, district=u.district, province=u.province,
                  home="/admin" if u.role == ROLE_MANAGER else "/dashboard", password_set=u.password_set)
 
@@ -296,12 +406,34 @@ def _checked_location(province: str, district: str, commune: str, village: str) 
     return found
 
 
+@router.post("/email-code", status_code=202)
+@limiter.limit(LIMIT_CODE)
+def send_register_code(request: Request, body: ResetRequestIn, db: Session = Depends(get_db)) -> dict:
+    """Step 1 of registration: a code goes to the address, so an account needs an inbox its owner can open."""
+    if db.query(User.id).filter(User.email == body.email).first() is not None:
+        raise HTTPException(status_code=409, detail="This email cannot be used. Log in or use another email.")
+    return _send_code(db, body.email)
+
+
+@router.post("/me/email-code", status_code=202)
+@limiter.limit(LIMIT_CODE)
+def send_change_code(request: Request, body: EmailChangeCodeIn, user: User = Depends(current_user),
+                     db: Session = Depends(get_db)) -> dict:
+    """Step 1 of an email change: a code goes to the new address. The old one stays until PATCH /me has the code."""
+    if not verify_password(user.password_hash, body.current_password):
+        raise HTTPException(status_code=400, detail="Enter your current password to change your email.")
+    if db.query(User.id).filter(User.email == body.email).first() is not None:
+        raise HTTPException(status_code=409, detail="This email cannot be used.")
+    return _send_code(db, body.email, user.id)
+
+
 @router.post("/register", response_model=MeOut, status_code=201)
 @limiter.limit(LIMIT_AUTH)
 def register(request: Request, response: Response, body: RegisterIn, db: Session = Depends(get_db)) -> MeOut:
     if db.query(User.id).filter(User.email == body.email).first() is not None:
         raise HTTPException(status_code=409, detail="This email cannot be used. Log in or use another email.")
     province, district, commune, village = _checked_location(body.province, body.district, body.commune, body.village)
+    _use_code(db, body.email, body.email_code)
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password),
                 role=ROLE_USER, language=body.language, village=village, commune=commune,
                 district=district, province=province)  # role is never taken from the request
@@ -365,19 +497,23 @@ def me(user: User = Depends(current_user)) -> MeOut:
 
 @router.patch("/me", response_model=MeOut)
 def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeOut:
-    if body.name is not None:
-        name = " ".join(body.name.split())
-        if not name:
-            raise HTTPException(status_code=422, detail="Enter your name.")
-        user.name = name
+    # Email first: checking the code commits its try counter, and no other change may be saved with it.
     if body.email is not None and body.email != user.email:
         if not body.current_password or not verify_password(user.password_hash, body.current_password):
             raise HTTPException(status_code=400, detail="Enter your current password to change your email.")
         if db.query(User.id).filter(User.email == body.email, User.id != user.id).first() is not None:
             raise HTTPException(status_code=409, detail="This email cannot be used.")
+        _use_code(db, body.email, body.email_code or "", user.id)
         user.email = body.email
+    if body.name is not None:
+        name = " ".join(body.name.split())
+        if not name:
+            raise HTTPException(status_code=422, detail="Enter your name.")
+        user.name = name
     if body.language is not None:
         user.language = body.language
+    if body.timezone is not None:
+        user.timezone = body.timezone
     if body.onboarded is not None:
         user.onboarded = body.onboarded
     location = (body.province, body.district, body.commune, body.village)
