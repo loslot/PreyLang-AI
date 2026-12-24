@@ -579,6 +579,8 @@ export interface Me {
   home: "/admin" | "/dashboard";
   /** Path of the profile photo (changes when the photo changes); null = no photo. */
   photo_url: string | null;
+  /** false = made by Google sign-in, no password created yet (see /set-password). */
+  password_set: boolean;
 }
 
 /** <img> cannot send X-Auth-Scope, so the photo URL names this area's session in ?scope=. */
@@ -600,6 +602,9 @@ export const updateProfile = (p: Partial<Pick<Me, "name" | "email" | "language" 
   send<Me>("PATCH", "/api/v1/auth/me", p);
 export const changePassword = (current_password: string, new_password: string) =>
   send<void>("POST", "/api/v1/auth/change-password", { current_password, new_password });
+/** First password of an account made by Google sign-in, with the location if the account has none yet. */
+export const setFirstPassword = (new_password: string, location?: { village: string; commune: string; district: string; province: string }) =>
+  send<void>("POST", "/api/v1/auth/set-password", { new_password, ...location });
 export const deleteAccount = (password: string) => send<void>("POST", "/api/v1/auth/delete-account", { password });
 export const resetPassword = (token: string, new_password: string) =>
   send<void>("POST", "/api/v1/auth/reset-password", { token, new_password });

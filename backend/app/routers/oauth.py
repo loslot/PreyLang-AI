@@ -114,14 +114,17 @@ def oauth_callback(
             user = existing
         else:
             user = User(email=email, name=name or email.split("@")[0],
-                        password_hash=hash_password(secrets.token_urlsafe(48)), role=ROLE_USER)
+                        password_hash=hash_password(secrets.token_urlsafe(48)), password_set=False,
+                        role=ROLE_USER)
             db.add(user)
             db.flush()
         db.add(OAuthIdentity(provider=provider, subject=subject, user_id=user.id))
     if user is None or user.role != ROLE_USER or user.is_blocked:
         return _finish(f"{settings.public_web_url.rstrip('/')}/login?oauth=failed", provider)
 
-    response = RedirectResponse(f"{settings.public_web_url.rstrip('/')}/dashboard", status_code=303)
+    # Changing the email or password and deleting the account all ask for a password, so one is created first.
+    page = "/dashboard" if user.password_set else "/set-password"
+    response = RedirectResponse(f"{settings.public_web_url.rstrip('/')}{page}", status_code=303)
     response.delete_cookie(f"pl_oauth_state_{provider}", path="/")
     start_session(db, user, response, "user")
     user.last_login_at = utcnow()

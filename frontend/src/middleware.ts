@@ -9,6 +9,8 @@ const API = (process.env.API_PROXY_TARGET || "http://localhost:8002").replace(/\
 interface Me {
   role: "MANAGER" | "USER";
   home: string;
+  /** false = made by Google sign-in, no password created yet. */
+  password_set?: boolean;
 }
 
 async function whoAmI(req: NextRequest, scope: "admin" | "user"): Promise<Me | null> {
@@ -37,6 +39,13 @@ export async function middleware(req: NextRequest) {
     return me ? NextResponse.redirect(new URL(scope === "admin" ? "/admin/dashboard" : "/dashboard", req.url)) : NextResponse.next();
   }
 
+  // Google accounts create a password once, before the dashboard opens.
+  const needsPassword = me?.role === "USER" && me.password_set === false;
+  if (pathname === "/set-password") {
+    if (needsPassword) return NextResponse.next();
+    return NextResponse.redirect(new URL(me ? "/dashboard" : "/login", req.url));
+  }
+
   const wantsAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const wantsUser = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
   if (!wantsAdmin && !wantsUser) return NextResponse.next();
@@ -52,11 +61,12 @@ export async function middleware(req: NextRequest) {
   if (wantsUser && me.role !== "USER") {
     return NextResponse.redirect(new URL("/login", req.url));
   }
+  if (needsPassword) return NextResponse.redirect(new URL("/set-password", req.url));
   const res = NextResponse.next();
   res.headers.set("Cache-Control", "private, no-store");
   return res;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/admin", "/dashboard/:path*", "/dashboard", "/login", "/register"],
+  matcher: ["/admin/:path*", "/admin", "/dashboard/:path*", "/dashboard", "/login", "/register", "/set-password"],
 };

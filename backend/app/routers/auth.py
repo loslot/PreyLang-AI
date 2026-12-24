@@ -197,6 +197,15 @@ class ChangePasswordIn(_Strict):
         return self
 
 
+class SetPasswordIn(_Strict):
+    new_password: str = Field(min_length=MIN_PASSWORD_LEN, max_length=256)
+    # Needed only while the account has no location (email registration asks for it, Google does not give it).
+    village: str = Field(default="", max_length=100)
+    commune: str = Field(default="", max_length=100)
+    district: str = Field(default="", max_length=100)
+    province: str = Field(default="", max_length=100)
+
+
 class DeleteAccountIn(_Strict):
     password: str = Field(min_length=1, max_length=256)
 
@@ -254,6 +263,8 @@ class MeOut(BaseModel):
     home: str
     # Same-origin path of the profile photo (changes when the photo changes); null = no photo.
     photo_url: Optional[str] = None
+    # False = made by Google sign-in and no password created yet; the website asks for one first.
+    password_set: bool = True
 
 
 def _photo_url(u: User) -> Optional[str]:
@@ -265,7 +276,7 @@ def me_out(u: User) -> MeOut:
     return MeOut(photo_url=_photo_url(u), id=u.id, name=u.name, email=u.email, role=u.role, role_label=role_label(u.role),
                  language=u.language, onboarded=u.onboarded,
                  village=u.village, commune=u.commune, district=u.district, province=u.province,
-                 home="/admin" if u.role == ROLE_MANAGER else "/dashboard")
+                 home="/admin" if u.role == ROLE_MANAGER else "/dashboard", password_set=u.password_set)
 
 
 @router.get("/csrf")
@@ -437,6 +448,23 @@ def change_password(request: Request, body: ChangePasswordIn, user: User = Depen
     return Response(status_code=204)
 
 
+@router.post("/set-password", status_code=204)
+@limiter.limit(LIMIT_AUTH)
+def set_password(request: Request, body: SetPasswordIn, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> Response:
+    """First password (and location, if missing) of an account made by Google sign-in. Works once; later changes need the current password."""
+    if user.password_set:
+        raise HTTPException(status_code=409, detail="This account already has a password.")
+    if not all((user.province, user.district, user.commune, user.village)):
+        user.province, user.district, user.commune, user.village = _checked_location(
+            body.province, body.district, body.commune, body.village)
+    user.password_hash = hash_password(body.new_password)
+    user.password_set = True
+    end_all_sessions(db, user.id, keep_request=request)
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.post("/delete-account", status_code=204)
 @limiter.limit(LIMIT_AUTH)
 def delete_account(request: Request, response: Response, body: DeleteAccountIn,
@@ -494,6 +522,7 @@ def reset_password(request: Request, body: ResetIn, db: Session = Depends(get_db
     if user is None:
         raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Request a new one.")
     user.password_hash = hash_password(body.new_password)
+    user.password_set = True
     user.failed_logins = 0
     user.locked_until = None
     row.used_at = utcnow()
