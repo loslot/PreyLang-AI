@@ -228,7 +228,6 @@ def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer:
                 f"{dot} <b>Chance of NASA detection tomorrow: {level.title()} ({f['score_pct']}%)</b>"]
     else:
         risk = ["⚪ <b>មិនទាន់មានការព្យាករណ៍សម្រាប់ថ្ងៃស្អែកទេ</b>", "⚪ <b>No forecast for tomorrow yet</b>"]
-    bot = get_settings().telegram_bot_url
     lines = [
         "🔥 <b>ការជូនដំណឹងពីភ្លើងឆេះព្រៃ | Wildfire Alert</b>",
         *risk,
@@ -246,9 +245,6 @@ def compose_message(f: Dict[str, Any], summary_km: str, summary_en: str, writer:
         "",
         "✅ <b>What to do</b>",
         *[f"{i}. {e(a)}" for i, a in enumerate(SAFE_ACTIONS_EN, 1)],
-        "",
-        f"🗺 <b>ផែនទី / Map:</b> {f['map_link']}",
-        *([f"💬 <b>សួរ bot ជាឯកជន / Chat privately with the bot:</b> {bot}?start=channel"] if bot else []),
         "",
         f"<i>ប្រភព / Source: NASA FIRMS ({e(f['satellites'] or 'VIIRS')}) · អត្ថបទ / Text: "
         f"{'Gemini (បានត្រួតពិនិត្យ / checked)' if writer.startswith('gemini') else 'គំរូស្តង់ដារ / template'}</i>",
@@ -280,6 +276,27 @@ def is_public_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return urlparse(url).scheme in ("http", "https") and bool(host) and host not in ("localhost", "127.0.0.1", "0.0.0.0", "::1") \
         and not host.endswith(".local")
+
+
+def alert_buttons(chat: bool = True) -> List[Tuple[str, str]]:
+    """Tap buttons under an alert: the fire map, and (in the channel) a private chat with the bot."""
+    settings = get_settings()
+    buttons = [("🗺 មើលផែនទី / Open the map", f"{settings.public_web_url.rstrip('/')}/map")]
+    if chat and settings.telegram_bot_url:
+        buttons.append(("💬 សួរ bot / Chat with the bot", f"{settings.telegram_bot_url}?start=channel"))
+    return [(label, url) for label, url in buttons if is_public_url(url)]
+
+
+# "🗺 <b>ផែនទី / Map:</b> https://…" and "💬 … bot …: https://…" lines in alerts written before the buttons existed.
+_LINK_LINE = re.compile(r"^\s*(?:🗺|💬)\ufe0f?\s.*https?://\S+\s*$")
+
+
+def links_to_buttons(text: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """Channel alert text without its map / bot link lines, and the buttons that replace them."""
+    lines = [ln for ln in text.split("\n") if not _LINK_LINE.match(ln)]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)), alert_buttons()
 
 
 async def send_telegram(text: str, chat_id: Optional[str] = None,
@@ -393,10 +410,8 @@ def build_daily_bulletin_facts(db) -> Dict[str, Any]:
 
 
 def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, str, str]:
-    """Compose Khmer-first bilingual news bulletin. Returns (km, en, full_message)."""
-    settings = get_settings()
-    map_url = f"{settings.public_web_url.rstrip('/')}/map"
-    bot_url = settings.telegram_bot_url
+    """Compose Khmer-first bilingual news bulletin. Returns (km, en, full_message).
+    The map and the bot are tap buttons added when it is sent (see links_to_buttons)."""
 
     if kind == "urgent":
         place = f.get("protected_area") or "ក្រៅតំបន់ការពារ / outside protected areas"
@@ -475,10 +490,7 @@ def compose_news_bulletin(f: Dict[str, Any], kind: str = "daily") -> Tuple[str, 
         f"⚠️ <b>Safety:</b> {e(safety_en.split(':', 1)[1].strip())}",
         "",
         f"<i>ប្រភព / Sources: {src}</i>",
-        f"🗺 <b>ផែនទី / Map:</b> {map_url}",
     ]
-    if bot_url:
-        lines.append(f"💬 <b>សួរ bot / Ask the bot:</b> {bot_url}")
 
     km_summary = "\n".join([headline_km, *km_facts])
     en_summary = "\n".join([headline_en, *en_facts])
@@ -553,9 +565,9 @@ async def notify_subscribers_for_broadcast(db, alert: Alert) -> int:
             if alert.kind != "daily":
                 continue
         text = alert.summary_km if sub.language == "km" else alert.summary_en
-        text += f"\n\nSources: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC\n{settings.public_web_url.rstrip('/')}/map"
+        text += "\n\nSources: NASA FIRMS (NOAA-20/21), Open-Meteo, ODC"
         try:
-            await send_telegram(text, chat_id=sub.telegram_user_id)
+            await send_telegram(text, chat_id=sub.telegram_user_id, buttons=alert_buttons(chat=False))
             sent += 1
         except Exception as exc:  # noqa: BLE001
             logger.warning("Subscriber notify failed (%s): %s", sub.id, exc)
@@ -615,7 +627,6 @@ def build_early_warning_facts(db, exclude_areas: Optional[set] = None) -> Option
 
 
 def compose_early_warning(f: Dict[str, Any]) -> Tuple[str, str, str]:
-    settings = get_settings()
     headline_km = f"⚠️ ការព្រមានជាមុន៖ ហានិភ័យភ្លើងព្រៃខ្ពស់សម្រាប់ថ្ងៃ {f['forecast_date']}"
     headline_en = f"⚠️ EARLY WARNING: High wildfire chance for {f['forecast_date']}"
     km_rows = [f"• {a['name']} — ឱកាស {a['score_pct']}% ({RISK_KM.get(a['risk_level'] or '', '')})" for a in f["areas"]]
@@ -649,10 +660,7 @@ def compose_early_warning(f: Dict[str, Any]) -> Tuple[str, str, str]:
         "If you see fire near a village, call the local authorities right away.",
         "",
         "<i>ការព្យាករណ៍ដោយម៉ូដែល AI — មិនមែនការធានាទេ / AI model forecast, not a certainty.</i>",
-        f"🗺 <b>ផែនទី / Map:</b> {settings.public_web_url.rstrip('/')}/map",
     ]
-    if settings.telegram_bot_url:
-        lines.append(f"💬 <b>សួរ bot / Ask the bot:</b> {settings.telegram_bot_url}")
     return "\n".join([headline_km, *km_rows]), "\n".join([headline_en, *en_rows]), "\n".join(lines)
 
 
@@ -696,8 +704,10 @@ async def run_early_warning(db, dry_run: bool = False, slot: Optional[str] = Non
                   facts=facts)
     db.add(alert)
     try:
-        alert.telegram_message_id = await send_telegram(msg, chat_id=settings.effective_telegram_alert_chat_id,
-                                                         html_mode=True, sticker=STICKERS["early_warning"])
+        text, buttons = links_to_buttons(msg)
+        alert.telegram_message_id = await send_telegram(text, chat_id=settings.effective_telegram_alert_chat_id,
+                                                         html_mode=True, sticker=STICKERS["early_warning"],
+                                                         buttons=buttons)
         alert.status, alert.sent_at, alert.error = "sent", datetime.now(timezone.utc), None
     except Exception as exc:  # noqa: BLE001
         alert.status, alert.error = "failed", str(exc)[:500]

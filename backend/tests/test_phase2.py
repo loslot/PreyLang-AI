@@ -112,7 +112,7 @@ def test_alert_needs_approval_before_sending(client, scored, telegram_outbox):
     assert draft["status"] == "draft" and telegram_outbox == []
     assert draft["writer"] == "template" and draft["validation"]["passed"] is True
     msg = draft["message_text"]
-    assert "/map" in msg and "Cambodia time" in msg
+    assert "/map" not in msg and "Cambodia time" in msg  # the map is a tap button, added when sent
     # Public channel text: rounded public map only, never the exact point or the private ranger link.
     assert "maps.google.com" not in msg and "/r/" not in msg
     assert len(draft["actions_km"]) == 3 and "do not try to put out the fire" in draft["actions_en"][1]
@@ -340,3 +340,22 @@ def test_predict_rejects_impossible_satellite_readings_and_flags_untrained_input
     assert c.post("/api/v1/predict", json={"bright_ti4": 410, "bright_ti5": 300}).status_code == 422
     ok = c.post("/api/v1/predict", json={"bright_ti4": 340, "bright_ti5": 300})
     assert ok.status_code == 200 and isinstance(ok.json()["outside_training"], list)
+
+
+def test_channel_alert_links_become_buttons(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import alert_service
+
+    fake = SimpleNamespace(public_web_url="https://preylangai.vercel.app/", telegram_bot_url="https://t.me/PreyLangBot")
+    monkeypatch.setattr(alert_service, "get_settings", lambda: fake)
+    old = ("🔥 <b>Alert</b>\nSome facts\n\n"
+           "🗺 <b>ផែនទី / Map:</b> https://preylangai.vercel.app/map\n"
+           "💬 <b>សួរ bot / Ask the bot:</b> https://t.me/PreyLangBot\n")
+    text, buttons = alert_service.links_to_buttons(old)
+    assert "http" not in text and text == "🔥 <b>Alert</b>\nSome facts"
+    assert buttons == [("🗺 មើលផែនទី / Open the map", "https://preylangai.vercel.app/map"),
+                       ("💬 សួរ bot / Chat with the bot", "https://t.me/PreyLangBot?start=channel")]
+    assert alert_service.alert_buttons(chat=False) == buttons[:1]  # in the bot's own chat: map only
+    # Text that merely mentions a link mid-sentence is kept.
+    assert alert_service.links_to_buttons("See https://x.org today")[0] == "See https://x.org today"

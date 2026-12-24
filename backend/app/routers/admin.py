@@ -244,8 +244,9 @@ async def send_alert(request: Request, alert_id: int, db: Session = Depends(get_
         raise HTTPException(status_code=409, detail="Approve the alert before sending it.")
     try:
         settings = get_settings()
+        text, buttons = alert_service.links_to_buttons(alert.message_text)
         alert.telegram_message_id = await alert_service.send_telegram(
-            alert.message_text, chat_id=settings.effective_telegram_alert_chat_id, html_mode=True,
+            text, chat_id=settings.effective_telegram_alert_chat_id, html_mode=True, buttons=buttons,
             sticker=alert_service.STICKERS.get(alert.kind or "", alert_service.STICKERS["incident"]),
         )
         alert.status = "sent"

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchDetections, type Detection } from "@/lib/api";
 import { CONFIDENCE, S } from "@/lib/mini/strings";
 import { cambodiaTime } from "@/lib/time";
-import { BASE_SOURCES, outlineStyle } from "@/components/map/basemaps";
+import { BASE_SOURCES, buildBaseStyle, outlineStyle } from "@/components/map/basemaps";
 import { errorLabel, useMini } from "../context";
 import { Choice, Note, useLoad } from "../ui";
 import { DataState, placeLabel, PROVINCES, type Bbox } from "./data";
@@ -38,8 +38,8 @@ export default function MapScreen() {
     let m: maplibregl.Map | null = null;
     let fellBack = false;
     (async () => {
-      // Dark outline map (Cambodia border + provinces on near-black), as in the Mini App design. No photo tiles to load.
-      const style = outlineStyle();
+      // The same satellite map as the website (Sentinel-2 photo + Cambodia border); plain outline if it can't load.
+      const style = await buildBaseStyle("satellite", abort.signal).catch(() => outlineStyle());
       if (abort.signal.aborted || !box.current) return;
       try {
         m = new maplibregl.Map({ container: box.current, style, bounds: CAMBODIA, fitBoundsOptions: { padding: 16 }, minZoom: 4, maxZoom: 16, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
@@ -49,6 +49,8 @@ export default function MapScreen() {
       }
       map.current = m;
       m.touchZoomRotate.disableRotation();
+      // The photo credit starts folded behind the ⓘ button, so it doesn't cover the map on a phone.
+      m.once("load", () => box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
       m.on("error", (e) => {
         const src = (e as unknown as { sourceId?: string }).sourceId;
         if (!fellBack && src && BASE_SOURCES.has(src)) {

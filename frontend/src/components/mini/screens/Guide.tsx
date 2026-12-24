@@ -19,10 +19,11 @@ export function Language() {
   const [quiet, setQuiet] = useState(false);
   useEffect(() => watchBlocked(setQuiet), []);
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-7 pb-10 text-center">
+    <div className="relative flex min-h-full flex-col items-center justify-center gap-7 pb-10 text-center">
       <Mascot size={190} mood="wave" glow />
+      {/* Floats over the page: when it goes at the first touch, nothing moves under the finger. */}
       {quiet && (
-        <p role="status" className="mini-in -my-3 flex items-center gap-2 rounded-2xl bg-raised px-4 py-2 text-left text-[14px] leading-snug text-muted">
+        <p role="status" className="mini-in absolute inset-x-0 top-2 z-10 mx-auto flex w-fit items-center gap-2 rounded-2xl bg-raised px-4 py-2 text-left text-[14px] leading-snug text-muted">
           <span aria-hidden className="text-[18px]">🔊</span>
           <span><span lang="km" className="block">{S.tapToHear.km}</span><span lang="en" className="block">{S.tapToHear.en}</span></span>
         </p>
