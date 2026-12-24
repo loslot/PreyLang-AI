@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronRight, Loader2, MessageCircle, Phone, Square, Volume2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { S } from "@/lib/mini/strings";
 import { openUrl, tap } from "@/lib/mini/telegram";
+import { playButton, say, stop } from "@/lib/mini/voice";
 import { useMini } from "./context";
 
 export type Mood = "idle" | "float" | "wave" | "cheer" | "think" | "sorry";
@@ -21,16 +22,47 @@ export function Mascot({ size, mood = "idle", glow = false }: { size: number; mo
   );
 }
 
-/** The robot asks or says something. The main heading of every screen. */
-export function Say({ children, mood = "idle", as: Tag = "h1" }: { children: React.ReactNode; mood?: Mood; as?: "h1" | "p" }) {
+/**
+ * The robot asks or says something. The main heading of every screen, read aloud by itself:
+ * its own text, or `voice` instead (lines said one after another; false = silent), or the recording at `audio`.
+ */
+export function Say({ children, mood = "idle", as: Tag = "h1", voice, audio }: {
+  children: React.ReactNode; mood?: Mood; as?: "h1" | "p"; voice?: string | string[] | false; audio?: string;
+}) {
+  const { lang } = useMini();
+  const box = useRef<HTMLDivElement>(null);
+  const spoken = useRef("");
+  useEffect(() => {
+    if (voice === false) return;
+    const lines = Array.isArray(voice) ? voice : [voice ?? box.current?.textContent ?? ""];
+    const key = audio ?? `${lang}\n${lines.join("\n")}`;
+    if (key === spoken.current) return; // the same line again after a re-render: already said
+    spoken.current = key;
+    void say(audio ?? lines.map((text) => ({ text, lang })));
+  });
   return (
     <div className="mini-in flex items-end gap-2.5" aria-live="polite">
       <Mascot size={72} mood={mood} />
-      <div className="mini-card mb-3 min-w-0 flex-1 rounded-bl-md! px-4 py-3">
+      <div ref={box} className="mini-card mb-3 min-w-0 flex-1 rounded-bl-md! px-4 py-3">
         <Tag className={Tag === "h1" ? "text-[18px] font-semibold leading-snug" : "text-[16px]"} style={{ lineHeight: "inherit" }}>{children}</Tag>
       </div>
     </div>
   );
+}
+
+/** The robot says these lines when a screen opens (for screens without a <Say> bubble). */
+export function useSay(lines: { text: string; lang: "km" | "en" }[]): void {
+  const key = lines.map((l) => `${l.lang}:${l.text}`).join("\n");
+  useEffect(() => {
+    void say(lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the lines
+  }, [key]);
+}
+
+/** Says `lines` when it appears; shows nothing. For screens that return early, where a hook can't go. */
+export function Voice({ lines }: { lines: { text: string; lang: "km" | "en" }[] }) {
+  useSay(lines);
+  return null;
 }
 
 /** The user's own choice, on the right like a chat message. */
@@ -207,48 +239,22 @@ export function useLoad<T>(fn: () => Promise<T>, key: string): { data: T | null;
   return { data: state.key === key ? state.data : null, error: state.key === key ? state.error : null, retry: () => setN((x) => x + 1) };
 }
 
-// One player for the whole app, so starting a new sound stops the last one.
-let player: HTMLAudioElement | null = null;
-let stopOwner: (() => void) | null = null;
-
-/** 🔊 button: plays an MP3 read-aloud (Khmer or English). Tap again to stop. */
+/** 🔊 button: plays an MP3 read-aloud (Khmer or English) again. Tap again to stop. */
 export function Speak({ src, className = "" }: { src: string; className?: string }) {
   const { t } = useMini();
   const [state, setState] = useState<"idle" | "loading" | "playing" | "error">("idle");
 
-  useEffect(() => {
-    setState("idle");
-    return () => {
-      if (player && player.dataset.src === src) {
-        player.pause();
-        stopOwner = null;
-      }
-    };
-  }, [src]);
+  useEffect(() => setState("idle"), [src]);
 
   const toggle = () => {
     tap();
     if (state === "playing" || state === "loading") {
-      player?.pause();
+      stop();
       setState("idle");
       return;
     }
-    stopOwner?.();
-    player?.pause();
-    player = player ?? new Audio();
-    const p = player;
-    p.dataset.src = src;
-    p.src = src;
-    const done = () => setState("idle");
-    stopOwner = done;
-    p.onplaying = () => setState("playing");
-    p.onended = done;
-    p.onpause = done;
-    p.onerror = () => setState("error");
     setState("loading");
-    p.play().catch((e: unknown) => {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setState("error");
-    });
+    playButton(src, { playing: () => setState("playing"), done: () => setState("idle"), error: () => setState("error") });
   };
 
   const label = state === "playing" ? t(S.stopSound) : state === "loading" ? t(S.soundLoading) : t(S.listen);

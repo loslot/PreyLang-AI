@@ -4,6 +4,8 @@ import type { ObservationKind, ObservationStatus } from "./api";
 
 export const S = {
   choose: { km: "សូមជ្រើសរើសភាសា", en: "Choose your language" },
+  tapToHear: { km: "ចុចកន្លែងណាមួយ ដើម្បីស្តាប់ខ្ញុំ", en: "Tap anywhere to hear me" },
+  greetLang: { km: "សូមស្វាគមន៍មកកាន់ PreyLang AI។ សូមជ្រើសរើសភាសា។", en: "Welcome to PreyLang AI. Please choose your language." },
   slogan: { km: "ការពារព្រៃឈើកម្ពុជា តាមរយៈបច្ចេកវិទ្យាឆ្លាតវៃ", en: "Protecting Cambodia's Forests Through Smart Technology." },
   hello: { km: "សួស្តី! 👋", en: "Hello! 👋" },
   welcome1: {
@@ -189,6 +191,9 @@ export const S = {
   settingsSay: { km: "តើអ្នកចង់ផ្លាស់ប្តូរអ្វី?", en: "What would you like to change?" },
   language: { km: "ភាសា", en: "Language" },
   theme: { km: "រូបរាង", en: "Appearance" },
+  voice: { km: "សំឡេងរ៉ូបូត", en: "Robot voice" },
+  on: { km: "បើក", en: "On" },
+  off: { km: "បិទ", en: "Off" },
   auto: { km: "ស្វ័យប្រវត្តិ", en: "Automatic" },
   light: { km: "ភ្លឺ", en: "Light" },
   dark: { km: "ងងឹត", en: "Dark" },

@@ -7,8 +7,10 @@ the first time anyone plays it, and again only after an admin changes its text.
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -54,11 +56,36 @@ async def _synthesize_with_retry(text: str, voice: str, tries: int = 5) -> bytes
     raise AudioUnavailable
 
 
+# Emoji, pictographs and arrows are not read aloud (the voice would say their names or stumble).
+_SYMBOLS = re.compile("[\u2190-\u21ff\u2300-\u27bf\u2b00-\u2bff\ufe0f\u200d\U0001f000-\U0001faff]")
+_NAME_KM = re.compile(r"PreyLang\s*AI|PreyLang", re.IGNORECASE)
+
+
+def clean(text: str, lang: str) -> str:
+    """Screen text made ready to be spoken: no emoji, no bullet marks, the app name said the Khmer way."""
+    text = _SYMBOLS.sub(" ", text)
+    text = re.sub(r"(^|\s)[-•!#]+\s", " ", text)
+    if lang == "km":
+        text = _NAME_KM.sub("ព្រៃឡង់ អេអាយ", text)
+    return " ".join(text.split())
+
+
+def _key(text: str, lang: str) -> tuple[str, str]:
+    voice = VOICES[lang]
+    text = " ".join(text.split())[:_MAX_CHARS]
+    return hashlib.sha256(f"{voice}\n{text}".encode("utf-8")).hexdigest(), text
+
+
+def cached(db: Session, text: str, lang: str) -> bytes | None:
+    """The saved recording, or None if it has not been made yet."""
+    row = db.get(MiniAudio, _key(text, lang)[0])
+    return row.data if row else None
+
+
 async def speech(db: Session, text: str, lang: str) -> bytes:
     """MP3 bytes of `text` read in `lang` ("km" or "en")."""
     voice = VOICES[lang]
-    text = " ".join(text.split())[:_MAX_CHARS]
-    key = hashlib.sha256(f"{voice}\n{text}".encode("utf-8")).hexdigest()
+    key, text = _key(text, lang)
     row = db.get(MiniAudio, key)
     if row:
         return row.data
@@ -95,25 +122,33 @@ def quiz_text(q: MiniQuizQuestion, lang: str, part: str) -> str:
     return f"{q.question_km if lang == 'km' else q.question_en} {choices}"
 
 
+def screen_lines() -> list[tuple[str, str]]:
+    """What the robot says on the first screens (copied from frontend/src/lib/mini/strings.ts).
+    If the website text changes and this copy does not, that line is simply made on first play."""
+    path = Path(__file__).with_name("mini_screen_lines.json")
+    return [(clean(x["text"], x["lang"]), x["lang"]) for x in json.loads(path.read_text(encoding="utf-8"))]
+
+
 async def warm_quiz_audio() -> None:
-    """Make every quiz recording ahead of time, so nobody waits on first play. Runs once at startup."""
+    """Make the first screens' lines and every quiz recording ahead of time, so nobody waits on first play.
+    Runs once at startup."""
     from app.database import SessionLocal
 
     made = failed = in_a_row = 0
     with SessionLocal() as db:
         questions = db.query(MiniQuizQuestion).filter(MiniQuizQuestion.published.is_(True)).all()
-        for q in questions:
-            for lang in VOICES:
-                for part in ("question", "answer"):
-                    try:
-                        await speech(db, quiz_text(q, lang, part), lang)
-                        made += 1
-                        in_a_row = 0
-                    except AudioUnavailable:
-                        failed += 1
-                        in_a_row += 1
-                        if in_a_row >= 4:
-                            logger.warning("Quiz sound warm-up stopped: the voice service is not answering")
-                            return
-                    await asyncio.sleep(0.3)  # be gentle with the free voice service
-    logger.info("Quiz sound ready: %d recordings (%d failed, made on first play instead)", made, failed)
+        jobs = screen_lines() + [(quiz_text(q, lang, part), lang) for q in questions for lang in VOICES
+                                 for part in ("question", "answer")]
+        for text, lang in jobs:
+            try:
+                await speech(db, text, lang)
+                made += 1
+                in_a_row = 0
+            except AudioUnavailable:
+                failed += 1
+                in_a_row += 1
+                if in_a_row >= 4:
+                    logger.warning("Robot voice warm-up stopped: the voice service is not answering")
+                    return
+            await asyncio.sleep(0.3)  # be gentle with the free voice service
+    logger.info("Robot voice ready: %d recordings (%d failed, made on first play instead)", made, failed)
