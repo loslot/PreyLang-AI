@@ -211,6 +211,32 @@ export function Confetti() {
   );
 }
 
+/** A right answer: confetti bursts over the screen around a bouncing badge, then clears by itself. */
+export function Celebrate() {
+  const { t } = useMini();
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(false), 2300);
+    return () => clearTimeout(id);
+  }, []);
+  if (!show) return null;
+  const colors = ["#08CBD8", "#2BBD83", "#F59E0B", "#FF6B8B", "#4F8DFF", "#FFD54A"];
+  return (
+    <div aria-hidden className="mini-celebrate">
+      {Array.from({ length: 44 }, (_, i) => {
+        const angle = (i / 44) * Math.PI * 2;
+        const reach = 110 + ((i * 53) % 120);
+        const style = {
+          background: colors[i % colors.length], borderRadius: i % 3 ? 2 : "50%", animationDelay: `${(i % 4) * 0.04}s`,
+          "--x": `${Math.round(Math.cos(angle) * reach)}px`, "--y": `${Math.round(Math.sin(angle) * reach - 70)}px`, "--r": `${(i * 97) % 720}deg`,
+        } as React.CSSProperties;
+        return <i key={i} style={style} />;
+      })}
+      <p><span>🎉</span>{t(S.correct).replace("🎉", "").trim()}</p>
+    </div>
+  );
+}
+
 export function AskBar() {
   const { t, go } = useMini();
   return (

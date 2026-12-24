@@ -8,8 +8,9 @@ import { BADGES, S, SERVICES } from "@/lib/mini/strings";
 import { buzz } from "@/lib/mini/telegram";
 import { cambodiaTime } from "@/lib/time";
 import { errorLabel, useMini, type Screen } from "../context";
+import { chimeUrl } from "@/lib/mini/chime";
 import { say } from "@/lib/mini/voice";
-import { AskBar, Bar, Button, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, Speak, useLoad, Voice } from "../ui";
+import { AskBar, Bar, Button, Celebrate, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, Speak, useLoad, Voice } from "../ui";
 import { DataState, placeLabel } from "./data";
 
 /** "## Heading" starts a new step; "- " bullets; "! " warning; other lines are paragraphs. */
@@ -202,7 +203,7 @@ export function Quiz() {
       const r = await mini.check(q.id, i);
       buzz(r.correct ? "success" : "error");
       setResult(r);
-      void say([{ text: t(r.correct ? S.correct : S.wrong), lang }, mini.quizAudioUrl(q.id, lang, "answer")]);
+      void say([...(r.correct ? [chimeUrl()] : []), { text: t(r.correct ? S.correct : S.wrong), lang }, mini.quizAudioUrl(q.id, lang, "answer")]);
     } catch (e) {
       setError(e);
     } finally {
@@ -229,6 +230,7 @@ export function Quiz() {
 
   return (
     <div className="space-y-3">
+      {result?.correct && <Celebrate key={`win-${q.id}`} />}
       <div>
         <p className="text-[14px] font-medium text-muted">{t(S.question)} {at + 1} / {questions.length}</p>
         <Bar value={at + (result ? 1 : 0)} max={questions.length} />
