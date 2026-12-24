@@ -30,6 +30,7 @@ TEST_BORDER = {
 }
 (TMP_DIR / "border.geojson").write_text(json.dumps(TEST_BORDER), encoding="utf-8")
 
+os.environ["MINI_AUDIO_WARMUP"] = "false"
 os.environ["DATABASE_URL"] = f"sqlite:///{TMP_DIR / 'test.db'}"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"

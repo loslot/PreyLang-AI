@@ -8,7 +8,7 @@ import { BADGES, S, SERVICES } from "@/lib/mini/strings";
 import { buzz } from "@/lib/mini/telegram";
 import { cambodiaTime } from "@/lib/time";
 import { errorLabel, useMini, type Screen } from "../context";
-import { AskBar, Bar, Button, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, useLoad } from "../ui";
+import { AskBar, Bar, Button, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, Speak, useLoad } from "../ui";
 import { DataState, placeLabel } from "./data";
 
 /** "## Heading" starts a new step; "- " bullets; "! " warning; other lines are paragraphs. */
@@ -229,6 +229,7 @@ export function Quiz() {
         <Bar value={at + (result ? 1 : 0)} max={questions.length} />
       </div>
       <Say key={q.id} mood={result ? (result.correct ? "cheer" : "idle") : "idle"}>{t(q.question)}</Say>
+      <div className="-mt-1 flex justify-end"><Speak src={mini.quizAudioUrl(q.id, lang, "question")} /></div>
       <div className="space-y-2.5">
         {q.options[lang].map((o, i) => {
           const right = result?.correct_index === i;
@@ -256,6 +257,7 @@ export function Quiz() {
           <Note tone={result.correct ? "good" : "warn"}>
             <p className="text-[16px] font-semibold">{t(result.correct ? S.correct : S.wrong)}</p>
             <p className="text-[15px]">{t(result.explanation)}</p>
+            <Speak className="mt-2" src={mini.quizAudioUrl(q.id, lang, "answer")} />
           </Note>
         )}
         {error !== null && <Note tone="danger">{t(errorLabel(error))}</Note>}

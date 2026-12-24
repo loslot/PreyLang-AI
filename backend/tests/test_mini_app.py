@@ -293,3 +293,56 @@ def test_start_button_only_with_https(monkeypatch):
     assert not any("web_app" in b for row in _msg_start("en")[1]["inline_keyboard"] for b in row)
     monkeypatch.setattr(get_settings(), "public_web_url", "https://example.org/")
     assert _msg_start("en")[1]["inline_keyboard"][0][0]["web_app"]["url"] == "https://example.org/mini"
+
+
+def test_quiz_has_twenty_bilingual_questions(app_client):
+    qs = app_client.get(f"{BASE}/quiz").json()
+    assert len(qs) >= 20
+    assert all(q["question"]["km"] and q["question"]["en"] and len(q["options"]["km"]) == len(q["options"]["en"]) for q in qs)
+
+
+def test_quiz_read_aloud_is_made_once(app_client, monkeypatch):
+    from app.services import mini_audio
+
+    calls = []
+
+    async def fake(text, voice):
+        calls.append((text, voice))
+        return b"ID3-fake-mp3"
+
+    monkeypatch.setattr(mini_audio, "_synthesize", fake)
+    qid = app_client.get(f"{BASE}/quiz").json()[0]["id"]
+    r = app_client.get(f"{BASE}/quiz/{qid}/audio?lang=km")
+    pieces = len(calls)  # one request per sentence, joined into one MP3
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg" and r.content == b"ID3-fake-mp3" * pieces
+    assert pieces > 1 and all(v == "km-KH-SreymomNeural" for _, v in calls) and "ក៖" in " ".join(t for t, _ in calls)
+    assert app_client.get(f"{BASE}/quiz/{qid}/audio?lang=km").content == r.content
+    assert len(calls) == pieces  # cached after the first play
+
+    app_client.get(f"{BASE}/quiz/{qid}/audio?lang=en&part=answer")
+    assert calls[pieces][1] == "en-US-JennyNeural" and calls[pieces][0].startswith("The right answer is")
+    assert app_client.get(f"{BASE}/quiz/999999/audio").status_code == 404
+    assert app_client.get(f"{BASE}/quiz/{qid}/audio?lang=fr").status_code == 422
+
+    async def broken(text, voice):
+        raise OSError("offline")
+
+    monkeypatch.setattr(mini_audio, "_synthesize", broken)
+    assert app_client.get(f"{BASE}/quiz/{qid}/audio?lang=en&part=question").status_code == 503
+
+
+def test_read_aloud_retries_a_dropped_connection(monkeypatch):
+    import asyncio
+
+    from app.services import mini_audio
+
+    tries = []
+
+    async def flaky(text, voice):
+        tries.append(1)
+        if len(tries) < 3:
+            raise ConnectionError("closed before audio")
+        return b"mp3"
+
+    monkeypatch.setattr(mini_audio, "_synthesize", flaky)
+    assert asyncio.run(mini_audio._synthesize_with_retry("hi", "en-US-JennyNeural")) == b"mp3" and len(tries) == 3

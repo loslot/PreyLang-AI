@@ -524,3 +524,13 @@ class BotReportDraft(Base):
     step: Mapped[str] = mapped_column(String(16), nullable=False)  # where | loc | pick | time | media
     data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class MiniAudio(Base):
+    """Read-aloud MP3 for Mini App text, made once per voice + text (key = sha256) and kept in the database."""
+
+    __tablename__ = "mini_audio"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
