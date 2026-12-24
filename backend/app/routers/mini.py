@@ -121,6 +121,28 @@ async def quiz_audio(qid: int, lang: Literal["km", "en"] = "km", part: Literal["
     return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=3000)
+    lang: Lang
+
+
+@router.post("/speech")
+async def speech(body: SpeechIn, request: Request, db: Session = Depends(get_db)) -> Response:
+    """What the robot says on a screen, read aloud. No account needed (an expired Telegram sign-in must not
+    silence the robot). Saved recordings are free; new ones are limited per visitor."""
+    text = mini_audio.clean(body.text, body.lang)
+    if not text:
+        raise HTTPException(status_code=422, detail="Nothing to read.")
+    data = mini_audio.cached(db, text, body.lang)
+    if data is None:
+        _limit(request, None, "speech", 0, 40)
+        try:
+            data = await mini_audio.speech(db, text, body.lang)
+        except mini_audio.AudioUnavailable as exc:
+            raise HTTPException(status_code=503, detail="Sound is not available right now.") from exc
+    return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
 class CheckIn(BaseModel):
     question_id: int
     choice: int = Field(ge=0, le=9)

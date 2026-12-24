@@ -5,7 +5,9 @@ import type { Lesson } from "@/lib/mini/api";
 import { CATEGORIES, COMMUNITY, S, SERVICES, type Card } from "@/lib/mini/strings";
 import { openUrl, tg } from "@/lib/mini/telegram";
 import { useMini, type Screen, type ScreenName } from "../context";
-import { AskBar, Button, Choice, Failed, Loading, Mascot, Option, Said, Say } from "../ui";
+import { setVoiceOn, voiceOn, watchBlocked } from "@/lib/mini/voice";
+import { useEffect, useState } from "react";
+import { AskBar, Button, Choice, Failed, Loading, Mascot, Option, Said, Say, useSay } from "../ui";
 
 export function Language() {
   const { setLang, replace } = useMini();
@@ -13,9 +15,18 @@ export function Language() {
     setLang(l);
     replace({ name: "welcome" });
   };
+  useSay([{ text: S.greetLang.km, lang: "km" }, { text: S.greetLang.en, lang: "en" }]);
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => watchBlocked(setQuiet), []);
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-7 pb-10 text-center">
       <Mascot size={190} mood="wave" glow />
+      {quiet && (
+        <p role="status" className="mini-in -my-3 flex items-center gap-2 rounded-2xl bg-raised px-4 py-2 text-left text-[14px] leading-snug text-muted">
+          <span aria-hidden className="text-[18px]">🔊</span>
+          <span><span lang="km" className="block">{S.tapToHear.km}</span><span lang="en" className="block">{S.tapToHear.en}</span></span>
+        </p>
+      )}
       <h1 className="text-[21px] font-bold">
         <span lang="km" className="block">{S.choose.km}</span>
         <span lang="en" className="block text-[18px] font-medium text-muted">{S.choose.en}</span>
@@ -57,7 +68,8 @@ function Flag({ lang }: { lang: "km" | "en" }) {
 }
 
 export function Welcome() {
-  const { t, replace } = useMini();
+  const { t, lang, replace } = useMini();
+  useSay([{ text: [S.hello, S.welcome1, S.welcome2].map(t).join(" "), lang }]);
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-5 pb-8 text-center">
       <Mascot size={200} mood="wave" glow />
@@ -76,7 +88,7 @@ export function Menu() {
   const { t, go, me } = useMini();
   return (
     <div className="space-y-3">
-      <Say mood="wave">
+      <Say mood="wave" voice={[...(me?.name ? [`${t({ km: "សួស្តី", en: "Hello" })} ${me.name.split(" ")[0]}!`] : []), t(S.askMain)]}>
         {me?.name && <span className="block text-[15px] font-medium text-(--color-link)">{t({ km: "សួស្តី", en: "Hello" })} {me.name.split(" ")[0]}!</span>}
         {t(S.askMain)}
       </Say>
@@ -159,6 +171,7 @@ function Tile({ card, onClick }: { card: Card; onClick: () => void }) {
 
 export function Settings() {
   const { t, lang, setLang, theme, setTheme, go } = useMini();
+  const [voice, setVoice] = useState(voiceOn);
   return (
     <div className="space-y-4">
       <Say>{t(S.settingsSay)}</Say>
@@ -169,6 +182,11 @@ export function Settings() {
       <section className="space-y-2">
         <h2 className="px-1 font-semibold">{t(S.theme)}</h2>
         <Choice label={t(S.theme)} value={theme} onChange={setTheme} options={[{ value: "auto", label: t(S.auto) }, { value: "light", label: t(S.light) }, { value: "dark", label: t(S.dark) }]} />
+      </section>
+      <section className="space-y-2">
+        <h2 className="px-1 font-semibold">🔊 {t(S.voice)}</h2>
+        <Choice label={t(S.voice)} value={voice ? "on" : "off"} onChange={(v) => { setVoiceOn(v === "on"); setVoice(v === "on"); }}
+          options={[{ value: "on", label: t(S.on) }, { value: "off", label: t(S.off) }]} />
       </section>
       <Option icon="🔔" title={t(SERVICES.notify.title)} text={t(SERVICES.notify.text)} onClick={() => go({ name: "notify" })} />
       <Option icon="🔒" title={t(SERVICES.privacy.title)} text={t(SERVICES.privacy.text)} onClick={() => go({ name: "privacy" })} />

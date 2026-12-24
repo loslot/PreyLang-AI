@@ -8,7 +8,8 @@ import { BADGES, S, SERVICES } from "@/lib/mini/strings";
 import { buzz } from "@/lib/mini/telegram";
 import { cambodiaTime } from "@/lib/time";
 import { errorLabel, useMini, type Screen } from "../context";
-import { AskBar, Bar, Button, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, Speak, useLoad } from "../ui";
+import { say } from "@/lib/mini/voice";
+import { AskBar, Bar, Button, Confetti, Failed, Loading, Mascot, Note, Option, Said, Say, Speak, useLoad, Voice } from "../ui";
 import { DataState, placeLabel } from "./data";
 
 /** "## Heading" starts a new step; "- " bullets; "! " warning; other lines are paragraphs. */
@@ -77,6 +78,7 @@ export function LessonScreen({ slug, said }: { slug: string; said?: Screen["said
     return (
       <div className="space-y-3 text-center">
         <div className="flex justify-center pt-4"><Mascot size={160} mood="cheer" glow /></div>
+        <Voice lines={[{ text: `${t(S.lessonDone)} ${t(S.whatNext)}`, lang }]} />
         <h1 className="text-[21px] font-bold">{t(S.lessonDone)}</h1>
         <p className="text-muted">{t(S.whatNext)}</p>
         <div className="space-y-3 pt-1">
@@ -92,7 +94,7 @@ export function LessonScreen({ slug, said }: { slug: string; said?: Screen["said
     <div className="space-y-3">
       <Bar value={at + 1} max={steps.length} />
       {said && at === 0 && <Said icon={said.icon}>{t(said)}</Said>}
-      <Say>{at === 0 ? <>{lesson.icon} {t(lesson.title)}<span className="block text-[15px] font-normal text-muted">{t(S.letsLearn)}</span></> : steps[at].title}</Say>
+      <Say voice={[at === 0 ? `${t(lesson.title)}. ${t(S.letsLearn)}` : steps[at].title, ...steps[at].lines.map((l) => l.replace(/^(## |- |! )/, ""))].join(" ")}>{at === 0 ? <>{lesson.icon} {t(lesson.title)}<span className="block text-[15px] font-normal text-muted">{t(S.letsLearn)}</span></> : steps[at].title}</Say>
       <article key={at} className="mini-card mini-in px-5 py-5">
         {at === 0 && steps[0].title && <h2 className="mb-2 text-[18px] font-semibold">{steps[0].title}</h2>}
         <Lines lines={steps[at].lines} />
@@ -164,6 +166,7 @@ export function Quiz() {
       <div className="space-y-4 text-center">
         <Confetti />
         <div className="flex justify-center pt-4"><Mascot size={170} mood="cheer" glow /></div>
+        <Voice lines={[{ text: `${t(S.quizDone)} ${t(S.score)} ${final.score} / ${final.total}. ${t(ratio === 1 ? S.perfect : ratio >= 0.6 ? S.good : S.learnMore)}`, lang }]} />
         <h1 className="text-[21px] font-bold">{t(S.quizDone)}</h1>
         <div className="mini-card mx-auto w-fit px-10 py-4">
           <p className="text-muted">{t(S.score)}</p>
@@ -181,6 +184,7 @@ export function Quiz() {
       <div className="flex min-h-full flex-col items-center justify-center gap-5 pb-8 text-center">
         <Mascot size={180} mood="wave" glow />
         <h1 className="text-[22px] font-bold">🏆 {t(SERVICES.quiz.title)}</h1>
+        <Voice lines={[{ text: `${t(SERVICES.quiz.title)}. ${t(S.quizIntro)}`, lang }]} />
         <p className="text-[17px]">{t(S.quizIntro)}</p>
         <Button onClick={() => setAt(0)}>{t(S.quizStart)}</Button>
       </div>
@@ -198,6 +202,7 @@ export function Quiz() {
       const r = await mini.check(q.id, i);
       buzz(r.correct ? "success" : "error");
       setResult(r);
+      void say([{ text: t(r.correct ? S.correct : S.wrong), lang }, mini.quizAudioUrl(q.id, lang, "answer")]);
     } catch (e) {
       setError(e);
     } finally {
@@ -228,7 +233,7 @@ export function Quiz() {
         <p className="text-[14px] font-medium text-muted">{t(S.question)} {at + 1} / {questions.length}</p>
         <Bar value={at + (result ? 1 : 0)} max={questions.length} />
       </div>
-      <Say key={q.id} mood={result ? (result.correct ? "cheer" : "idle") : "idle"}>{t(q.question)}</Say>
+      <Say key={q.id} mood={result ? (result.correct ? "cheer" : "idle") : "idle"} audio={mini.quizAudioUrl(q.id, lang, "question")}>{t(q.question)}</Say>
       <div className="-mt-1 flex justify-end"><Speak src={mini.quizAudioUrl(q.id, lang, "question")} /></div>
       <div className="space-y-2.5">
         {q.options[lang].map((o, i) => {

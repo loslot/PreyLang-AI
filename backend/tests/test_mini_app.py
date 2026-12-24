@@ -331,6 +331,38 @@ def test_quiz_read_aloud_is_made_once(app_client, monkeypatch):
     assert app_client.get(f"{BASE}/quiz/{qid}/audio?lang=en&part=question").status_code == 503
 
 
+def test_robot_speaks_screen_lines(app_client, monkeypatch):
+    from app.services import mini_audio
+
+    calls = []
+
+    async def fake(text, voice):
+        calls.append((text, voice))
+        return b"mp3"
+
+    monkeypatch.setattr(mini_audio, "_synthesize", fake)
+    r = app_client.post(f"{BASE}/speech", json={"text": "សួស្តី! 👋 សូមស្វាគមន៍មកកាន់ PreyLang AI។", "lang": "km"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
+    spoken = " ".join(t for t, _ in calls)
+    assert "👋" not in spoken and "ព្រៃឡង់ អេអាយ" in spoken and calls[0][1] == "km-KH-SreymomNeural"
+    n = len(calls)
+    assert app_client.post(f"{BASE}/speech", json={"text": "សួស្តី! 👋 សូមស្វាគមន៍មកកាន់ PreyLang AI។", "lang": "km"}).content == r.content
+    assert len(calls) == n  # saved: the voice service is asked only once
+
+    assert app_client.post(f"{BASE}/speech", json={"text": "Hello", "lang": "fr"}).status_code == 422
+    assert app_client.post(f"{BASE}/speech", json={"text": "🔥 👋", "lang": "en"}).status_code == 422
+    assert app_client.post(f"{BASE}/speech", json={"text": "x" * 3001, "lang": "en"}).status_code == 422
+
+
+def test_first_screen_lines_are_ready_to_record():
+    from app.services import mini_audio
+
+    lines = mini_audio.screen_lines()
+    assert len(lines) >= 10 and {lang for _, lang in lines} == {"km", "en"}
+    assert all(text and "👋" not in text for text, _ in lines)
+    assert any("ព្រៃឡង់ អេអាយ" in text for text, lang in lines if lang == "km")
+
+
 def test_read_aloud_retries_a_dropped_connection(monkeypatch):
     import asyncio
 

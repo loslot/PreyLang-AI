@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { ArrowLeft, House } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mini, setDevLogin, type Lesson, type MiniConfig, type MiniMe } from "@/lib/mini/api";
 import { S } from "@/lib/mini/strings";
 import { loadTelegram, tap, tg } from "@/lib/mini/telegram";
+import { listenForFirstTouch, stop as stopVoice } from "@/lib/mini/voice";
 import { usePrefs, type Lang } from "@/lib/prefs";
 import { load, MiniContext, store, type Mini, type MiniTheme, type Screen } from "./context";
 import { Category, Community, Language, Menu, Services, Settings, Welcome } from "./screens/Guide";
@@ -119,6 +120,11 @@ export function MiniApp() {
   }, [dark, stack]);
 
   const screen = stack?.[stack.length - 1];
+  useEffect(() => listenForFirstTouch(), []);
+  // A new screen silences the last one before its own line starts (layout effects run before the screen's effects).
+  useLayoutEffect(() => {
+    stopVoice();
+  }, [depth, screen?.name, screen?.id]);
   useEffect(() => {
     if (screen?.name !== "menu") return;
     try {
