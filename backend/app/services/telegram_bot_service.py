@@ -751,7 +751,7 @@ async def handle_update(db: Session, update: Dict[str, Any], _from_button: bool 
                 "chat_id": str(chat.get("id")),
                 "text": f"This group's Telegram chat ID is: {chat.get('id')}\nUse this numeric ID for TELEGRAM_ALERT_CHAT_ID or the team's chat ID field.",
             }
-        return None  # @PreyLangAI is broadcasts-only; bot conversations remain private.
+        return None  # @preylangAI_alert is broadcasts-only; bot conversations remain private.
 
     user_id = str(msg.get("from", {}).get("id") or chat.get("id") or "")
     chat_id = str(chat.get("id") or user_id)

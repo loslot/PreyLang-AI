@@ -51,7 +51,7 @@ Then open **http://localhost:3000**. API docs: **http://localhost:8002/docs**.
   - User sign-in and registration also support Google when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in `backend/.env`. Configure the callback as `http://localhost:3000/api/v1/auth/oauth/google/callback` (replace the origin in production). A new Google account creates a password and chooses a location once (`/set-password`) before the dashboard opens, because changing the email or password and deleting the account ask for it.
   - User password recovery is at `/forgot-password`. Configure SMTP settings in `backend/.env` for reset emails to be delivered; the reset endpoint gives the same response whether or not the email matches an account.
   - Admins can permanently delete user accounts from **Admin → Users**. Other admin accounts and the current admin account cannot be deleted there.
-  - Optional: `TELEGRAM_PUBLIC_URL=https://t.me/<channel>` in `backend/.env` shows the public
+  - Optional: `TELEGRAM_PUBLIC_URL=https://t.me/preylangAI_alert` in `backend/.env` shows the public
     alert channel on the user dashboard (hidden when empty).
   - Admin recovery fallback: `python -m scripts.reset_link someone@example.org` prints a one-time link valid 30 minutes. Send it privately when SMTP is not configured.
   - The frontend proxies `/api/*` to FastAPI (`API_PROXY_TARGET`, default `http://localhost:8002`,

@@ -77,7 +77,7 @@ def admin_telegram_status(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "webhook_secret_configured": bool(settings.telegram_webhook_secret.strip()),
         "bot_username": settings.telegram_bot_username.strip() or None,
         "bot_url": settings.telegram_bot_url or None,
-        "channel_url": settings.telegram_public_url.strip() or None,
+        "channel_url": settings.telegram_channel_url or None,
         "subscriber_count": int(sub_count),
         "recent_questions": [_row(r) for r in recent],
         "failed_replies": [_row(f) for f in failed],

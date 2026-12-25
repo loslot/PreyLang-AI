@@ -585,6 +585,20 @@ def test_public_telegram_link_only_when_valid(anon, monkeypatch):
     assert anon.get("/api/v1/public/overview").json()["telegram_channel_url"] == "https://t.me/preylang_alerts"
 
 
+def test_channel_link_never_points_to_the_bot(anon, monkeypatch):
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "telegram_bot_username", "PreyLangbot")
+    monkeypatch.setattr(s, "telegram_public_url", "https://t.me/PreyLangBot")
+    monkeypatch.setattr(s, "telegram_channel_id", "")
+    for chat in ("@preylangAI_alert", "-1001234567890", ""):
+        monkeypatch.setattr(s, "telegram_chat_id", chat)
+        overview = anon.get("/api/v1/public/overview").json()
+        assert overview["telegram_channel_url"] == "https://t.me/preylangAI_alert"
+        assert overview["telegram_bot_url"] == "https://t.me/PreyLangbot"
+        assert anon.get("/api/v1/mini/config").json()["channel_url"] == "https://t.me/preylangAI_alert"
+
+
 def test_password_reset_without_smtp_logs_link_in_development(client, monkeypatch, caplog):
     from app.config import get_settings
     from app.models import PasswordReset

@@ -72,11 +72,10 @@ def _limit(request: Request, user: Optional[MiniUser], bucket: str, per_minute: 
 @router.get("/config")
 def config() -> Dict[str, Any]:
     s = get_settings()
-    channel = s.telegram_public_url.strip()
     return {
         "ai_enabled": bool(s.gemini_api_key.strip()),
         "bot_url": s.telegram_bot_url or None,
-        "channel_url": channel if channel.startswith("https://t.me/") else None,
+        "channel_url": s.telegram_channel_url or None,
         "notifications_ready": bool(s.telegram_bot_token.strip()),
         "dev_login": s.mini_dev_login_allowed,
         "provinces": [{"en": en, "km": km} for en, km in PROVINCES_KM.items()],

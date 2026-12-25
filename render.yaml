@@ -21,8 +21,8 @@ services:
       - { key: GEMINI_API_KEY, sync: false }
       - { key: GEMINI_MODEL, sync: false }
       - { key: TELEGRAM_BOT_TOKEN, sync: false }
-      - { key: TELEGRAM_BOT_USERNAME, sync: false }
-      - { key: TELEGRAM_PUBLIC_URL, sync: false }
+      - { key: TELEGRAM_BOT_USERNAME, value: PreyLangbot }
+      - { key: TELEGRAM_PUBLIC_URL, value: "https://t.me/preylangAI_alert" }
       - { key: TELEGRAM_WEBHOOK_SECRET, generateValue: true }
 databases:
   - name: preylang-db

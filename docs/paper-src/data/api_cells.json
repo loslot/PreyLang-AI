@@ -19,5 +19,5 @@
  "model_loaded": true,
  "score_meaning": "chance that NASA detects fire in the same 0.25° cell tomorrow",
  "telegram_channel_url": "https://t.me/preylangAI_alert",
- "telegram_bot_url": "https://t.me/preylang_alerts_bot"
+ "telegram_bot_url": "https://t.me/PreyLangbot"
 }

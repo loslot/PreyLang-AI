@@ -9,6 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+OFFICIAL_CHANNEL_URL = "https://t.me/preylangAI_alert"
+
+
 class Settings(BaseSettings):
     """Application configuration loaded from environment variables."""
 
@@ -80,7 +83,7 @@ class Settings(BaseSettings):
     telegram_alert_chat_id: str = ""  # optional destination for admin-approved alerts; invite links are not accepted
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
-    # Public channel link shown to users (e.g. https://t.me/PreyLangAI). Empty = not shown.
+    # Public channel link shown to users (e.g. https://t.me/preylangAI_alert), not the bot. Empty = not shown.
     telegram_public_url: str = ""
     # Automatic early warning: after each import, post areas with a high model chance of fire tomorrow
     # to the channel WITHOUT admin approval. Each area is warned at most once per Cambodia day.
@@ -194,6 +197,18 @@ class Settings(BaseSettings):
     def telegram_bot_url(self) -> str:
         u = self.telegram_bot_username.strip().lstrip("@")
         return f"https://t.me/{u}" if u else ""
+
+    @property
+    def telegram_channel_url(self) -> str:
+        """Public channel link, or empty. If TELEGRAM_PUBLIC_URL holds the bot's link by mistake, use the real channel."""
+        url = self.telegram_public_url.strip()
+        if not url.startswith("https://t.me/"):
+            return ""
+        bot = self.telegram_bot_url.lower()
+        if bot and url.lower().split("?")[0].rstrip("/") == bot:
+            channel = self.effective_telegram_channel_id
+            return f"https://t.me/{channel[1:]}" if channel.startswith("@") else OFFICIAL_CHANNEL_URL
+        return url
 
 
 @lru_cache
