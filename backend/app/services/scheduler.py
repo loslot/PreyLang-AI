@@ -6,6 +6,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy import and_, or_
+
 from app.config import get_settings, reload_settings_if_env_changed
 from app.database import SessionLocal
 from app.models import Alert, ImportRun
@@ -28,31 +30,45 @@ from app.services.send_schedule import (
 logger = logging.getLogger(__name__)
 
 
+IMPORT_CHECK_S = 600  # look at the clock every 10 minutes; a failed import is retried at the next look
+
+
 async def live_import_loop(first_delay_s: float = 20.0) -> None:
-    settings = get_settings()
+    """Import when the last scheduled import is LIVE_IMPORT_INTERVAL_HOURS old. The time comes from the database,
+    so a restart or a sleeping server (Render free plan) never delays the next import by a whole interval."""
     await asyncio.sleep(first_delay_s)
     while True:
         db = SessionLocal()
         try:
-            if _recent_run(db, settings.live_import_interval_hours / 2):
-                logger.info("Scheduled import skipped: another process imported recently")
-                continue
-            result = await run_live_import(db, trigger="schedule")
-            logger.info("Scheduled import ok: %d new, %d updated", result.inserted, result.updated)
-            _maybe_draft_daily_bulletin(db)
+            await import_if_due(db)
         except Exception as exc:  # noqa: BLE001  (logged in import_runs; keep the loop alive)
             logger.warning("Scheduled import failed: %s", exc)
         finally:
             db.close()
-            await asyncio.sleep(max(settings.live_import_interval_hours, 0.25) * 3600)
+            await asyncio.sleep(IMPORT_CHECK_S)
+
+
+async def import_if_due(db) -> bool:
+    """Run the scheduled import if it is time. True if it ran."""
+    hours = max(get_settings().live_import_interval_hours, 0.25)
+    if _recent_run(db, hours - IMPORT_CHECK_S / 3600 / 2):  # half a check early, so runs do not drift later
+        return False
+    result = await run_live_import(db, trigger="schedule")
+    logger.info("Scheduled import ok: %d new, %d updated", result.inserted, result.updated)
+    _maybe_draft_daily_bulletin(db)
+    return True
 
 
 def _recent_run(db, hours: float) -> bool:
     """True if a scheduled run started within `hours` (several API processes can share one database)."""
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=hours)
+    # A "running" row older than 30 minutes was cut off by a restart: it does not count.
+    alive = max(since, now - timedelta(minutes=30))
     return (db.query(ImportRun.id)
-            .filter(ImportRun.trigger == "schedule", ImportRun.started_at >= since,
-                    ImportRun.status.in_(("ok", "running")))
+            .filter(ImportRun.trigger == "schedule",
+                    or_(and_(ImportRun.status == "ok", ImportRun.started_at >= since),
+                        and_(ImportRun.status == "running", ImportRun.started_at >= alive)))
             .first() is not None)
 
 

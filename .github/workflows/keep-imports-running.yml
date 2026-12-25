@@ -1,0 +1,14 @@
+# Render's free plan stops the API when nobody visits, which also stops the 3-hourly NASA import.
+# This opens the public health page so the API wakes up; the API itself decides when an import is due.
+name: Keep NASA imports running
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: curl -fsS --retry 4 --retry-all-errors --retry-delay 15 --max-time 60 -o /dev/null https://preylang-ai.onrender.com/health

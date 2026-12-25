@@ -195,6 +195,26 @@ async def _download(name: str) -> bytes:
         return resp.content
 
 
+async def prefetch_todays_weather(db: Session, trigger: str) -> None:
+    """Cache today's weather for every cell that ever had a fire, before today's fires arrive.
+
+    Cloud hosts share outgoing IPs, so Open-Meteo's free daily limit is often used up by the time the
+    afternoon satellite pass is published, and those fires would stay unscored until the next day.
+    Cells already cached cost nothing. A failure here never fails the import.
+    """
+    today = datetime.now(timezone.utc).date()
+    cells = (db.query(WildfireHotspot.lat_grid, WildfireHotspot.lon_grid)
+             .filter(WildfireHotspot.confidence != "simulated").distinct().all())
+    try:
+        stats = await prefetch_weather(db, {(today, la, lo) for la, lo in cells},
+                                       wait_on_minute_limit=(trigger == "schedule"))
+        db.commit()
+        logger.info("Today's weather for %d cells: %s", len(cells), stats)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        logger.warning("Could not cache today's weather: %s", exc)
+
+
 async def run_live_import(db: Session, trigger: str) -> ImportResult:
     """Download the NASA FIRMS 7-day South-East Asia VIIRS files (NOAA-20 and NOAA-21) and import
     the Cambodia detections. S-NPP is never downloaded. Each satellite file is a separate run, so a
@@ -224,6 +244,8 @@ async def run_live_import(db: Session, trigger: str) -> ImportResult:
                 continue
             results.append(await run_import(db, content, run.source, trigger, run=run))
             db.commit()
+        if results:
+            await prefetch_todays_weather(db, trigger)
     if not results:
         raise RuntimeError("; ".join(errors) or "no satellite configured")
     return _combine(results, errors)
